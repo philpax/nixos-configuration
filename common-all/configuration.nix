@@ -9,7 +9,7 @@
     ];
 
   config = {
-    system.autoUpgrade.enable = true;
+    system.autoUpgrade.enable = lib.mkDefault true;
     nix.settings.experimental-features = [ "nix-command" "flakes" ];
     nixpkgs.overlays = import ./overlays;
 

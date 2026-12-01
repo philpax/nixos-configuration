@@ -103,6 +103,11 @@
   };
   systemd.sleep.settings.Sleep.HibernateDelaySec = "2h";
 
+  # A nightly upgrade that changes the kernel makes the next boot's default entry
+  # unable to resume a hibernation image written by the running kernel, and the
+  # session is lost. Upgrade manually with deploy.sh instead.
+  system.autoUpgrade.enable = false;
+
   # Podman native, Docker for compatibility; socket-activated, not on the boot path.
   virtualisation.podman = {
     enable = true;

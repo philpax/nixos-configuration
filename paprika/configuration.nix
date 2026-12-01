@@ -35,4 +35,7 @@
 
   networking.hostName = "paprika";
   philpax.syncthing.device = "paprika";
+
+  # Upgrade manually with deploy.sh rather than nightly.
+  system.autoUpgrade.enable = false;
 }

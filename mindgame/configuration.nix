@@ -27,6 +27,9 @@
   networking.hostName = "mindgame";
   philpax.syncthing.device = "mindgame-nixos";
 
+  # Upgrade manually with deploy.sh rather than nightly.
+  system.autoUpgrade.enable = false;
+
   # Give plenty of time at the boot menu to pick Windows.
   boot.loader.timeout = 60;
   # Push our main NixOS instance to the bottom, so that Windows is next to it.
