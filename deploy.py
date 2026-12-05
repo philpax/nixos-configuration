@@ -384,14 +384,19 @@ def url_exists(url: str) -> str | None:
     return completed.stderr.strip() or f"curl exit {completed.returncode}"
 
 
-def check_channel(channel: str) -> None:
-    """Fail early on a misspelt or retired channel, before touching any machine."""
-    for label, url in (
-        (channel, channel_url(channel)),
-        ("system-manager's matching branch", system_manager_url(channel)),
-    ):
+def check_channel(channel: str, *, frame: bool) -> str | None:
+    """Check channel availability before touching any machine."""
+    url = channel_url(channel)
+    if reason := url_exists(url):
+        raise ValueError(f"{channel} is not available at {url}: {reason}")
+    if frame:
+        try:
+            url = system_manager_url(channel)
+        except ValueError as exc:
+            return str(exc)
         if reason := url_exists(url):
-            raise ValueError(f"{label} is not available at {url}: {reason}")
+            return f"system-manager's matching branch is not available at {url}: {reason}"
+    return None
 
 
 def ask_password() -> str:
@@ -594,18 +599,31 @@ def main(argv: list[str] | None = None) -> int:
             [host for host in HOSTS if not names or host.name in names], socket.gethostname()
         )
         return 0
-    if args.channel:
-        if args.build:
-            parser.error("--channel persists, so it cannot be combined with --build")
-        try:
-            check_channel(args.channel)
-        except ValueError as exc:
-            parser.error(str(exc))
+    if args.channel and args.build:
+        parser.error("--channel persists, so it cannot be combined with --build")
     local_name = socket.gethostname()
     try:
         hosts = order_hosts(args.hosts, local_name)
     except ValueError as exc:
         parser.error(str(exc))
+
+    skipped_frame = False
+    if args.channel:
+        try:
+            frame_error = check_channel(args.channel, frame=any(host.frame for host in hosts))
+        except ValueError as exc:
+            parser.error(str(exc))
+        if frame_error:
+            print(yellow(f"Warning: {frame_error}"))
+            if not any(not host.frame for host in hosts):
+                return 1
+            choice = default_choose(
+                "Skip Frame and deploy the remaining hosts?", {"y": "yes", "n": "no"}
+            )
+            if choice != "y":
+                return 1
+            hosts = [host for host in hosts if not host.frame]
+            skipped_frame = True
 
     warnings = local_repo_warnings()
     if warnings:
@@ -635,6 +653,8 @@ def main(argv: list[str] | None = None) -> int:
         choose=default_choose,
         ask_password=ask_password,
     )
+    if skipped_frame:
+        session.results["frame"] = {"channel": "skipped (system-manager unavailable)"}
     try:
         for host in hosts:
             deploy_host(session, host)
@@ -646,7 +666,7 @@ def main(argv: list[str] | None = None) -> int:
         for steps in session.results.values()
         for state in steps.values()
     )
-    return 1 if failed or len(session.results) < len(hosts) else 0
+    return 1 if failed or len(session.results) < len(hosts) + int(skipped_frame) else 0
 
 
 if __name__ == "__main__":

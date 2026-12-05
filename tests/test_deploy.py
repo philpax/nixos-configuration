@@ -195,6 +195,62 @@ def test_channels_without_a_system_manager_branch_are_refused():
         deploy.system_manager_url("nixos-weird")
 
 
+def test_channel_preflight_only_checks_system_manager_for_frame(monkeypatch):
+    urls = []
+    monkeypatch.setattr(deploy, "url_exists", lambda url: urls.append(url) or None)
+    assert deploy.check_channel("nixos-26.11", frame=False) is None
+    assert urls == [deploy.channel_url("nixos-26.11")]
+    assert deploy.check_channel("nixos-26.11", frame=True) is None
+    assert urls[-1] == deploy.system_manager_url("nixos-26.11")
+
+
+def test_channel_preflight_rejects_missing_nixos(monkeypatch):
+    monkeypatch.setattr(deploy, "url_exists", lambda url: "unavailable")
+    with pytest.raises(ValueError, match="nixos-26.11 is not available"):
+        deploy.check_channel("nixos-26.11", frame=True)
+
+
+@pytest.mark.parametrize("answer,expected_hosts", [("y", ["redline"]), ("n", [])])
+def test_missing_system_manager_can_skip_frame(monkeypatch, capsys, answer, expected_hosts):
+    monkeypatch.setattr(deploy, "url_exists", lambda url: "404" if "numtide" in url else None)
+    monkeypatch.setattr(deploy, "default_choose", lambda prompt, options: answer)
+    monkeypatch.setattr(deploy, "local_repo_warnings", lambda: [])
+    monkeypatch.setattr(deploy, "ask_password", lambda: "password")
+    monkeypatch.setattr(deploy, "password_works", lambda password: True)
+    deployed = []
+
+    def deploy_host(session, host):
+        deployed.append(host.name)
+        session.results[host.name] = {"rebuild": "ok"}
+
+    monkeypatch.setattr(deploy, "deploy_host", deploy_host)
+    assert deploy.main(["--channel", "nixos-26.11", "redline", "frame"]) == 1
+    assert deployed == expected_hosts
+    if answer == "y":
+        assert "skipped (system-manager unavailable)" in capsys.readouterr().out
+
+
+def test_channel_deploy_without_frame_does_not_check_system_manager(monkeypatch):
+    urls = []
+    monkeypatch.setattr(deploy, "url_exists", lambda url: urls.append(url) or None)
+    monkeypatch.setattr(deploy, "local_repo_warnings", lambda: [])
+    monkeypatch.setattr(deploy, "ask_password", lambda: "password")
+    monkeypatch.setattr(deploy, "password_works", lambda password: True)
+    monkeypatch.setattr(
+        deploy,
+        "deploy_host",
+        lambda session, host: session.results.update({host.name: {"rebuild": "ok"}}),
+    )
+    assert deploy.main(["--channel", "nixos-26.11", "redline"]) == 0
+    assert urls == [deploy.channel_url("nixos-26.11")]
+
+
+def test_missing_system_manager_frame_only_stops(monkeypatch):
+    monkeypatch.setattr(deploy, "url_exists", lambda url: "404" if "numtide" in url else None)
+    monkeypatch.setattr(deploy, "ask_password", lambda: pytest.fail("must stop before deployment"))
+    assert deploy.main(["--channel", "nixos-26.11", "frame"]) == 1
+
+
 def test_channel_cannot_be_combined_with_build():
     with pytest.raises(SystemExit):
         deploy.main(["--build", "--channel", "nixos-26.11"])
