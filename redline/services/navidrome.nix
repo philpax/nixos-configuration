@@ -4,8 +4,6 @@ let
   folders = import ../folders.nix;
   audiomuseSecrets = import ../secrets/audiomuse.nix;
 
-  audiomuseaiPlugin = pkgs.navidromePlugins.audiomuseai;
-
   # Mirror of the invocation the navidrome module's ExecStart uses: same binary,
   # and an identically-generated settings file (same generator, name and content
   # → same store path). The module runs the server chrooted with
@@ -89,8 +87,11 @@ let
     apiUrl = "http://127.0.0.1:8800";
     apiToken = audiomuseSecrets.apiToken;
   };
+  # Track the wrapped package rather than the plugin attr: the latter's
+  # meta.platforms is wasi, which fails the host-platform check when its
+  # derivation is forced. The wrapper changes whenever the plugin does.
   pluginStamp = pkgs.writeText "navidrome-audiomuse-plugin-stamp" ''
-    ${audiomuseaiPlugin}
+    ${pkgs.navidrome.withPlugins (p: [ p.audiomuseai ])}
     ${pluginConfig}
   '';
 
