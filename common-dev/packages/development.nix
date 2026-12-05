@@ -15,7 +15,6 @@ with pkgs; [
   poetry
   nodejs_22
   pnpm
-  rye
   uv
   stylua
   python3Packages.huggingface-hub
