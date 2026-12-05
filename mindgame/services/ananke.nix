@@ -24,23 +24,6 @@ let
   artifactsIn = "/artifacts";
 
   images = {
-    # Built from ninfer's own Dockerfile — a CUDA source build, so the
-    # first run after a bump takes a while. Pinned rather than pointed at
-    # a working tree, so the tag says which commit is running.
-    #
-    # This revision is the floor for the Qwen3.8 NVFP4 profile: the binder
-    # and FP8 execution leaves it selects landed in 5d2c1f5, so the older
-    # pin loads every other artifact here but not that one.
-    ninfer = mkSourceImage {
-      name = "ninfer";
-      src = pkgs.fetchFromGitHub {
-        owner = "Neroued";
-        repo = "ninfer";
-        rev = "81c8ce093b2c1646a87566a8e59d807fcf0ec95c";
-        hash = "sha256-D+rrNhQ5+cvQu1Ylhlzu36WJZgGLmKydeGLGz8KZ/c8=";
-      };
-    };
-
     # iamwavecut/ninfer-all, the line that carries the `gguf_blocks_v1`
     # loader GGUF-repackaged artifacts (the Swift GSQ-RCO series) need.
     # Upstream ninfer cannot load those. The Ryan-gsq fork the Swift card
@@ -71,8 +54,8 @@ let
         src = pkgs.fetchFromGitHub {
           owner = "jesdga95";
           repo = "basalt";
-          rev = "1e205ae87cc8e3c04e96db40fd505a75f44685ec";
-          hash = "sha256-i1ouTY9AHAGuSi8E/ctWAKY7avUCYHGxE+m7Q31ftYw=";
+          rev = "9085245e027788e0a08a1d9465d73150b994c2d6";
+          hash = "sha256-LDrV1cV6b9ByIg6XmP8rDaynz400IOtiPkIKUKywZUw=";
         };
       } ''
         cp -r $src $out
@@ -98,7 +81,7 @@ let
       maxContext = 180224;
       spec = "mtp";
       draftTokens = 3;
-      description = "Qwen3.8-27B (NVFP4) served by ninfer (MTP=3, 180224 ctx, text-only).";
+      description = "Qwen3.8-27B (NVFP4) served by ninfer-all (MTP=3, 180224 ctx, text-only).";
       client = {
         class = "medium";
         reasoning = { type = "thinking"; };
@@ -120,7 +103,7 @@ let
       maxConcurrency = 4;
       spec = "mtp";
       draftTokens = 3;
-      description = "Qwen3.8-27B (NVFP4) served by ninfer (MTP=3, 45056 ctx x4 lanes, text-only).";
+      description = "Qwen3.8-27B (NVFP4) served by ninfer-all (MTP=3, 45056 ctx x4 lanes, text-only).";
       client = {
         class = "medium";
         reasoning = { type = "thinking"; };
@@ -138,7 +121,7 @@ let
       spec = "mtp";
       draftTokens = 3;
       vision = true;
-      description = "Qwen3.8-27B (NVFP4) served by ninfer (MTP=3, 122880 ctx, vision).";
+      description = "Qwen3.8-27B (NVFP4) served by ninfer-all (MTP=3, 122880 ctx, vision).";
       client = {
         class = "medium";
         reasoning = { type = "thinking"; };
@@ -159,7 +142,6 @@ let
       # The artifact's own model id; ninfer-all refuses any other name.
       upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
       artifact = "swift15_iq3s_mtp.ninfer";
-      image = images.ninferAll;
       vramGb = 26;
       perGpuMib = 26500;
       maxContext = 45056;
@@ -188,7 +170,6 @@ let
       upstreamModel = "inkling-2-mini";
       modelId = "inkling-2-mini";
       artifact = ninferAll.inkling2Mini.artifact;
-      image = images.ninferAll;
       vramGb = 28;
       perGpuMib = 27500;
       maxContext = 114688;
@@ -361,7 +342,7 @@ let
         ninfer = port: m: anankeLib.mkContainerCommandService {
           inherit (m) name vramGb perGpuMib description upstreamModel;
           inherit port;
-          image = (m.image or images.ninfer).tag;
+          image = images.ninferAll.tag;
           # Podman is the default; a model can still opt into another runtime
           # when an external compatibility workflow requires it.
           runtime = m.runtime or "podman";
@@ -371,7 +352,7 @@ let
           # share a larger pool across concurrent lanes — ninfer's KV cache is a
           # single paged pool sized by `--kv-capacity`, independent of
           # `--max-concurrency` (which only sets the lane count).
-          command = (m.image or images.ninfer).serveCommand or [ "ninfer-serve" ]
+          command = images.ninferAll.serveCommand
             ++ [ "${artifactsIn}/${m.artifact}" ] ++ flagArgs ({
             "--host" = "\${listen_host}";
             "--port" = "\${listen_port}";

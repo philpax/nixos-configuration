@@ -8,13 +8,11 @@
 #
 # One revision for both hosts: mindgame builds it from source for sm_120a,
 # redline pulls the prebuilt CUDA 12.9 multiarch image (which includes
-# sm_86). The revision is release 2026-11-23.7, whose Inkling 2 prompt
-# near/far-field tensor-core work and fused q/kv epilogues are the ones the
-# 3090 measurements use.
+# sm_86).
 { pkgs }:
 
 let
-  revision = "c3e6ea10289073dda50eebb0e18e11eba457c8b6";
+  revision = "5701cd598dfebfca2c47f74c18fc8e9850a4ac33";
 in
 {
   inherit revision;
@@ -24,7 +22,7 @@ in
     owner = "iamwavecut";
     repo = "ninfer-all";
     rev = revision;
-    hash = "sha256-kjxnXa5Epm1c+VITJqg9VeUfgIJw/enLUgJWwn1OVWc=";
+    hash = "sha256-ogJU9Gce6Tno7kTyl927gjJAo+rd9NH96Sd+bmO1m3I=";
   };
 
   # Commit-named image tags are immutable; the digests are the index digests
@@ -34,11 +32,11 @@ in
   images = {
     cuda12_9 = {
       ref = "ghcr.io/iamwavecut/ninfer-all";
-      digest = "sha256:b99175e1510f69cc8ab42b4c4fdf92c5ebc4ecc4b2f9c0a87a83fb0c8fbc64fc";
+      digest = "sha256:1b532960146ca99150c8ab2dcf453171a22f008fcf04c076776f7d0ee7fd8d5e";
     };
     cuda13_4 = {
       ref = "ghcr.io/iamwavecut/ninfer-all";
-      digest = "sha256:48edc47fc63eb2a90b186288be9e90d656ce5849118fb2f2738f0da612818d67";
+      digest = "sha256:e2ed26cdd92a352a7f3eeb7a2c1ae06764b8af9339c7ef7ca4743c6b06e7e4f8";
     };
   };
 
