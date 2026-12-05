@@ -4,29 +4,7 @@ let
   folders = import ../folders.nix;
   audiomuseSecrets = import ../secrets/audiomuse.nix;
 
-  # Vendored from nixpkgs unstable (pkgs/by-name/na/navidrome/plugins/audiomuseai/
-  # package.nix) — the current channel snapshot has navidromePlugins and its
-  # build-plugin helper (byte-identical to unstable's) but not this plugin yet.
-  # Drop this and use pkgs.navidromePlugins.audiomuseai once the channel catches up.
-  audiomuseaiPlugin = pkgs.navidromePlugins.build-plugin rec {
-    pname = "audiomuseai";
-    version = "8";
-
-    src = pkgs.fetchFromGitHub {
-      owner = "NeptuneHub";
-      repo = "AudioMuse-AI-NV-plugin";
-      tag = "v${version}";
-      hash = "sha256-WyobjyadD9IcY6mFYhCmuQgLbnoHpDoiLfINNfKmQM8=";
-    };
-
-    vendorHash = "sha256-mXes+doBSa5kcfHp1cuzTz30wnyyPN7NLC0iOSL8FDo=";
-
-    meta = {
-      description = "Navidrome plugin that integrates core AudioMuse-AI features into the Navidrome frontend.";
-      homepage = "https://github.com/NeptuneHub/AudioMuse-AI-NV-plugin";
-      license = lib.licenses.agpl3Only;
-    };
-  };
+  audiomuseaiPlugin = pkgs.navidromePlugins.audiomuseai;
 
   # Mirror of the invocation the navidrome module's ExecStart uses: same binary,
   # and an identically-generated settings file (same generator, name and content
@@ -154,7 +132,7 @@ in
   services.navidrome = {
     enable = true;
     package = pkgs.navidrome;
-    plugins = [ audiomuseaiPlugin ];
+    withPlugins = p: [ p.audiomuseai ];
     settings = {
       Address = "0.0.0.0";
       MusicFolder = folders.music;
