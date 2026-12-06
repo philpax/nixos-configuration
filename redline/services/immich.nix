@@ -6,11 +6,15 @@ let
     # Download and store immich-stacker binary
     immichStackerBinary = pkgs.stdenv.mkDerivation {
         name = "immich-stacker";
-        version = "1.6.0";
+        # v1.6.0 predates Immich's v3 API: it decodes AssetResponseDto.duration as a
+        # string, while the server now sends an integer (milliseconds). That made every
+        # run die with `json: cannot unmarshal number into ... duration of type string`
+        # (seen 2026-12-06 against Immich 3.4.2). The v3 fix landed in v1.9.0.
+        version = "1.10.0";
 
         src = pkgs.fetchurl {
-            url = "https://github.com/mattdavis90/immich-stacker/releases/download/v1.6.0/immich-stacker-linux-amd64";
-            sha256 = "sha256-MEPrjJdovcGwCVQxdn0PQprIDh8zgPipPJF8pGwTGMk=";
+            url = "https://github.com/mattdavis90/immich-stacker/releases/download/v1.10.0/immich-stacker-linux-amd64";
+            sha256 = "sha256-eChBKao+hd5K2p7REWSfasEArSBnLNiI442pcASZq5o=";
         };
 
         dontUnpack = true;
