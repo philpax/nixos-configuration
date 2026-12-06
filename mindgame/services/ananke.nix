@@ -70,322 +70,142 @@ let
 
   # The model roster, hoisted so both `mkAnankeConfig` (below) and
   # `clientModels` (further below) can reference it.
-  models = [
-    {
-      kind = "ninfer";
-      name = "qwen3.8-27b-nvfp4-ninfer-mtp3-c1-180k";
-      upstreamModel = "qwen3.8-27b";
-      artifact = "qwen3_8_27b_nvfp4.ninfer";
-      vramGb = 26;
-      perGpuMib = 26500;
-      maxContext = 180224;
-      spec = "mtp";
-      draftTokens = 3;
-      description = "Qwen3.8-27B (NVFP4) served by ninfer-all (MTP=3, 180224 ctx, text-only).";
-      client = {
-        class = "medium";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
+  mkNinfer =
+    { model, quant, ctx, context, c, kv ? "int8", artifact, upstreamModel
+    , spec ? "none", draftTokens ? 3, vision ? false
+    , vramGb ? 26, perGpuMib ? 26500
+    , kvCapacity ? null
+    , extraFlags ? { }
+    , modelId ? null
+    , extra ? null
+    }:
+    let
+      specName = if spec == "none" then null else "${spec}${toString draftTokens}";
+      kvName = if kv == "int8" then null else kv;
+      name = anankeLib.serviceName {
+        inherit model quant c ctx;
+        runtime = "ninfer";
+        spec = specName;
+        kv = kvName;
+        inherit extra;
       };
-    }
+    in
     {
       kind = "ninfer";
-      name = "qwen3.8-27b-nvfp4-ninfer-mtp3-c4-45k";
-      upstreamModel = "qwen3.8-27b";
-      artifact = "qwen3_8_27b_nvfp4.ninfer";
-      vramGb = 26;
-      perGpuMib = 26500;
-      # 4x concurrency against the same KV pool as the c1 text profile. Each
-      # lane gets a quarter of the per-session context (45056), so four lanes
-      # at full context exactly fill the 180224-token pool.
-      maxContext = 45056;
-      kvCapacity = 180224;
-      maxConcurrency = 4;
-      spec = "mtp";
-      draftTokens = 3;
-      description = "Qwen3.8-27B (NVFP4) served by ninfer-all (MTP=3, 45056 ctx x4 lanes, text-only).";
-      client = {
-        class = "medium";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
+      inherit name artifact;
+      upstreamModel = upstreamModel;
+      vramGb = vramGb;
+      perGpuMib = perGpuMib;
+      maxContext = context;
+      spec = spec;
+      draftTokens = draftTokens;
+      vision = vision;
+      extraFlags = extraFlags;
+      description = name;
+      client = anankeLib.mkClient { };
+    }
+    // lib.optionalAttrs (c != 1) { maxConcurrency = c; }
+    // lib.optionalAttrs (kvCapacity != null) { inherit kvCapacity; }
+    // lib.optionalAttrs (kv != "int8") { kvDtype = kv; }
+    // lib.optionalAttrs (modelId != null) { inherit modelId; };
+
+  mkBasalt =
+    { model, quant, ctx, context, c, pack, upstreamModel
+    , kv ? "int8"
+    , kvName ? (if kv == "int8" then null else kv)
+    , vision ? false
+    , vramGb ? 26
+    , perGpuMib ? 26500
+    , vramReserveMib ? 1800
+    , runtimeName ? "basalt"
+    , extra ? null
+    , client ? { }
+    }:
+    let
+      name = anankeLib.serviceName {
+        inherit model quant c ctx;
+        runtime = runtimeName;
+        kv = kvName;
+        inherit extra;
       };
-    }
+    in
     {
-      kind = "ninfer";
-      name = "qwen3.8-27b-nvfp4-ninfer-mtp3-vision-c1-122k";
-      upstreamModel = "qwen3.8-27b";
-      artifact = "qwen3_8_27b_nvfp4.ninfer";
-      vramGb = 26;
-      perGpuMib = 26500;
-      maxContext = 122880;
-      spec = "mtp";
-      draftTokens = 3;
-      vision = true;
-      description = "Qwen3.8-27B (NVFP4) served by ninfer-all (MTP=3, 122880 ctx, vision).";
-      client = {
-        class = "medium";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
-      };
-    }
-    # Swift 1.5 (a Qwen3.8-27B fine-tune) at IQ3_S, the largest of its GGUF
-    # tiers, on ninfer-all. The ~12 GiB of weights against Qwen3.8 NVFP4's
-    # larger footprint leaves room for the engine's maximum of eight lanes at
-    # 45056 tokens each within the same reservation: the engine reports
-    # 12.9 GiB of runtime on top of 11.6 GiB of weights. rk8v4 (int8 keys,
-    # int4 values) shrinks the KV to about three quarters of int8, which the
-    # 360448-token pool needs to fit; FP16 GDN state halves each lane's
-    # recurrent state. The artifact carries an MTP head but no DFlash drafter.
-    {
-      kind = "ninfer";
-      name = "swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk8v4-c8-45k";
-      # The artifact's own model id; ninfer-all refuses any other name.
+      kind = "basalt";
+      inherit name pack;
+      upstreamModel = upstreamModel;
+      vramGb = vramGb;
+      perGpuMib = perGpuMib;
+      maxContext = context;
+      maxRunning = c;
+      kv = kv;
+      vision = vision;
+      vramReserveMib = vramReserveMib;
+      description = name;
+      client = anankeLib.mkClient client;
+    };
+
+  # Qwen3.8-27B NVFP4 and its Swift/Inkling siblings on GPU 0.
+  ninferModels = map mkNinfer [
+    { model = "qwen3.8-27b"; quant = "nvfp4"; ctx = "180k"; context = 180224; c = 1;
+      artifact = "qwen3_8_27b_nvfp4.ninfer"; upstreamModel = "qwen3.8-27b";
+      spec = "mtp"; draftTokens = 3; }
+    { model = "qwen3.8-27b"; quant = "nvfp4"; ctx = "45k"; context = 45056; c = 4;
+      artifact = "qwen3_8_27b_nvfp4.ninfer"; upstreamModel = "qwen3.8-27b";
+      kvCapacity = 180224; spec = "mtp"; draftTokens = 3; }
+    { model = "qwen3.8-27b"; quant = "nvfp4"; ctx = "122k"; context = 122880; c = 1;
+      artifact = "qwen3_8_27b_nvfp4.ninfer"; upstreamModel = "qwen3.8-27b";
+      spec = "mtp"; draftTokens = 3; vision = true; extra = "vision"; }
+    { model = "swift-1.5-qwen3.8-27b"; quant = "iq3s"; ctx = "45k"; context = 45056; c = 8;
+      kv = "rk8v4"; artifact = "swift15_iq3s_mtp.ninfer";
       upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
-      artifact = "swift15_iq3s_mtp.ninfer";
-      vramGb = 26;
-      perGpuMib = 26500;
-      maxContext = 45056;
-      kvCapacity = 360448;
-      maxConcurrency = 8;
-      kvDtype = "rk8v4";
-      extraFlags = { "--gdn-state-fp16" = true; };
-      spec = "mtp";
-      draftTokens = 3;
-      description = "Swift 1.5 Qwen3.8-27B (IQ3_S) served by ninfer-all (MTP=3, 45056 ctx x8 lanes, text-only).";
-      client = {
-        class = "medium";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
-      };
-    }
-    # Inkling 2 Mini (26.4B-A3.4B, 24 layers run as 48 visits) at UD-IQ4_XS.
-    # The artifact keeps 14.6 GiB of weights and the DSpark drafter on the
-    # card; DSpark only drafts one request at a time, so batch work runs
-    # `--spec none`. rk4v4 (int8 keys, int4 values) stores a token's full
-    # attention K/V in 8.75 KiB, which fits eight sequences at 112k context
-    # in 27.8 GiB. Eight concurrent requests decode at about 60 tok/s each.
-    {
-      kind = "ninfer";
-      name = "inkling-2-mini-iq4xs-ninfer-rk4v4-c8-112k";
-      upstreamModel = "inkling-2-mini";
-      modelId = "inkling-2-mini";
-      artifact = ninferAll.inkling2Mini.artifact;
-      vramGb = 28;
-      perGpuMib = 27500;
-      maxContext = 114688;
-      kvCapacity = 917504;
-      maxConcurrency = 8;
-      kvDtype = "rk4v4";
-      spec = "none";
-      description = "Inkling 2 Mini (UD-IQ4_XS) served by ninfer-all (112k ctx x8 lanes, rk4v4, text-only).";
-      client = {
-        class = "medium";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
-      };
-    }
-    # Qwen3.8-Flash-Next (125B-A6B) at GSQ-RCO IQ3_S on Basalt. The expert
-    # cache takes the VRAM left after the weights, request KV and
-    # `vram-reserve-mib`; with the desktop holding about 4.5 GiB of the card,
-    # a 1800 MiB reserve measured 25974 MiB for the engine. The experts the
-    # GPU does not hold (about 26 GiB) sit in pinned RAM while it is loaded.
-    # `maxContext` is the per-request context limit; continuous batching admits
-    # up to `maxRunning` requests as the shared KV pool has room.
-    #
-    # The previous fixed-slot profiles measured 274 tok/s aggregate at six
-    # concurrent requests (62 each, median) and 270 at eight (43 each), so the
-    # six-request cap keeps each session well above 50 tok/s at similar total
-    # throughput. Continuous batching keeps each request's full context.
-    {
-      kind = "basalt";
-      name = "qwen3.8-flash-next-iq3s-basalt-c6-45k";
-      upstreamModel = "qwen3.8-flash-next-iq3s";
-      pack = "Qwen3.8-FN-GSQ-RCO-IQ3_S.basalt";
-      vramGb = 26;
-      perGpuMib = 26500;
-      maxContext = 45056;
-      maxRunning = 6;
-      vramReserveMib = 1800;
-      description = "Qwen3.8-Flash-Next GSQ-RCO IQ3_S served by Basalt (45056 ctx x6 slots, text-only).";
-      client = {
-        class = "medium";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
-      };
-    }
-    # The same aggregate context budget as the c6 profile, with shorter
-    # requests and a higher concurrency cap for a wider fan-out.
-    {
-      kind = "basalt";
-      name = "qwen3.8-flash-next-iq3s-basalt-c8-33k";
-      upstreamModel = "qwen3.8-flash-next-iq3s";
-      pack = "Qwen3.8-FN-GSQ-RCO-IQ3_S.basalt";
-      vramGb = 26;
-      perGpuMib = 26500;
-      maxContext = 33792;
-      maxRunning = 8;
-      vramReserveMib = 1800;
-      description = "Qwen3.8-Flash-Next GSQ-RCO IQ3_S served by Basalt (33792 ctx x8 slots, text-only).";
-      client = {
-        class = "medium";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
-      };
-    }
-    # Swift 1.5 Flash-Next is UkisAI's reasoning-efficiency fine-tune of the
-    # base model. The IQ3_S pack carries the same 46.84 GiB of routed experts
-    # as the base pack, so the same 26 GiB reservation holds it; the 26.82 GiB
-    # n-gram table stays on disk. This long-context profile caps concurrency at
-    # three requests. The pack is knoopx/Swift-1.5-FN-GSQ-RCO-IQ3_S-Basalt:
-    # `hf download knoopx/Swift-1.5-FN-GSQ-RCO-IQ3_S-Basalt --local-dir ~/ai/basalt`.
-    # The HF copy is `.basalt` v1; Basalt reads v2 only, so convert it once with
-    # `tools/migrations/basalt_v1_to_v2.py` (as the base pack already was).
-    {
-      kind = "basalt";
-      name = "swift-1.5-flash-next-iq3s-basalt-c3-96k";
-      upstreamModel = "swift-1.5-flash-next-iq3s";
-      pack = "Swift-1.5-FN-GSQ-RCO-IQ3_S.basalt";
-      vramGb = 26;
-      perGpuMib = 26500;
-      maxContext = 98304;
-      maxRunning = 3;
-      vramReserveMib = 1800;
-      description = "Swift 1.5 Flash-Next GSQ-RCO IQ3_S served by Basalt (98304 ctx x3 slots, int8, text-only).";
-      client = {
-        class = "medium";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
-      };
-    }
-    # Inkling 2 Mini (24 physical layers, 48 visits a token, 128 experts
-    # top-8). The 19.7 GB pack puts about 16.3 GiB of weights and the DSpark
-    # drafter on the card, with the token embedding in page-locked RAM. At
-    # 262144 tokens the fp8 KV cache is about 4.5 GiB, and with the vision
-    # path's buffers the service consumes around 24 GiB. `--vision dynamic`
-    # uses the engine's own encoder for images. Limit it to one request until
-    # multi-request behavior has been measured for this model.
-    {
-      kind = "basalt";
-      name = "inkling-2-mini-q8-basalt-fp8-vision-c1-262k";
-      upstreamModel = "inkling-2-mini";
-      pack = "Inkling-2-Mini-NVFP4-q8.basalt";
-      vramGb = 24;
-      perGpuMib = 24500;
-      maxContext = 262144;
-      maxRunning = 1;
-      kv = "fp8";
-      vision = "dynamic";
-      vramReserveMib = 1800;
-      description = "Inkling 2 Mini (NVFP4 q8) served by Basalt (262144 ctx, vision).";
-      client = {
-        class = "medium";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
-      };
-    }
-    # The useful operating range is 1-4 concurrent streams: aggregate decode
-    # plateaus around four lanes (~450-500 tok/s), while lower concurrency keeps
-    # per-stream speed high (a single stream sustains ~420 tok/s).
-    # 1 x 1M: one long session, 1.05M KV cells, ~5.9 GiB free at full.
-    {
-      kind = "basalt";
-      name = "qwen4-35b-a3b-nvfp4-c1-1m";
-      upstreamModel = "qwen4-35b-a3b";
-      pack = "Qwen4-35B-A3B-NVFP4.basalt";
-      vramGb = 28;
-      perGpuMib = 27500;
-      maxContext = 1048576;
-      maxRunning = 1;
-      kv = "int8";
-      vision = "dynamic";
-      vramReserveMib = 4096;
-      description = "Qwen4-35B-A3B (NVFP4, 1M context, single session, int8 KV, 4 GiB VRAM headroom, vision and video).";
-      client = {
-        class = "large";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
-      };
-    }
-    # 2 x 1M: NVFP4 KV halves the per-cell cost, so both sessions keep the full
-    # 1M context (2.1M cells) and still leave ~5.8 GiB free at full.
-    {
-      kind = "basalt";
-      name = "qwen4-35b-a3b-nvfp4-nvfp4kv-c2-1m";
-      upstreamModel = "qwen4-35b-a3b";
-      pack = "Qwen4-35B-A3B-NVFP4.basalt";
-      vramGb = 28;
-      perGpuMib = 27500;
-      maxContext = 1048576;
-      maxRunning = 2;
-      kv = "nvfp4";
-      vision = "dynamic";
-      vramReserveMib = 1800;
-      description = "Qwen4-35B-A3B (NVFP4, 1M context x2, NVFP4 KV, vision and video).";
-      client = {
-        class = "large";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
-      };
-    }
-    # 4 x 704k: 2.88M NVFP4 KV cells, ~2.5 GiB free at full occupancy.
-    {
-      kind = "basalt";
-      name = "qwen4-35b-a3b-nvfp4-nvfp4kv-c4-704k";
-      upstreamModel = "qwen4-35b-a3b";
-      pack = "Qwen4-35B-A3B-NVFP4.basalt";
-      vramGb = 28;
-      perGpuMib = 27500;
-      maxContext = 720896;
-      maxRunning = 4;
-      kv = "nvfp4";
-      vision = "dynamic";
-      vramReserveMib = 1800;
-      description = "Qwen4-35B-A3B (NVFP4, 704k context x4, NVFP4 KV, vision and video).";
-      client = {
-        class = "large";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
-      };
-    }
-    # 4 x 432k int8: 1,769,472 cells of the 1,780,224 that fit with 1.8 GiB
-    # free, leaving ~128 MiB of cell margin; the int8 counterpart to 704k NVFP4.
-    {
-      kind = "basalt";
-      name = "qwen4-35b-a3b-nvfp4-c4-432k";
-      upstreamModel = "qwen4-35b-a3b";
-      pack = "Qwen4-35B-A3B-NVFP4.basalt";
-      vramGb = 28;
-      perGpuMib = 27500;
-      maxContext = 442368;
-      maxRunning = 4;
-      kv = "int8";
-      vision = "dynamic";
-      vramReserveMib = 1800;
-      description = "Qwen4-35B-A3B (NVFP4, 432k context x4, int8 KV, vision and video).";
-      client = {
-        class = "large";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
-      };
-    }
-    # redline's QAT config cut down to one GPU: no tensor split, and a
-    # single slot. f16 KV at this context does not fit alongside the desktop's
-    # share of the 5090, so the cache is q8_0.
-    {
-      name = "gemma-4-31b-it-qat-q4kxl-mtp2-q8kv-c1-120k";
+      kvCapacity = 360448; extraFlags = { "--gdn-state-fp16" = true; };
+      spec = "mtp"; draftTokens = 3; }
+    { model = "inkling-2-mini"; quant = "iq4xs"; ctx = "112k"; context = 114688; c = 8;
+      kv = "rk4v4"; artifact = ninferAll.inkling2Mini.artifact;
+      upstreamModel = "inkling-2-mini"; modelId = "inkling-2-mini";
+      kvCapacity = 917504; spec = "none"; vramGb = 28; perGpuMib = 27500; }
+  ];
+
+  # Basalt keeps the experts the card cannot hold in pinned RAM; maxRunning
+  # caps concurrent requests while each keeps its full context.
+  basaltModels = map mkBasalt [
+    { model = "qwen3.8-flash-next"; quant = "iq3s"; ctx = "45k"; context = 45056; c = 6;
+      pack = "Qwen3.8-FN-GSQ-RCO-IQ3_S.basalt"; upstreamModel = "qwen3.8-flash-next-iq3s"; }
+    { model = "qwen3.8-flash-next"; quant = "iq3s"; ctx = "33k"; context = 33792; c = 8;
+      pack = "Qwen3.8-FN-GSQ-RCO-IQ3_S.basalt"; upstreamModel = "qwen3.8-flash-next-iq3s"; }
+    { model = "swift-1.5-flash-next"; quant = "iq3s"; ctx = "96k"; context = 98304; c = 3;
+      pack = "Swift-1.5-FN-GSQ-RCO-IQ3_S.basalt"; upstreamModel = "swift-1.5-flash-next-iq3s"; }
+    { model = "inkling-2-mini"; quant = "q8"; ctx = "262k"; context = 262144; c = 1;
+      pack = "Inkling-2-Mini-NVFP4-q8.basalt"; upstreamModel = "inkling-2-mini";
+      kv = "fp8"; vision = "dynamic"; extra = "vision"; vramGb = 24; perGpuMib = 24500; }
+    { model = "qwen4-35b-a3b"; quant = "nvfp4"; ctx = "1m"; context = 1048576; c = 1;
+      pack = "Qwen4-35B-A3B-NVFP4.basalt"; upstreamModel = "qwen4-35b-a3b";
+      kv = "int8"; vision = "dynamic"; vramGb = 28; perGpuMib = 27500;
+      runtimeName = null; vramReserveMib = 4096; client = { class = "large"; }; }
+    { model = "qwen4-35b-a3b"; quant = "nvfp4"; ctx = "1m"; context = 1048576; c = 2;
+      pack = "Qwen4-35B-A3B-NVFP4.basalt"; upstreamModel = "qwen4-35b-a3b";
+      kv = "nvfp4"; kvName = "nvfp4kv"; vision = "dynamic"; vramGb = 28; perGpuMib = 27500;
+      runtimeName = null; client = { class = "large"; }; }
+    { model = "qwen4-35b-a3b"; quant = "nvfp4"; ctx = "704k"; context = 720896; c = 4;
+      pack = "Qwen4-35B-A3B-NVFP4.basalt"; upstreamModel = "qwen4-35b-a3b";
+      kv = "nvfp4"; kvName = "nvfp4kv"; vision = "dynamic"; vramGb = 28; perGpuMib = 27500;
+      runtimeName = null; client = { class = "large"; }; }
+    { model = "qwen4-35b-a3b"; quant = "nvfp4"; ctx = "432k"; context = 442368; c = 4;
+      pack = "Qwen4-35B-A3B-NVFP4.basalt"; upstreamModel = "qwen4-35b-a3b";
+      kv = "int8"; vision = "dynamic"; vramGb = 28; perGpuMib = 27500;
+      runtimeName = null; client = { class = "large"; }; }
+  ];
+
+  # One-slot QAT build; q8_0 KV fits beside the desktop's shared card.
+  llamaModels = [
+    (anankeLib.mkLlamaModel {
+      model = "gemma-4-31b-it-qat"; quant = "q4kxl"; ctx = "120k"; context = 120000;
       file = "unsloth/gemma-4-31B-it-qat-GGUF/gemma-4-31B-it-qat-UD-Q4_K_XL.gguf";
       mmproj = "unsloth/gemma-4-31B-it-qat-GGUF/mmproj-F16.gguf";
+      cache = "q8_0"; kv = "q8kv"; specN = 2; flashAttn = true;
+      draftModel = "${ggufDir}/unsloth/gemma-4-31B-it-qat-GGUF/mtp-gemma-4-31B-it.gguf";
       extras = {
-        context = 120000;
-        flash_attn = true;
-        cache_type_k = "q8_0";
-        cache_type_v = "q8_0";
         cache_idle_slots = false;
-        spec_type = "draft-mtp";
-        spec_draft_n_max = 2;
-        draft_model = "${ggufDir}/unsloth/gemma-4-31B-it-qat-GGUF/mtp-gemma-4-31B-it.gguf";
-        # See redline/ai/ananke.nix for why the generation cap and the
-        # disabled host-RAM prompt cache.
         extra_args = [ "-n" "16384" "--cache-ram" "0" ];
         sampling = {
           temperature = 1.0;
@@ -395,12 +215,11 @@ let
           repeat_penalty = 1.0;
         };
       };
-      client = {
-        class = "medium";
-        reasoning = { type = "none"; };
-      };
-    }
+      client = { class = "medium"; reasoning = "none"; maxOutputTokens = null; };
+    })
   ];
+
+  models = ninferModels ++ basaltModels ++ llamaModels;
 
   inherit (anankeLib.mkAnankeConfig {
     inherit pkgs anankeDir;

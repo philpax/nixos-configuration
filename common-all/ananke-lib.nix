@@ -26,11 +26,129 @@ let
 
   # A read-only bind mount, the shape model and artifact mounts want.
   roMount = source: target: { inherit source target; read_only = true; };
+  # Canonical client-facing metadata. A model is exposed to makima/Polytoken
+  # only when its entry carries a `client` attr; `update-ai.py` reads it
+  # through `mkClientModel`.
+  mkClient =
+    { class ? "medium"
+    , reasoning ? "thinking"
+    , maxOutputTokens ? 32768
+    }:
+    {
+      inherit class;
+      reasoning = { type = reasoning; };
+    }
+    // lib.optionalAttrs (maxOutputTokens != null) { max_output_tokens = maxOutputTokens; };
+
+  # Canonical service id:
+  # <model>-<quant>-<runtime>-<spec>-<kv>-<extra>-gpuN-cN-<ctx>.
+  # `ctx` is a curated label (45k, 96k, 112k, ...), not recomputed from the
+  # token count, because the labels mix decimal and binary rounding.
+  serviceName =
+    { model
+    , quant ? null
+    , runtime ? null
+    , spec ? null
+    , kv ? null
+    , extra ? null
+    , gpu ? null
+    , c
+    , ctx
+    }:
+    lib.concatStringsSep "-" (builtins.filter (x: x != null) [
+      model quant runtime spec kv extra
+      (if gpu != null then "gpu${toString gpu}" else null)
+      "c${toString c}"
+      ctx
+    ]);
+
+  # llama.cpp entry. `extras` carries only the model-specific knobs; context,
+  # parallelism, cache type, MTP and the tensor split are folded in.
+  mkLlamaModel =
+    { model
+    , quant
+    , ctx
+    , context
+    , file
+    , mmproj ? null
+    , c ? 1
+    , parallel ? c
+    , cache ? null
+    , kv ? null
+    , specN ? null
+    , draftModel ? null
+    , tensorSplit ? false
+    , flashAttn ? false
+    , discord ? false
+    , metadata ? null
+    , extras ? { }
+    , client ? null
+    }:
+    let
+      spec = if specN != null then "mtp${toString specN}" else null;
+      name = serviceName { inherit model quant kv spec c ctx; };
+    in
+    {
+      kind = "llama-cpp";
+      inherit name file;
+      extras =
+        { inherit context; }
+        // lib.optionalAttrs (parallel != 1) { inherit parallel; }
+        // lib.optionalAttrs (cache != null) { cache_type_k = cache; cache_type_v = cache; }
+        // lib.optionalAttrs (specN != null) {
+          spec_type = "draft-mtp";
+          spec_draft_n_max = specN;
+        }
+        // lib.optionalAttrs (draftModel != null) { draft_model = draftModel; }
+        // lib.optionalAttrs tensorSplit { devices = { split = "tensor"; }; }
+        // lib.optionalAttrs flashAttn { flash_attn = true; }
+        // lib.optionalAttrs (metadata != null) { inherit metadata; }
+        // lib.optionalAttrs (metadata == null && discord) {
+          metadata = { discord_visible = true; };
+        }
+        // extras;
+    }
+    // lib.optionalAttrs (mmproj != null) { inherit mmproj; }
+    // lib.optionalAttrs (client != null) { client = mkClient client; };
+
+  # vLLM entry. The image, args and env stay per-model.
+  mkVllmModel =
+    { model
+    , quant
+    , ctx
+    , c
+    , spec ? null
+    , kv ? null
+    , image
+    , cacheName
+    , upstreamModel
+    , args
+    , vramGb
+    , perGpuMib
+    , gpuIndices ? [ 0 1 ]
+    , env ? { }
+    , modality ? null
+    , client ? null
+    }:
+    let name = serviceName { inherit model quant spec kv c ctx; runtime = "vllm"; }; in
+    {
+      kind = "vllm";
+      inherit name image cacheName args env;
+      description = name;
+      upstream_model = upstreamModel;
+      vram_gb = vramGb;
+      per_gpu_mib = perGpuMib;
+      gpu_indices = gpuIndices;
+    }
+    // lib.optionalAttrs (modality != null) { inherit modality; }
+    // lib.optionalAttrs (client != null) { client = mkClient client; };
+
 in
 {
   # `llama-cpp` services build their container block directly, since theirs
   # goes through `extra`.
   inherit mkContainerBlock roMount;
+  inherit mkClient serviceName mkLlamaModel mkVllmModel;
 
   ports = {
     openai = 7070;

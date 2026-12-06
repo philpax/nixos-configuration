@@ -4,6 +4,7 @@ let
   folders = import ../folders.nix;
   lib = pkgs.lib;
   anankeLib = import ../../common-all/ananke-lib.nix { inherit lib; };
+  inherit (anankeLib) mkClient mkLlamaModel mkVllmModel serviceName;
   inherit (anankeLib) flagArgs;
   ninferAll = import ../../common-all/ninfer-all.nix { inherit pkgs; };
   inherit (import ../../common-all/container-images.nix { inherit pkgs lib; })
@@ -339,10 +340,6 @@ let
   # Gemma 4 sampling + chat-template knobs. Applied to every Gemma 4
   # variant; follows Google's recommended defaults.
   gemma4Extras = {
-    context = 262144;
-    flash_attn = true;
-    cache_type_k = "q8_0";
-    cache_type_v = "q8_0";
     sampling = {
       temperature = 1.0;
       top_p = 0.95;
@@ -354,19 +351,10 @@ let
     ];
   };
 
-  # Qwen 3.6 shared knobs. Both models carry an embedded MTP head, so we
-  # enable multi-token-prediction speculative decoding (composes with
-  # parallel > 1 and mmproj). parallel = 2 splits the context budget
-  # across slots. Context left unspecified to allow optimising
-  # for what each model can handle within the VRAM.
+  # Qwen 3.6 shared sampling/template knobs. The high-level entry supplies
+  # its c/ctx, cache type, MTP drafts and tensor split; both models carry an
+  # embedded MTP head.
   qwen36Extras = {
-    flash_attn = true;
-    cache_type_k = "q8_0";
-    cache_type_v = "q8_0";
-    parallel = 2;
-    spec_type = "draft-mtp";
-    spec_draft_n_max = 2;
-    devices = { split = "tensor"; };
     sampling = {
       temperature = 0.6;
       top_p = 0.95;
@@ -380,89 +368,146 @@ let
     ];
   };
 
-  # Models listed under /askchorus in paxcord's commands.lua. Ananke
-  # stores this under `metadata.discord_visible` per-service; paxcord's
-  # Lua runtime filters `llm.models` by the flag when building the
-  # askchorus rotation.
-  discordVisible = { metadata.discord_visible = true; };
-
   # Only one service carries `metadata.resident = true` (the default
   # model — see defaultModel below), with its metadata written inline.
 
-  models = [
-    # Qwen family.
+  mkNinferSingle =
+    { model, quant, ctx, context, c, kv, gpu, artifact
+    , upstreamModel ? null, modelId ? null
+    , vramGb, perGpuMib, kvCapacity ? context * c
+    , spec ? "none", draftTokens ? 3, vision ? false
+    , gdnStateFp16 ? false
+    }:
+    let
+      specName = if spec == "none" then null else "${spec}${toString draftTokens}";
+      name = anankeLib.serviceName {
+        inherit model quant kv c ctx;
+        runtime = "ninfer";
+        inherit gpu;
+        spec = specName;
+      };
+    in
     {
-      name = "qwen3-4b-instruct-q5kxl-c1-8k";
-      file = "unsloth/Qwen3-4B-Instruct-2507-GGUF/Qwen3-4B-Instruct-2507-UD-Q5_K_XL.gguf";
-      extras = { context = 8192; } // discordVisible;
+      kind = "ninfer";
+      inherit name artifact;
+      gpuIndex = gpu;
+      description = name;
+      upstreamModel = if upstreamModel != null then upstreamModel else name;
+      vramGb = vramGb;
+      perGpuMib = perGpuMib;
+      maxContext = context;
+      kvCapacity = kvCapacity;
+      maxConcurrency = c;
+      kvDtype = kv;
+      gdnStateFp16 = gdnStateFp16;
+      spec = spec;
+      draftTokens = draftTokens;
+      vision = vision;
+      client = anankeLib.mkClient { class = "medium"; };
     }
+    // lib.optionalAttrs (modelId != null) { inherit modelId; };
+
+  mkNinferTp =
+    { model, quant, ctx, context, c, kv, artifact, ngramTable, kvName ? kv }:
+    let
+      name = anankeLib.serviceName { inherit model quant c ctx; spec = "dflash2"; kv = kvName; };
+    in
     {
-      name = "qwen3.6-35b-a3b-q5kxl-mtp2-q8kv-c2-262k";
+      kind = "ninfer";
+      inherit name artifact ngramTable;
+      upstreamModel = name;
+      modelId = name;
+      gpuIndices = [ 0 1 ];
+      tensorParallel = true;
+      vramGb = 48;
+      perGpuMib = 24000;
+      maxContext = context;
+      kvCapacity = context * c;
+      maxConcurrency = c;
+      kvDtype = kv;
+      spec = "dflash2";
+      draftTokens = 4;
+      draftMinP = 0.7;
+      vision = true;
+      gdnStateFp16 = true;
+      description = name;
+      client = anankeLib.mkClient { class = "large"; };
+    };
+
+  mkStrata =
+    { model, quant, ctx, context, c, vision ? true }:
+    let name = anankeLib.serviceName { inherit model quant c ctx; runtime = "strata"; };
+    in
+    {
+      kind = "strata";
+      inherit name;
+      maxContext = context;
+      vision = vision;
+      client = anankeLib.mkClient { };
+    }
+    // lib.optionalAttrs (c > 2) { parallelPerReplica = c / 2; };
+
+  mkMaya =
+    { model, ctx, context, c ? 1, vision ? false }:
+    let name = anankeLib.serviceName { inherit model c ctx; };
+    in
+    {
+      kind = "maya";
+      inherit name;
+      maxContext = context;
+      vision = vision;
+      client = anankeLib.mkClient { };
+    }
+    // lib.optionalAttrs (c > 1) { parallel = c; };
+
+  mkXolotl =
+    { model, ctx, context, c ? 1, vision ? false }:
+    let name = anankeLib.serviceName { inherit model c ctx; };
+    in
+    {
+      kind = "xolotl";
+      inherit name;
+      maxContext = context;
+      vision = vision;
+      client = anankeLib.mkClient { };
+    };
+
+  llamaModels = map mkLlamaModel [
+    { model = "qwen3-4b-instruct"; quant = "q5kxl"; ctx = "8k"; context = 8192;
+      file = "unsloth/Qwen3-4B-Instruct-2507-GGUF/Qwen3-4B-Instruct-2507-UD-Q5_K_XL.gguf";
+      discord = true; }
+    { model = "qwen3.6-35b-a3b"; quant = "q5kxl"; ctx = "262k"; context = 524288; c = 2;
       file = "unsloth/Qwen3.6-35B-A3B-GGUF/Qwen3.6-35B-A3B-UD-Q5_K_XL.gguf";
       mmproj = "unsloth/Qwen3.6-35B-A3B-GGUF/mmproj-F16.gguf";
-      # Double the context so both parallel slots keep the full 262144;
-      # the A3B's lighter KV leaves room for this where the 27B can't.
-      extras = qwen36Extras // { context = 524288; } // discordVisible;
-    }
-    {
-      name = "qwen3.6-27b-q5kxl-mtp2-q8kv-c2-180k";
+      cache = "q8_0"; kv = "q8kv"; specN = 2; tensorSplit = true; flashAttn = true;
+      discord = true; extras = qwen36Extras; }
+    { model = "qwen3.6-27b"; quant = "q5kxl"; ctx = "180k"; context = 360000; c = 2;
       file = "unsloth/Qwen3.6-27B-GGUF/Qwen3.6-27B-UD-Q5_K_XL.gguf";
       mmproj = "unsloth/Qwen3.6-27B-GGUF/mmproj-F16.gguf";
-      extras = qwen36Extras // { context = 2*180*1000; } // discordVisible;
-      client = {
-        class = "medium";
-        reasoning = { type = "none"; };
-      };
-    }
-
-    # Gemma family.
-    {
-      name = "gemma-3-27b-it-abliterated-q4km-c1-8k";
+      cache = "q8_0"; kv = "q8kv"; specN = 2; tensorSplit = true; flashAttn = true;
+      discord = true; extras = qwen36Extras;
+      client = { class = "medium"; reasoning = "none"; maxOutputTokens = null; }; }
+    { model = "gemma-3-27b-it-abliterated"; quant = "q4km"; ctx = "8k"; context = 8192;
       file = "mlabonne/gemma-3-27b-it-abliterated-GGUF/gemma-3-27b-it-abliterated.q4_k_m.gguf";
-      extras = { context = 8192; } // discordVisible;
-    }
-    {
-      name = "gemma-3-glitter-27b-q5km-c1-8k";
+      discord = true; }
+    { model = "gemma-3-glitter-27b"; quant = "q5km"; ctx = "8k"; context = 8192;
       file = "mradermacher/Gemma-3-Glitter-27B-i1-GGUF/Gemma-3-Glitter-27B.i1-Q5_K_M.gguf";
-      extras = { context = 8192; } // discordVisible;
-    }
-    {
-      name = "gemma-4-31b-it-q4kxl-q8kv-c1-262k";
+      discord = true; }
+    { model = "gemma-4-31b-it"; quant = "q4kxl"; ctx = "262k"; context = 262144;
       file = "unsloth/gemma-4-31B-it-GGUF/gemma-4-31B-it-UD-Q4_K_XL.gguf";
       mmproj = "unsloth/gemma-4-31B-it-GGUF/mmproj-F16.gguf";
-      extras = gemma4Extras // discordVisible;
-    }
-    # QAT build with a tuned 2×3090 MTP config from the model.
-    {
-      name = "gemma-4-31b-it-qat-q4kxl-mtp2-f16kv-c4-240k";
+      cache = "q8_0"; kv = "q8kv"; flashAttn = true; discord = true; extras = gemma4Extras; }
+    # kv_unified shares one 240K pool across four slots; -n caps runaway
+    # generations and --cache-ram 0 disables the host prompt cache.
+    { model = "gemma-4-31b-it-qat"; quant = "q4kxl"; ctx = "240k"; context = 240000; c = 4;
       file = "unsloth/gemma-4-31B-it-qat-GGUF/gemma-4-31B-it-qat-UD-Q4_K_XL.gguf";
       mmproj = "unsloth/gemma-4-31B-it-qat-GGUF/mmproj-F16.gguf";
+      cache = "f16"; kv = "f16kv"; specN = 2; tensorSplit = true; flashAttn = true;
+      draftModel = "${llmDir}/unsloth/gemma-4-31B-it-qat-GGUF/mtp-gemma-4-31B-it.gguf";
+      metadata = { discord_visible = true; resident = true; };
       extras = {
-        context = 240000;
-        flash_attn = true;
-        cache_type_k = "f16";
-        cache_type_v = "f16";
-        parallel = 4;
         kv_unified = true;
-        # Stability mitigation for the rare prompt-cache/checkpoint crash
-        # race; see RECOMMENDED.md. ananke already supervises + restarts.
         cache_idle_slots = false;
-        spec_type = "draft-mtp";
-        spec_draft_n_max = 2;
-        draft_model = "${llmDir}/unsloth/gemma-4-31B-it-qat-GGUF/mtp-gemma-4-31B-it.gguf";
-        devices = { split = "tensor"; };
-        # -n: server-side generation cap. With kv_unified the 4 slots share one
-        # context-sized pool, and uncapped runaway generations can exhaust it,
-        # which llama-server handles by asserting (observed 2026-06-12, see
-        # the model dir's bench/TRIALS.md). 16384 is far above any sane reply.
-        #
-        # --cache-ram 0: disable the host-RAM prompt cache. Measured in prod
-        # (2026-06-12): 0.8-2.6 GiB state copies froze the whole server for
-        # ~18% of wall time (30s per 3min under 4-way load), while the
-        # post-#24411 checkpoint-skip semantics defeat most cross-slot
-        # restores anyway. Conversations at our sizes re-prefill faster than
-        # the cache round-trips, without blocking other slots. Slot-local KV
-        # reuse and SWA checkpoints are unaffected.
         extra_args = [ "-n" "16384" "--cache-ram" "0" "--slot-prompt-similarity" "0.5" ];
         sampling = {
           temperature = 1.0;
@@ -471,63 +516,30 @@ let
           min_p = 0.05;
           repeat_penalty = 1.0;
         };
-        metadata = {
-          discord_visible = true;
-          resident = true;
-        };
       };
-      client = {
-        class = "medium";
-        reasoning = { type = "none"; };
-      };
-    }
-    {
-      name = "gemma-4-26b-a4b-it-q4kxl-q8kv-c1-262k";
+      client = { class = "medium"; reasoning = "none"; maxOutputTokens = null; }; }
+    { model = "gemma-4-26b-a4b-it"; quant = "q4kxl"; ctx = "262k"; context = 262144;
       file = "unsloth/gemma-4-26B-A4B-it-GGUF/gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf";
       mmproj = "unsloth/gemma-4-26B-A4B-it-GGUF/mmproj-F16.gguf";
-      extras = gemma4Extras // discordVisible;
-    }
-    {
-      name = "gemma-4-e4b-it-q5kxl-q8kv-c1-262k";
+      cache = "q8_0"; kv = "q8kv"; flashAttn = true; discord = true; extras = gemma4Extras; }
+    { model = "gemma-4-e4b-it"; quant = "q5kxl"; ctx = "262k"; context = 262144;
       file = "unsloth/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-UD-Q5_K_XL.gguf";
       mmproj = "unsloth/gemma-4-E4B-it-GGUF/mmproj-F16.gguf";
-      extras = gemma4Extras;
-    }
-
-    # Mistral family.
-    {
-      name = "magidonia-24b-v4.3-q5km-c1-8k";
-      file = "bartowski/TheDrummer_Magidonia-24B-v4.3-GGUF/TheDrummer_Magidonia-24B-v4.3-Q5_K_M.gguf";
-      extras = { context = 8192; };
-    }
-
-    # Talkie family. Dense 13B (talkie arch) with full MHA — the estimator
-    # treats it as llama-family. Native context tops out at 2048.
-    {
-      name = "talkie-1930-13b-it-q6k-c1-2k";
+      cache = "q8_0"; kv = "q8kv"; flashAttn = true; extras = gemma4Extras; }
+    { model = "magidonia-24b-v4.3"; quant = "q5km"; ctx = "8k"; context = 8192;
+      file = "bartowski/TheDrummer_Magidonia-24B-v4.3-GGUF/TheDrummer_Magidonia-24B-v4.3-Q5_K_M.gguf"; }
+    { model = "talkie-1930-13b-it"; quant = "q6k"; ctx = "2k"; context = 2048;
       file = "mradermacher/talkie-1930-13b-it-hf-GGUF/talkie-1930-13b-it-hf.Q6_K.gguf";
-      extras = { context = 2048; } // discordVisible;
-    }
+      discord = true; }
+  ];
 
-    # vLLM-served models. `kind = "vllm"` emits a `template = "command"`
-    # service whose workload is a container ananke drives itself, plus an
-    # `openai_proxy` block so the model shows up in /v1/models alongside
-    # the llama.cpp ones. The exposed (`-vllm` suffixed) name is what
-    # clients address; `--served-model-name` is the upstream rewrite
-    # target.
-    #
-    # `image` comes from `vllmImages` above, tagged with the hash of its
-    # own definition, so a service can only ever reference an image built
-    # from the config that describes it.
-    {
-      kind = "vllm";
-      name = "qwen3.6-27b-autoround-vllm-mtp3-fp8-c2-262k";
-      image = vllmImages.qwen36_27b;
-      cacheName = "qwen36_27b";
-      upstream_model = "qwen3.6-27b-autoround";
-      vram_gb = 44;
-      per_gpu_mib = 22000;
-      description = "Qwen 3.6 27B served by vLLM (TP=2, AutoRound int4).";
+  # vLLM models. args/env stay explicit; the helper fills name, client,
+  # reservation and the proxy-facing description.
+  vllmModels = map mkVllmModel [
+    { model = "qwen3.6-27b"; quant = "autoround"; spec = "mtp3"; kv = "fp8"; ctx = "262k"; c = 2;
+      image = vllmImages.qwen36_27b; cacheName = "qwen36_27b";
+      upstreamModel = "qwen3.6-27b-autoround";
+      vramGb = 44; perGpuMib = 22000;
       env = vllmBaseEnv // {
         NCCL_CUMEM_ENABLE = "1";
         NCCL_P2P_DISABLE = "1";
@@ -560,21 +572,11 @@ let
           num_speculative_tokens = 3;
         };
         "--override-generation-config" = qwen36Sampling;
-      };
-    }
-    {
-      kind = "vllm";
-      name = "gemma-4-26b-a4b-it-awq4-vllm-c128-32k";
-      image = vllmImages.gemma4_26b;
-      cacheName = "gemma4_26b";
-      upstream_model = "cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit";
-      vram_gb = 46;
-      per_gpu_mib = 23000;
-      description = "Gemma 4 26B (A4B) served by vLLM (TP=2, AWQ 4-bit).";
-      # Ran with no environment of its own, and Triton's default cache dir
-      # is already the mounted /root/.triton/cache.
-      env = { };
-      # This one takes the model positionally rather than through `--model`.
+      }; }
+    { model = "gemma-4-26b-a4b-it"; quant = "awq4"; ctx = "32k"; c = 128;
+      image = vllmImages.gemma4_26b; cacheName = "gemma4_26b";
+      upstreamModel = "cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit";
+      vramGb = 46; perGpuMib = 23000; env = { };
       args = [ "cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit" ] ++ flagArgs {
         "--tensor-parallel-size" = 2;
         "--max-model-len" = 32768;
@@ -585,93 +587,28 @@ let
         "--max-num-seqs" = 128;
         "--safetensors-load-strategy" = "lazy";
         "--default-chat-template-kwargs" = builtins.toJSON { enable_thinking = false; };
-      };
-    }
-    # Gemma 4 31B has two vLLM variants (after club-3090's 2026-05-31
-    # v0.22.0 cut at commit b2d7d8f) — both AutoRound INT4 weights +
-    # MTP n=4 on stable v0.22.0; pick by context budget. Both carry
-    # PR #42006 (Gemma 4 streaming multi-tool-call fix) as a shared
-    # build-time overlay:
-    #   mtp:  BF16 KV, 131K default ctx (BF16 pool ~196K tok ceiling).
-    #         Stable long-ctx path; the int8 sibling is the fuller-ctx
-    #         option.
-    #   int8: INT8 per-token-head KV via vendored PR #40391 (lean
-    #         ~240-line diff-apply, not 7-file copy), 262K native
-    #         default (INT8 PTH pool ~354K-455K tok). Long-ctx path.
-    #
-    # BF16 KV is pinned on the `mtp` variant because the alternatives don't
-    # work here: fp8_e5m2 fails an allowlist assert in gemma4_mm.py, fp8_e4m3
-    # needs a Triton kernel that wants sm_89+ (these are Ampere sm_86), and
-    # int8_per_token_head is exactly what the `int8` sibling's PR #40391
-    # overlay exists to enable.
-    {
-      kind = "vllm";
-      name = "gemma-4-31b-it-autoround-vllm-mtp4-bf16-c4-131k";
-      image = vllmImages.gemma4_31b_mtp;
-      cacheName = "gemma4_31b_mtp";
-      upstream_model = "gemma-4-31b-autoround";
-      vram_gb = 45;
-      per_gpu_mib = 22500;
-      description = "Gemma 4 31B served by vLLM (TP=2, AutoRound int4, MTP drafter n=4, BF16 KV).";
-      env = gemma4_31bEnv;
-      # 131K leaves ~65K of pool headroom against the ~196K BF16 ceiling.
-      args = gemma4_31bArgs ++ [ "--max-model-len" "131072" ];
-    }
-    {
-      kind = "vllm";
-      name = "gemma-4-31b-it-autoround-vllm-mtp4-int8pth-c4-262k";
-      image = vllmImages.gemma4_31b_int8;
-      cacheName = "gemma4_31b_int8";
-      upstream_model = "gemma-4-31b-autoround";
-      vram_gb = 45;
-      per_gpu_mib = 22500;
-      description = "Gemma 4 31B served by vLLM (TP=2, AutoRound int4, MTP drafter n=4, INT8 PTH KV — long-context variant).";
-      env = gemma4_31bEnv;
-      # The INT8 PTH pool is roughly twice the BF16 one, so the model's
-      # native 262144 fits with room for short-request concurrency.
+      }; }
+    { model = "gemma-4-31b-it"; quant = "autoround"; spec = "mtp4"; kv = "bf16"; ctx = "131k"; c = 4;
+      image = vllmImages.gemma4_31b_mtp; cacheName = "gemma4_31b_mtp";
+      upstreamModel = "gemma-4-31b-autoround";
+      vramGb = 45; perGpuMib = 22500; env = gemma4_31bEnv;
+      args = gemma4_31bArgs ++ [ "--max-model-len" "131072" ]; }
+    { model = "gemma-4-31b-it"; quant = "autoround"; spec = "mtp4"; kv = "int8pth"; ctx = "262k"; c = 4;
+      image = vllmImages.gemma4_31b_int8; cacheName = "gemma4_31b_int8";
+      upstreamModel = "gemma-4-31b-autoround";
+      vramGb = 45; perGpuMib = 22500; env = gemma4_31bEnv;
       args = gemma4_31bArgs ++ flagArgs {
         "--max-model-len" = 262144;
         "--kv-cache-dtype" = "int8_per_token_head";
-      };
-    }
-    # Embedding service. Pinned to GPU 1 alone (gpu_indices = [ 1 ]);
-    # ananke injects `--device nvidia.com/gpu=1` from that same list, so
-    # its pledge and the container's reality cannot disagree.
-    # modality = "embedding" is a first-class field in ananke's
-    # config (parsed into ananke_api::Modality, propagated through
-    # /v1/models + /api/services, rendered as a badge in the
-    # ServicesTable + ServiceDetail).
-    #
-    # The model itself is tiny (~1.3 GiB bf16, Qwen3-0.6B backbone); the
-    # footprint is almost all KV pool (~110 KiB/token). Capping inputs at
-    # 16384 needs ~1.7 GiB KV → util 0.16 (~3.9 GiB total) per the script's
-    # two-point calibration, vs the 32K/util-0.25 (~7 GiB) default.
-    #
-    # That cap dates from co-tenanting GPU 1 with the 200K-context
-    # qwen3.6-27b-lowvram-vllm variant, which was pruned in #22. The
-    # surviving qwen3.6-27b-vllm pledges 22000 MiB/GPU, so it and the
-    # embedder no longer fit on GPU 1 together — ananke evicts one for the
-    # other rather than co-scheduling them. The 16384/0.16 sizing is
-    # therefore conservative rather than required; raising it toward the
-    # 32K/util-0.25 default is now free, at the cost of giving up any
-    # future co-tenancy path.
-    {
-      kind = "vllm";
-      name = "jina-embeddings-v5-text-small-retrieval-bf16-vllm-c1-16k";
-      image = vllmImages.jina_embed_v5_small;
-      cacheName = "jina_embed_v5_small";
-      upstream_model = "jina-embeddings-v5-text-small-retrieval";
-      vram_gb = 4;
-      per_gpu_mib = 4000;
-      gpu_indices = [ 1 ];
-      modality = "embedding";
-      description = "Jina v5 text-small (retrieval merged adapter) served by vLLM (pooling runner, 1024-dim, 16K ctx — sized to co-run with qwen 200K). GPU 1 only.";
+      }; }
+    { model = "jina-embeddings-v5-text-small-retrieval"; quant = "bf16"; ctx = "16k"; c = 1;
+      image = vllmImages.jina_embed_v5_small; cacheName = "jina_embed_v5_small";
+      upstreamModel = "jina-embeddings-v5-text-small-retrieval";
+      vramGb = 4; perGpuMib = 4000; gpuIndices = [ 1 ]; modality = "embedding";
       env = vllmBaseEnv // {
         TRITON_CACHE_DIR = "/root/.triton/cache";
         PYTORCH_CUDA_ALLOC_CONF = "expandable_segments:True,max_split_size_mb:512";
       };
-      # `--runner pooling` loads the model in embedding mode; without it
-      # vLLM tries the Qwen3-0.6B backbone as a generation model.
       args = flagArgs {
         "--model" = "jinaai/jina-embeddings-v5-text-small-retrieval";
         "--served-model-name" = "jina-embeddings-v5-text-small-retrieval";
@@ -680,349 +617,94 @@ let
         "--max-model-len" = 16384;
         "--gpu-memory-utilization" = "0.16";
         "--trust-remote-code" = true;
-      };
-    }
-
-    {
-      kind = "strata";
-      name = "qwen3.8-flash-next-coder-iq1m-strata-c2-131k";
-      maxContext = 131072;
-      vision = true;
-      client = {
-        class = "medium";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
-      };
-    }
-    {
-      kind = "maya";
-      name = "glm-5.3-flash-maya-m-c1-262k";
-      maxContext = 262144;
-      vision = false;
-      client = {
-        class = "medium";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
-      };
-    }
-
-    # LFM2.5 embedder (llama.cpp-served, 1024-dim). The model's trained
-    # max_seq_length is 512 tokens — longer inputs are rejected by the
-    # server's physical batch limit, which is the correct behaviour (route
-    # long documents to the jina embedder instead). Context is 4 slots ×
-    # 512 so concurrent indexing requests don't queue. ~0.7 GiB on one card.
-    {
-      name = "lfm2.5-embedding-350m-q8-c1-2k";
-      file = "LiquidAI/LFM2.5-Embedding-350M-GGUF/LFM2.5-Embedding-350M-Q8_0.gguf";
-      extras = {
-        context = 2048;
-        modality = "embedding";
-      };
-    }
-
-    # Strata slots are per replica; each service uses both GPUs.
-    {
-      kind = "strata";
-      name = "qwen3.8-flash-next-coder-iq1m-strata-c10-48k";
-      maxContext = 49152;
-      parallelPerReplica = 5;
-      vision = true;
-      client = {
-        class = "medium";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
-      };
-    }
-    {
-      kind = "strata";
-      name = "qwen3.8-flash-next-coder-iq1m-strata-c8-64k";
-      maxContext = 65536;
-      parallelPerReplica = 4;
-      vision = true;
-      client = {
-        class = "medium";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
-      };
-    }
-    {
-      kind = "strata";
-      name = "qwen3.8-flash-next-coder-iq1m-strata-c4-64k";
-      maxContext = 65536;
-      parallelPerReplica = 2;
-      vision = true;
-      client = {
-        class = "medium";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
-      };
-    }
-
-    {
-      kind = "maya";
-      name = "glm-5.3-flash-maya-m-c2-64k";
-      maxContext = 65536;
-      parallel = 2;
-      vision = false;
-      client = {
-        class = "medium";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
-      };
-    }
-
-    {
-      kind = "xolotl";
-      name = "deepseek-v4.1-flash-1017-xq-v4-c1-64k";
-      maxContext = 65536;
-      vision = false;
-      client = {
-        class = "medium";
-        reasoning = { type = "thinking"; };
-        max_output_tokens = 32768;
-      };
-    }
-    {
-      kind = "ninfer";
-      name = "swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk8v4-gpu0-c7-45k";
-      gpuIndex = 0;
-      description = "Swift 1.5 Qwen3.8 27B IQ3_S, seven 45K lanes on GPU 0.";
-      upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
-      artifact = "swift15_iq3s_mtp.ninfer";
-      vramGb = 23;
-      perGpuMib = 23000;
-      maxContext = ninferContext;
-      kvCapacity = ninferContext * ninferConcurrency;
-      maxConcurrency = ninferConcurrency;
-      kvDtype = "rk8v4";
-      gdnStateFp16 = true;
-      spec = "mtp";
-      draftTokens = 3;
-      vision = false;
-      client = { class = "medium"; reasoning = { type = "thinking"; }; max_output_tokens = 32768; };
-    }
-    {
-      kind = "ninfer";
-      name = "swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk8v4-gpu1-c7-45k";
-      gpuIndex = 1;
-      description = "Swift 1.5 Qwen3.8 27B IQ3_S, seven 45K lanes on GPU 1.";
-      upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
-      artifact = "swift15_iq3s_mtp.ninfer";
-      vramGb = 23;
-      perGpuMib = 23000;
-      maxContext = ninferContext;
-      kvCapacity = ninferContext * ninferConcurrency;
-      maxConcurrency = ninferConcurrency;
-      kvDtype = "rk8v4";
-      gdnStateFp16 = true;
-      spec = "mtp";
-      draftTokens = 3;
-      vision = false;
-      client = { class = "medium"; reasoning = { type = "thinking"; }; max_output_tokens = 32768; };
-    }
-    {
-      kind = "ninfer";
-      name = "swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk4v4-gpu0-c${toString ninferLongConcurrency}-${toString (builtins.div (ninferLongContext + 1023) 1024)}k";
-      gpuIndex = 0;
-      description = "Swift 1.5 Qwen3.8 27B IQ3_S, five 96K lanes on GPU 0 (rk4v4 KV).";
-      upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
-      artifact = "swift15_iq3s_mtp.ninfer";
-      vramGb = 23;
-      perGpuMib = 23600;
-      maxContext = ninferLongContext;
-      kvCapacity = ninferLongContext * ninferLongConcurrency;
-      maxConcurrency = ninferLongConcurrency;
-      kvDtype = "rk4v4";
-      gdnStateFp16 = true;
-      spec = "mtp";
-      draftTokens = 3;
-      vision = false;
-      client = { class = "medium"; reasoning = { type = "thinking"; }; max_output_tokens = 32768; };
-    }
-    {
-      kind = "ninfer";
-      name = "swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk4v4-gpu1-c${toString ninferLongConcurrency}-${toString (builtins.div (ninferLongContext + 1023) 1024)}k";
-      gpuIndex = 1;
-      description = "Swift 1.5 Qwen3.8 27B IQ3_S, five 96K lanes on GPU 1 (rk4v4 KV).";
-      upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
-      artifact = "swift15_iq3s_mtp.ninfer";
-      vramGb = 23;
-      perGpuMib = 23600;
-      maxContext = ninferLongContext;
-      kvCapacity = ninferLongContext * ninferLongConcurrency;
-      maxConcurrency = ninferLongConcurrency;
-      kvDtype = "rk4v4";
-      gdnStateFp16 = true;
-      spec = "mtp";
-      draftTokens = 3;
-      vision = false;
-      client = { class = "medium"; reasoning = { type = "thinking"; }; max_output_tokens = 32768; };
-    }
-    # Inkling 2 Mini (26.4B-A3.4B, 24 layers run as 48 visits) at UD-IQ4_XS.
-    # The artifact keeps 14.6 GiB of weights on the card; rk4v4 stores a
-    # token's full attention K/V in 8.75 KiB, and the sliding visits' rings
-    # stay F16 at 224 MiB a sequence. `--spec none`: DSpark only drafts one
-    # request at a time, so batch work runs without it. One lane set per GPU
-    # because the engine caps a server at eight concurrent sequences; seven
-    # is the context/speed point measured below. This
-    # family allocates its own cache per sequence, so `kvCapacity = null`
-    # leaves `--kv-capacity` off; `maxContext` is the per-lane ceiling.
-    {
-      kind = "ninfer";
-      name = "inkling-2-mini-iq4xs-ninfer-rk4v4-gpu0-c${toString inklingConcurrency}-${toString (builtins.div (inklingContext + 1023) 1024)}k";
-      gpuIndex = 0;
-      description = "Inkling 2 Mini (UD-IQ4_XS) served by ninfer-all (${toString inklingContext} ctx x7 lanes, rk4v4, text-only). GPU 0.";
-      upstreamModel = ninferAll.inkling2Mini.modelId;
-      modelId = ninferAll.inkling2Mini.modelId;
-      artifact = ninferAll.inkling2Mini.artifact;
-      vramGb = 23;
-      perGpuMib = 24000;
-      maxContext = inklingContext;
-      kvCapacity = null;
-      maxConcurrency = inklingConcurrency;
-      kvDtype = "rk4v4";
-      spec = "none";
-      vision = false;
-      client = { class = "medium"; reasoning = { type = "thinking"; }; max_output_tokens = 32768; };
-    }
-    {
-      kind = "ninfer";
-      name = "inkling-2-mini-iq4xs-ninfer-rk4v4-gpu1-c${toString inklingConcurrency}-${toString (builtins.div (inklingContext + 1023) 1024)}k";
-      gpuIndex = 1;
-      description = "Inkling 2 Mini (UD-IQ4_XS) served by ninfer-all (${toString inklingContext} ctx x7 lanes, rk4v4, text-only). GPU 1.";
-      upstreamModel = ninferAll.inkling2Mini.modelId;
-      modelId = ninferAll.inkling2Mini.modelId;
-      artifact = ninferAll.inkling2Mini.artifact;
-      vramGb = 23;
-      perGpuMib = 24000;
-      maxContext = inklingContext;
-      kvCapacity = null;
-      maxConcurrency = inklingConcurrency;
-      kvDtype = "rk4v4";
-      spec = "none";
-      vision = false;
-      client = { class = "medium"; reasoning = { type = "thinking"; }; max_output_tokens = 32768; };
-    }
-
-    # Qwen4-35B-A3B (GSQ-RCO IQ3_S, DFlash2). One artifact, five profiles;
-    # each reserves both cards, so ananke evicts between them. The rk4v4
-    # profiles halve KV for 2.1M-token pools at a measured +0.5% PPL at 16K.
-    {
-      kind = "ninfer";
-      name = "qwen4-35b-a3b-iq3s-dflash2-c1-1m";
-      description = "Qwen4-35B-A3B IQ3_S, 1x1M lane, DFlash2 4/0.7, TP2, vision.";
-      upstreamModel = "qwen4-35b-a3b-iq3s-dflash2-c1-1m";
-      modelId = "qwen4-35b-a3b-iq3s-dflash2-c1-1m";
-      artifact = "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-ninfer-v3.ninfer";
-      ngramTable = "Qwen4-35B-A3B-ngram-table-IQ4_NL-ninfer-v3.ninfer";
-      gpuIndices = [ 0 1 ];
-      tensorParallel = true;
-      vramGb = 48;
-      perGpuMib = 24000;
-      maxContext = 1048576;
-      kvCapacity = 1048576;
-      maxConcurrency = 1;
-      kvDtype = "int8";
-      spec = "dflash2";
-      draftTokens = 4;
-      draftMinP = 0.7;
-      vision = true;
-      gdnStateFp16 = true;
-      client = { class = "large"; reasoning = { type = "thinking"; }; max_output_tokens = 32768; };
-    }
-    {
-      kind = "ninfer";
-      name = "qwen4-35b-a3b-iq3s-dflash2-rk4v4-c2-1m";
-      description = "Qwen4-35B-A3B IQ3_S, 2x1M lanes, DFlash2 4/0.7, rk4v4, TP2, vision.";
-      upstreamModel = "qwen4-35b-a3b-iq3s-dflash2-rk4v4-c2-1m";
-      modelId = "qwen4-35b-a3b-iq3s-dflash2-rk4v4-c2-1m";
-      artifact = "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-ninfer-v3.ninfer";
-      ngramTable = "Qwen4-35B-A3B-ngram-table-IQ4_NL-ninfer-v3.ninfer";
-      gpuIndices = [ 0 1 ];
-      tensorParallel = true;
-      vramGb = 48;
-      perGpuMib = 24000;
-      maxContext = 1048576;
-      kvCapacity = 2097152;
-      maxConcurrency = 2;
-      kvDtype = "rk4v4";
-      spec = "dflash2";
-      draftTokens = 4;
-      draftMinP = 0.7;
-      vision = true;
-      gdnStateFp16 = true;
-      client = { class = "large"; reasoning = { type = "thinking"; }; max_output_tokens = 32768; };
-    }
-    {
-      kind = "ninfer";
-      name = "qwen4-35b-a3b-iq3s-dflash2-c4-262k";
-      description = "Qwen4-35B-A3B IQ3_S, 4x262K lanes, DFlash2 4/0.7, TP2, vision.";
-      upstreamModel = "qwen4-35b-a3b-iq3s-dflash2-c4-262k";
-      modelId = "qwen4-35b-a3b-iq3s-dflash2-c4-262k";
-      artifact = "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-ninfer-v3.ninfer";
-      ngramTable = "Qwen4-35B-A3B-ngram-table-IQ4_NL-ninfer-v3.ninfer";
-      gpuIndices = [ 0 1 ];
-      tensorParallel = true;
-      vramGb = 48;
-      perGpuMib = 24000;
-      maxContext = 262144;
-      kvCapacity = 1048576;
-      maxConcurrency = 4;
-      kvDtype = "int8";
-      spec = "dflash2";
-      draftTokens = 4;
-      draftMinP = 0.7;
-      vision = true;
-      gdnStateFp16 = true;
-      client = { class = "large"; reasoning = { type = "thinking"; }; max_output_tokens = 32768; };
-    }
-    {
-      kind = "ninfer";
-      name = "qwen4-35b-a3b-iq3s-dflash2-c8-131k";
-      description = "Qwen4-35B-A3B IQ3_S, 8x131K lanes, DFlash2 4/0.7, TP2, vision.";
-      upstreamModel = "qwen4-35b-a3b-iq3s-dflash2-c8-131k";
-      modelId = "qwen4-35b-a3b-iq3s-dflash2-c8-131k";
-      artifact = "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-ninfer-v3.ninfer";
-      ngramTable = "Qwen4-35B-A3B-ngram-table-IQ4_NL-ninfer-v3.ninfer";
-      gpuIndices = [ 0 1 ];
-      tensorParallel = true;
-      vramGb = 48;
-      perGpuMib = 24000;
-      maxContext = 131072;
-      kvCapacity = 1048576;
-      maxConcurrency = 8;
-      kvDtype = "int8";
-      spec = "dflash2";
-      draftTokens = 4;
-      draftMinP = 0.7;
-      vision = true;
-      gdnStateFp16 = true;
-      client = { class = "large"; reasoning = { type = "thinking"; }; max_output_tokens = 32768; };
-    }
-    {
-      kind = "ninfer";
-      name = "qwen4-35b-a3b-iq3s-dflash2-rk4v4-c8-262k";
-      description = "Qwen4-35B-A3B IQ3_S, 8x262K lanes, DFlash2 4/0.7, rk4v4, TP2, vision.";
-      upstreamModel = "qwen4-35b-a3b-iq3s-dflash2-rk4v4-c8-262k";
-      modelId = "qwen4-35b-a3b-iq3s-dflash2-rk4v4-c8-262k";
-      artifact = "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-ninfer-v3.ninfer";
-      ngramTable = "Qwen4-35B-A3B-ngram-table-IQ4_NL-ninfer-v3.ninfer";
-      gpuIndices = [ 0 1 ];
-      tensorParallel = true;
-      vramGb = 48;
-      perGpuMib = 24000;
-      maxContext = 262144;
-      kvCapacity = 2097152;
-      maxConcurrency = 8;
-      kvDtype = "rk4v4";
-      spec = "dflash2";
-      draftTokens = 4;
-      draftMinP = 0.7;
-      vision = true;
-      gdnStateFp16 = true;
-      client = { class = "large"; reasoning = { type = "thinking"; }; max_output_tokens = 32768; };
-    }
+      }; }
   ];
+
+  engineModels = [
+    (mkStrata { model = "qwen3.8-flash-next-coder"; quant = "iq1m"; ctx = "131k"; context = 131072; c = 2; })
+    (mkMaya { model = "glm-5.3-flash-maya-m"; ctx = "262k"; context = 262144; })
+  ];
+
+  lfmModel = mkLlamaModel
+    { model = "lfm2.5-embedding-350m"; quant = "q8"; ctx = "2k"; context = 2048;
+      file = "LiquidAI/LFM2.5-Embedding-350M-GGUF/LFM2.5-Embedding-350M-Q8_0.gguf";
+      extras = { modality = "embedding"; }; };
+
+  strataModels = [
+    (mkStrata { model = "qwen3.8-flash-next-coder"; quant = "iq1m"; ctx = "48k"; context = 49152; c = 10; })
+    (mkStrata { model = "qwen3.8-flash-next-coder"; quant = "iq1m"; ctx = "64k"; context = 65536; c = 8; })
+    (mkStrata { model = "qwen3.8-flash-next-coder"; quant = "iq1m"; ctx = "64k"; context = 65536; c = 4; })
+  ];
+
+  mayaModels = [
+    (mkMaya { model = "glm-5.3-flash-maya-m"; ctx = "64k"; context = 65536; c = 2; })
+  ];
+
+  xolotlModels = [
+    (mkXolotl { model = "deepseek-v4.1-flash-1017-xq-v4"; ctx = "64k"; context = 65536; })
+  ];
+
+  # Swift/Inkling use one GPU each; these are paired per card.
+  ninferSingleModels = [
+    (mkNinferSingle {
+      model = "swift-1.5-qwen3.8-27b"; quant = "iq3s"; ctx = "45k"; context = ninferContext;
+      c = ninferConcurrency; kv = "rk8v4"; gpu = 0; vramGb = 23; perGpuMib = 23000;
+      artifact = "swift15_iq3s_mtp.ninfer"; upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
+      spec = "mtp"; draftTokens = 3; gdnStateFp16 = true; })
+    (mkNinferSingle {
+      model = "swift-1.5-qwen3.8-27b"; quant = "iq3s"; ctx = "45k"; context = ninferContext;
+      c = ninferConcurrency; kv = "rk8v4"; gpu = 1; vramGb = 23; perGpuMib = 23000;
+      artifact = "swift15_iq3s_mtp.ninfer"; upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
+      spec = "mtp"; draftTokens = 3; gdnStateFp16 = true; })
+    (mkNinferSingle {
+      model = "swift-1.5-qwen3.8-27b"; quant = "iq3s"; ctx = "96k"; context = ninferLongContext;
+      c = ninferLongConcurrency; kv = "rk4v4"; gpu = 0; vramGb = 23; perGpuMib = 23600;
+      artifact = "swift15_iq3s_mtp.ninfer"; upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
+      spec = "mtp"; draftTokens = 3; gdnStateFp16 = true; })
+    (mkNinferSingle {
+      model = "swift-1.5-qwen3.8-27b"; quant = "iq3s"; ctx = "96k"; context = ninferLongContext;
+      c = ninferLongConcurrency; kv = "rk4v4"; gpu = 1; vramGb = 23; perGpuMib = 23600;
+      artifact = "swift15_iq3s_mtp.ninfer"; upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
+      spec = "mtp"; draftTokens = 3; gdnStateFp16 = true; })
+    (mkNinferSingle {
+      model = "inkling-2-mini"; quant = "iq4xs"; ctx = "79k"; context = inklingContext;
+      c = inklingConcurrency; kv = "rk4v4"; gpu = 0; vramGb = 23; perGpuMib = 24000;
+      artifact = ninferAll.inkling2Mini.artifact; upstreamModel = ninferAll.inkling2Mini.modelId;
+      modelId = ninferAll.inkling2Mini.modelId; kvCapacity = null; spec = "none"; })
+    (mkNinferSingle {
+      model = "inkling-2-mini"; quant = "iq4xs"; ctx = "79k"; context = inklingContext;
+      c = inklingConcurrency; kv = "rk4v4"; gpu = 1; vramGb = 23; perGpuMib = 24000;
+      artifact = ninferAll.inkling2Mini.artifact; upstreamModel = ninferAll.inkling2Mini.modelId;
+      modelId = ninferAll.inkling2Mini.modelId; kvCapacity = null; spec = "none"; })
+  ];
+
+  # Qwen4 IQ3_S: one artifact, five profiles. rk4v4 halves KV for the 2.1M
+  # pools at +0.5% PPL against BF16 at 16K (int8 is +0.09%).
+  qwen4Models = [
+    { c = 1; ctx = "1m"; context = 1048576; kv = "int8"; kvName = null; }
+    { c = 2; ctx = "1m"; context = 1048576; kv = "rk4v4"; }
+    { c = 4; ctx = "262k"; context = 262144; kv = "int8"; kvName = null; }
+    { c = 8; ctx = "131k"; context = 131072; kv = "int8"; kvName = null; }
+    { c = 8; ctx = "262k"; context = 262144; kv = "rk4v4"; }
+  ];
+
+  qwen4Artifact = "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-ninfer-v3.ninfer";
+  qwen4Table = "Qwen4-35B-A3B-ngram-table-IQ4_NL-ninfer-v3.ninfer";
+  ninferTpModels = map
+    (p: mkNinferTp ({ model = "qwen4-35b-a3b"; quant = "iq3s";
+                      artifact = qwen4Artifact; ngramTable = qwen4Table; } // p))
+    qwen4Models;
+
+  models =
+    llamaModels
+    ++ vllmModels
+    ++ engineModels
+    ++ [ lfmModel ]
+    ++ strataModels
+    ++ mayaModels
+    ++ xolotlModels
+    ++ ninferSingleModels
+    ++ ninferTpModels;
 
   # Bind per-service reverse proxies on 0.0.0.0 too, so clients can reach
   # a model directly via `<host>:<port>` instead of just the multiplexer.
