@@ -361,6 +361,61 @@ models:
       can_disable: true
     context_window: 80896
     supports_vision: false
+  ananke-redline/qwen4-35b-a3b-iq3s-dflash2-c1-1m:
+    provider_name: qwen4-35b-a3b-iq3s-dflash2-c1-1m
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 1048576
+    supports_vision: true
+  ananke-redline/qwen4-35b-a3b-iq3s-dflash2-rk4v4-c2-1m:
+    provider_name: qwen4-35b-a3b-iq3s-dflash2-rk4v4-c2-1m
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 1048576
+    supports_vision: true
+  ananke-redline/qwen4-35b-a3b-iq3s-dflash2-c4-262k:
+    provider_name: qwen4-35b-a3b-iq3s-dflash2-c4-262k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 262144
+    supports_vision: true
+  ananke-redline/qwen4-35b-a3b-iq3s-dflash2-c8-131k:
+    provider_name: qwen4-35b-a3b-iq3s-dflash2-c8-131k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 131072
+    supports_vision: true
+  ananke-redline/qwen4-35b-a3b-iq3s-dflash2-rk4v4-c8-262k:
+    provider_name: qwen4-35b-a3b-iq3s-dflash2-rk4v4-c8-262k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 262144
+    supports_vision: true
   synthetic/hf:zai-org/GLM-5.2:
     provider_name: hf:zai-org/GLM-5.2
     variant: other

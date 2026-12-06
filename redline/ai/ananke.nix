@@ -903,6 +903,125 @@ let
       vision = false;
       client = { class = "medium"; reasoning = { type = "thinking"; }; max_output_tokens = 32768; };
     }
+
+    # Qwen4-35B-A3B (GSQ-RCO IQ3_S, DFlash2). One artifact, five profiles;
+    # each reserves both cards, so ananke evicts between them. The rk4v4
+    # profiles halve KV for 2.1M-token pools at a measured +0.5% PPL at 16K.
+    {
+      kind = "ninfer";
+      name = "qwen4-35b-a3b-iq3s-dflash2-c1-1m";
+      description = "Qwen4-35B-A3B IQ3_S, 1x1M lane, DFlash2 4/0.7, TP2, vision.";
+      upstreamModel = "qwen4-35b-a3b-iq3s-dflash2-c1-1m";
+      modelId = "qwen4-35b-a3b-iq3s-dflash2-c1-1m";
+      artifact = "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-ninfer-v3.ninfer";
+      ngramTable = "Qwen4-35B-A3B-ngram-table-IQ4_NL-ninfer-v3.ninfer";
+      gpuIndices = [ 0 1 ];
+      tensorParallel = true;
+      vramGb = 48;
+      perGpuMib = 24000;
+      maxContext = 1048576;
+      kvCapacity = 1048576;
+      maxConcurrency = 1;
+      kvDtype = "int8";
+      spec = "dflash2";
+      draftTokens = 4;
+      draftMinP = 0.7;
+      vision = true;
+      gdnStateFp16 = true;
+      client = { class = "large"; reasoning = { type = "thinking"; }; max_output_tokens = 32768; };
+    }
+    {
+      kind = "ninfer";
+      name = "qwen4-35b-a3b-iq3s-dflash2-rk4v4-c2-1m";
+      description = "Qwen4-35B-A3B IQ3_S, 2x1M lanes, DFlash2 4/0.7, rk4v4, TP2, vision.";
+      upstreamModel = "qwen4-35b-a3b-iq3s-dflash2-rk4v4-c2-1m";
+      modelId = "qwen4-35b-a3b-iq3s-dflash2-rk4v4-c2-1m";
+      artifact = "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-ninfer-v3.ninfer";
+      ngramTable = "Qwen4-35B-A3B-ngram-table-IQ4_NL-ninfer-v3.ninfer";
+      gpuIndices = [ 0 1 ];
+      tensorParallel = true;
+      vramGb = 48;
+      perGpuMib = 24000;
+      maxContext = 1048576;
+      kvCapacity = 2097152;
+      maxConcurrency = 2;
+      kvDtype = "rk4v4";
+      spec = "dflash2";
+      draftTokens = 4;
+      draftMinP = 0.7;
+      vision = true;
+      gdnStateFp16 = true;
+      client = { class = "large"; reasoning = { type = "thinking"; }; max_output_tokens = 32768; };
+    }
+    {
+      kind = "ninfer";
+      name = "qwen4-35b-a3b-iq3s-dflash2-c4-262k";
+      description = "Qwen4-35B-A3B IQ3_S, 4x262K lanes, DFlash2 4/0.7, TP2, vision.";
+      upstreamModel = "qwen4-35b-a3b-iq3s-dflash2-c4-262k";
+      modelId = "qwen4-35b-a3b-iq3s-dflash2-c4-262k";
+      artifact = "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-ninfer-v3.ninfer";
+      ngramTable = "Qwen4-35B-A3B-ngram-table-IQ4_NL-ninfer-v3.ninfer";
+      gpuIndices = [ 0 1 ];
+      tensorParallel = true;
+      vramGb = 48;
+      perGpuMib = 24000;
+      maxContext = 262144;
+      kvCapacity = 1048576;
+      maxConcurrency = 4;
+      kvDtype = "int8";
+      spec = "dflash2";
+      draftTokens = 4;
+      draftMinP = 0.7;
+      vision = true;
+      gdnStateFp16 = true;
+      client = { class = "large"; reasoning = { type = "thinking"; }; max_output_tokens = 32768; };
+    }
+    {
+      kind = "ninfer";
+      name = "qwen4-35b-a3b-iq3s-dflash2-c8-131k";
+      description = "Qwen4-35B-A3B IQ3_S, 8x131K lanes, DFlash2 4/0.7, TP2, vision.";
+      upstreamModel = "qwen4-35b-a3b-iq3s-dflash2-c8-131k";
+      modelId = "qwen4-35b-a3b-iq3s-dflash2-c8-131k";
+      artifact = "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-ninfer-v3.ninfer";
+      ngramTable = "Qwen4-35B-A3B-ngram-table-IQ4_NL-ninfer-v3.ninfer";
+      gpuIndices = [ 0 1 ];
+      tensorParallel = true;
+      vramGb = 48;
+      perGpuMib = 24000;
+      maxContext = 131072;
+      kvCapacity = 1048576;
+      maxConcurrency = 8;
+      kvDtype = "int8";
+      spec = "dflash2";
+      draftTokens = 4;
+      draftMinP = 0.7;
+      vision = true;
+      gdnStateFp16 = true;
+      client = { class = "large"; reasoning = { type = "thinking"; }; max_output_tokens = 32768; };
+    }
+    {
+      kind = "ninfer";
+      name = "qwen4-35b-a3b-iq3s-dflash2-rk4v4-c8-262k";
+      description = "Qwen4-35B-A3B IQ3_S, 8x262K lanes, DFlash2 4/0.7, rk4v4, TP2, vision.";
+      upstreamModel = "qwen4-35b-a3b-iq3s-dflash2-rk4v4-c8-262k";
+      modelId = "qwen4-35b-a3b-iq3s-dflash2-rk4v4-c8-262k";
+      artifact = "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-ninfer-v3.ninfer";
+      ngramTable = "Qwen4-35B-A3B-ngram-table-IQ4_NL-ninfer-v3.ninfer";
+      gpuIndices = [ 0 1 ];
+      tensorParallel = true;
+      vramGb = 48;
+      perGpuMib = 24000;
+      maxContext = 262144;
+      kvCapacity = 2097152;
+      maxConcurrency = 8;
+      kvDtype = "rk4v4";
+      spec = "dflash2";
+      draftTokens = 4;
+      draftMinP = 0.7;
+      vision = true;
+      gdnStateFp16 = true;
+      client = { class = "large"; reasoning = { type = "thinking"; }; max_output_tokens = 32768; };
+    }
   ];
 
   # Bind per-service reverse proxies on 0.0.0.0 too, so clients can reach
@@ -981,21 +1100,29 @@ let
         inherit (m) name description upstreamModel vramGb perGpuMib;
         inherit port;
         image = ninferImage.tag;
-        gpuIndices = [ m.gpuIndex ];
+        gpuIndices = m.gpuIndices or [ m.gpuIndex ];
         command = [ "serve" "/artifacts/${m.artifact}" ] ++ flagArgs ({
           "--host" = "\${listen_host}";
           "--port" = "\${listen_port}";
+          "--devices" = if m.tensorParallel or false
+                        then lib.concatMapStringsSep "," toString (m.gpuIndices or [ m.gpuIndex ])
+                        else null;
+          "--tensor-parallel" = m.tensorParallel or false;
+          "--tensor-split" = m.tensorSplit or null;
           "--max-context" = m.maxContext;
           "--kv-capacity" = m.kvCapacity or (m.maxContext * (m.maxConcurrency or 1));
           "--max-concurrency" = m.maxConcurrency or 1;
           "--kv-dtype" = m.kvDtype or "rk8v4";
           "--model-id" = m.modelId or null;
           "--vision" = m.vision or false;
+          "--ngram-table" = if m ? ngramTable then "/artifacts/${m.ngramTable}" else null;
+          "--ngram-residency" = m.ngramResidency or (if m ? ngramTable then "disk" else null);
           "--spec" = m.spec or "mtp";
           "--gdn-state-fp16" = m.gdnStateFp16 or false;
         } // lib.optionalAttrs ((m.spec or "mtp") != "none") {
           "--draft-tokens" = m.draftTokens or 3;
-          "--lm-head-draft" = true;
+          "--draft-min-p" = m.draftMinP or null;
+          "--lm-head-draft" = m.lmHeadDraft or ((m.spec or "mtp") == "mtp");
         });
         network = "host";
         mounts = [ (anankeLib.roMount "${folders.ai.base}/ninfer-all-data" "/artifacts") ];
