@@ -17,7 +17,6 @@ let
   home = config.users.users.${config.mainUser}.home;
   anankeDir = "${home}/programming/ananke";
 
-  hfCache = "${home}/.cache/huggingface";
   ggufDir = "${home}/ai/gguf";
 
   # Where ninfer's artifacts land inside the container.
@@ -342,12 +341,6 @@ in
   };
 
   config = {
-    systemd.tmpfiles.rules =
-      let owner = config.mainUser; in
-      [
-        "d ${hfCache} 0755 ${owner} users -"
-      ];
-
     # Runs as the interactive user: Podman's store here is that user's
     # rootless one, and the canary's image has to land in it.
     systemd.services.container-images = mkImageService {
