@@ -147,19 +147,8 @@ models:
       can_disable: true
     context_window: 262144
     supports_vision: true
-  ananke-mindgame/qwen4-35b-a3b-nvfp4-c8-256k:
-    provider_name: qwen4-35b-a3b-nvfp4-c8-256k
-    variant: other
-    class: full
-    max_output_tokens_per_turn: 32768
-    provider: ananke-mindgame
-    reasoning:
-      type: thinking
-      can_disable: true
-    context_window: 262144
-    supports_vision: true
-  ananke-mindgame/qwen4-35b-a3b-nvfp4-c2-1m:
-    provider_name: qwen4-35b-a3b-nvfp4-c2-1m
+  ananke-mindgame/qwen4-35b-a3b-nvfp4-c1-1m:
+    provider_name: qwen4-35b-a3b-nvfp4-c1-1m
     variant: other
     class: full
     max_output_tokens_per_turn: 32768
@@ -169,8 +158,8 @@ models:
       can_disable: true
     context_window: 1048576
     supports_vision: true
-  ananke-mindgame/qwen4-35b-a3b-nvfp4-c4-1m-nvfp4-kv:
-    provider_name: qwen4-35b-a3b-nvfp4-c4-1m-nvfp4-kv
+  ananke-mindgame/qwen4-35b-a3b-nvfp4-c2-1m-nvfp4-kv:
+    provider_name: qwen4-35b-a3b-nvfp4-c2-1m-nvfp4-kv
     variant: other
     class: full
     max_output_tokens_per_turn: 32768
@@ -179,6 +168,28 @@ models:
       type: thinking
       can_disable: true
     context_window: 1048576
+    supports_vision: true
+  ananke-mindgame/qwen4-35b-a3b-nvfp4-c4-704k-nvfp4-kv:
+    provider_name: qwen4-35b-a3b-nvfp4-c4-704k-nvfp4-kv
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 720896
+    supports_vision: true
+  ananke-mindgame/qwen4-35b-a3b-nvfp4-c4-432k:
+    provider_name: qwen4-35b-a3b-nvfp4-c4-432k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 442368
     supports_vision: true
   ananke-mindgame/gemma-4-31b-it-qat:
     provider_name: gemma-4-31b-it-qat

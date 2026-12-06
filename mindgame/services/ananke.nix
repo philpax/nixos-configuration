@@ -283,57 +283,85 @@ let
         max_output_tokens = 32768;
       };
     }
+    # The useful operating range is 1-4 concurrent streams: aggregate decode
+    # plateaus around four lanes (~450-500 tok/s), while lower concurrency keeps
+    # per-stream speed high (a single stream sustains ~420 tok/s).
+    # 1 x 1M: one long session, 1.05M KV cells, ~5.9 GiB free at full.
     {
       kind = "basalt";
-      name = "qwen4-35b-a3b-nvfp4-c8-256k";
+      name = "qwen4-35b-a3b-nvfp4-c1-1m";
       upstreamModel = "qwen4-35b-a3b";
       pack = "Qwen4-35B-A3B-NVFP4.basalt";
       vramGb = 28;
       perGpuMib = 27500;
-      maxContext = 262144;
-      maxRunning = 8;
+      maxContext = 1048576;
+      maxRunning = 1;
       kv = "int8";
       vision = "dynamic";
-      vramReserveMib = 1800;
-      description = "Qwen4-35B-A3B (NVFP4, 256k context, up to 8 concurrent requests, vision and video).";
+      vramReserveMib = 4096;
+      description = "Qwen4-35B-A3B (NVFP4, 1M context, single session, int8 KV, 4 GiB VRAM headroom, vision and video).";
       client = {
         class = "large";
         reasoning = { type = "thinking"; };
         max_output_tokens = 32768;
       };
     }
+    # 2 x 1M: NVFP4 KV halves the per-cell cost, so both sessions keep the full
+    # 1M context (2.1M cells) and still leave ~5.8 GiB free at full.
     {
       kind = "basalt";
-      name = "qwen4-35b-a3b-nvfp4-c2-1m";
+      name = "qwen4-35b-a3b-nvfp4-c2-1m-nvfp4-kv";
       upstreamModel = "qwen4-35b-a3b";
       pack = "Qwen4-35B-A3B-NVFP4.basalt";
       vramGb = 28;
       perGpuMib = 27500;
       maxContext = 1048576;
       maxRunning = 2;
-      kv = "int8";
+      kv = "nvfp4";
       vision = "dynamic";
       vramReserveMib = 1800;
-      description = "Qwen4-35B-A3B (NVFP4, 1M context, up to 2 concurrent requests, vision and video).";
+      description = "Qwen4-35B-A3B (NVFP4, 1M context x2, NVFP4 KV, vision and video).";
       client = {
         class = "large";
         reasoning = { type = "thinking"; };
         max_output_tokens = 32768;
       };
     }
+    # 4 x 704k: 2.88M NVFP4 KV cells, ~2.5 GiB free at full occupancy.
     {
       kind = "basalt";
-      name = "qwen4-35b-a3b-nvfp4-c4-1m-nvfp4-kv";
+      name = "qwen4-35b-a3b-nvfp4-c4-704k-nvfp4-kv";
       upstreamModel = "qwen4-35b-a3b";
       pack = "Qwen4-35B-A3B-NVFP4.basalt";
       vramGb = 28;
       perGpuMib = 27500;
-      maxContext = 1048576;
+      maxContext = 720896;
       maxRunning = 4;
       kv = "nvfp4";
       vision = "dynamic";
       vramReserveMib = 1800;
-      description = "Qwen4-35B-A3B (NVFP4, 1M context, up to 4 concurrent requests, NVFP4 KV, vision and video).";
+      description = "Qwen4-35B-A3B (NVFP4, 704k context x4, NVFP4 KV, vision and video).";
+      client = {
+        class = "large";
+        reasoning = { type = "thinking"; };
+        max_output_tokens = 32768;
+      };
+    }
+    # 4 x 432k int8: 1,769,472 cells of the 1,780,224 that fit with 1.8 GiB
+    # free, leaving ~128 MiB of cell margin; the int8 counterpart to 704k NVFP4.
+    {
+      kind = "basalt";
+      name = "qwen4-35b-a3b-nvfp4-c4-432k";
+      upstreamModel = "qwen4-35b-a3b";
+      pack = "Qwen4-35B-A3B-NVFP4.basalt";
+      vramGb = 28;
+      perGpuMib = 27500;
+      maxContext = 442368;
+      maxRunning = 4;
+      kv = "int8";
+      vision = "dynamic";
+      vramReserveMib = 1800;
+      description = "Qwen4-35B-A3B (NVFP4, 432k context x4, int8 KV, vision and video).";
       client = {
         class = "large";
         reasoning = { type = "thinking"; };
