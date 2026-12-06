@@ -4,7 +4,7 @@ let
   folders = import ../folders.nix;
   lib = pkgs.lib;
   anankeLib = import ../../common-all/ananke-lib.nix { inherit lib; };
-  inherit (anankeLib) mkClient mkLlamaModel mkVllmModel serviceName kvLabel;
+  inherit (anankeLib) mkLlamaModel mkVllmModel ninferName;
   inherit (anankeLib) flagArgs;
   ninferAll = import ../../common-all/ninfer-all.nix { inherit pkgs; };
   inherit (import ../../common-all/container-images.nix { inherit pkgs lib; })
@@ -21,6 +21,12 @@ let
   strataEngine = engineToolchain.wrap { name = "strata-engine"; exe = "${strataDir}/engine/strata"; };
   strataVisionEngine = engineToolchain.wrap { name = "strata-vision-engine"; exe = "${strataDir}/engine/strata-vision"; };
   strataPython = pkgs.python3.withPackages (p: with p; [ jinja2 numpy regex pyyaml tqdm requests pillow psutil ]);
+  engineModelNames = {
+    strata = "qwen3.8-flash-next-coder-iq1_m";
+    maya = "glm-5.3-flash";
+    xolotl = "deepseek-v41-flash-1017-xq-v4";
+  };
+  engineLdPath = "/run/opengl-driver/lib:${lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib pkgs.zlib ]}";
   mkStrataStart = m:
     let
       runtime = "${aiRuntimeDir}/strata/${m.name}";
@@ -28,7 +34,7 @@ let
     exe = toString strataEngine;
     cwd = strataDir;
     tokenizer = "${strataData}/packs/coder-iq1_m/tokenizer";
-    model_name = "qwen3.8-flash-next-coder-iq1_m";
+    model_name = engineModelNames.strata;
     cors_origins = [ "*" ];
     allowed_hosts = [ "*" ];
     log = "${runtime}/engine.log";
@@ -60,7 +66,7 @@ let
       mkdir -p ${lib.escapeShellArg runtime}
       rm -f ${lib.escapeShellArg "${runtime}/experts"}
       export STRATA_REPLICA_START=serial
-      export LD_LIBRARY_PATH="/run/opengl-driver/lib:${lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib pkgs.zlib ]}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      export LD_LIBRARY_PATH="${engineLdPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
       exec ${strataPython}/bin/python ${strataDir}/serve/server.py --engine strata --config ${configFile} --host 127.0.0.1 --port "$1"
     '';
 
@@ -75,7 +81,7 @@ let
     exe = toString mayaEngine;
     cwd = mayaDir;
     tokenizer = "${mayaData}/pack/tokenizer";
-    model_name = "glm-5.3-flash";
+    model_name = engineModelNames.maya;
     cors_origins = [ "*" ];
     log = "${runtime}/engine.log";
     gpu = [ 0 1 ];
@@ -94,7 +100,7 @@ let
     in pkgs.writeShellScript "${m.name}-start" ''
       set -eu
       mkdir -p ${lib.escapeShellArg runtime}
-      export LD_LIBRARY_PATH="/run/opengl-driver/lib:${lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib pkgs.zlib ]}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      export LD_LIBRARY_PATH="${engineLdPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
       exec ${strataPython}/bin/python ${mayaDir}/serve/server.py --engine strata --config ${configFile} --host 127.0.0.1 --port "$1"
     '';
 
@@ -108,7 +114,7 @@ let
         exe = toString xolotlEngine;
         cwd = xolotlDir;
         tokenizer = "${xolotlData}/model/tokenizer";
-        model_name = "deepseek-v41-flash-1017-xq-v4";
+        model_name = engineModelNames.xolotl;
         log = "${runtime}/engine.log";
         args = [
           "-m" "${xolotlData}/model/v4/V41-XQ-1017-v4.gguf"
@@ -132,7 +138,7 @@ let
       set -eu
       mkdir -p ${lib.escapeShellArg runtime}
       export STRATA_TEXT_LOG=0
-      export LD_LIBRARY_PATH="/run/opengl-driver/lib:${lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib pkgs.zlib ]}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      export LD_LIBRARY_PATH="${engineLdPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
       exec ${strataPython}/bin/python ${xolotlDir}/tools/v41/serve/serve_ds41.py --engine strata --config ${configFile} --host 127.0.0.1 --port "$1"
     '';
 
@@ -379,21 +385,14 @@ let
     , gdnStateFp16 ? false
     }:
     let
-      specName = if spec == "none" then null else "${spec}${toString draftTokens}";
-      name = anankeLib.serviceName {
-        inherit model quant c context;
-        runtime = "ninfer";
-        inherit gpu;
-        spec = specName;
-        kv = kvLabel kv;
-      };
+      name = ninferName { inherit model quant context c kv spec draftTokens gpu; };
     in
     {
       kind = "ninfer";
       inherit name artifact;
       gpuIndex = gpu;
       description = name;
-      upstreamModel = if upstreamModel != null then upstreamModel else name;
+      upstreamModel = upstreamModel;
       vramGb = vramGb;
       perGpuMib = perGpuMib;
       maxContext = context;
@@ -404,14 +403,14 @@ let
       spec = spec;
       draftTokens = draftTokens;
       vision = vision;
-      client = anankeLib.mkClient { class = "medium"; };
+      client = anankeLib.mkClient { };
     }
     // lib.optionalAttrs (modelId != null) { inherit modelId; };
 
   mkNinferTp =
     { model, quant, context, c, kv, artifact, ngramTable }:
     let
-      name = anankeLib.serviceName { inherit model quant c context; spec = "dflash2"; kv = kvLabel kv; };
+      name = ninferName { inherit model quant context c kv; spec = "dflash2"; draftTokens = 4; runtime = null; };
     in
     {
       kind = "ninfer";
@@ -472,6 +471,20 @@ let
       vision = vision;
       client = anankeLib.mkClient { };
     };
+
+  mkEngineService =
+    { name, port, description, command, upstreamModel, placement, stopGrace ? null }:
+    {
+      template = "command";
+      inherit name port description command;
+      idle_timeout = "10m";
+      priority = 70;
+      allocation = { mode = "static"; reserve_gb = 48; };
+      devices = placement;
+      health = { http = "/health"; timeout = "10m"; };
+      openai_proxy.upstream_model = upstreamModel;
+    }
+    // lib.optionalAttrs (stopGrace != null) { stop_grace = stopGrace; };
 
   llamaModels = map mkLlamaModel [
     { model = "qwen3-4b-instruct"; quant = "q5kxl"; context = 8192;
@@ -595,7 +608,7 @@ let
       { model = "gemma-4-26b-a4b-it"; quant = "awq4"; c = 128; context = 32768;
         image = vllmImages.gemma4_26b; cacheName = "gemma4_26b";
         upstreamModel = "cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit";
-        vramGb = 46; perGpuMib = 23000; env = { };
+        vramGb = 46; perGpuMib = 23000;
         args = [ "cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit" ] ++ flagArgs {
           "--tensor-parallel-size" = 2;
           "--max-model-len" = 32768;
@@ -639,7 +652,7 @@ let
   ];
 
   mayaBase = { model = "glm-5.3-flash-maya-m"; };
-  mayaBaseProfile = mayaBase // { context = 262144; c = 1; };
+  mayaBaseProfile = mayaBase // { context = 262144; };
   mayaVariants = [
     { context = 65536; c = 2; }
   ];
@@ -666,7 +679,7 @@ let
     model = "swift-1.5-qwen3.8-27b"; quant = "iq3s";
     artifact = "swift15_iq3s_mtp.ninfer";
     upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
-    vramGb = 23; spec = "mtp"; draftTokens = 3; gdnStateFp16 = true;
+    vramGb = 23; spec = "mtp"; gdnStateFp16 = true;
   };
   swiftVariants = [
     { context = ninferContext; c = ninferConcurrency;
@@ -684,7 +697,7 @@ let
     artifact = ninferAll.inkling2Mini.artifact;
     upstreamModel = ninferAll.inkling2Mini.modelId;
     modelId = ninferAll.inkling2Mini.modelId;
-    kvCapacity = null; spec = "none";
+    kvCapacity = null;
   };
   inklingModels = map (gpu: mkNinferSingle (inklingBase // { inherit gpu; })) [ 0 1 ];
 
@@ -731,7 +744,7 @@ let
         inherit port;
         model = "${llmDir}/${m.file}";
         mmproj = if m ? mmproj then "${llmDir}/${m.mmproj}" else null;
-        extra = { jinja = true; } // (m.extras or { });
+        extra = { jinja = true; } // m.extras;
       };
       # ananke drives the container itself, so the lifecycle, logs,
       # cleanup, and crash recovery are its rather than a shell script's.
@@ -740,55 +753,40 @@ let
       # entrypoint binds `${listen_host}:${listen_port}`, which resolves to
       # `0.0.0.0:8000` inside, and ananke publishes the allocated loopback
       # port onto it.
-      builders.strata = port: m: {
-        template = "command";
+      builders.strata = port: m: mkEngineService {
         inherit (m) name;
         inherit port;
         description = "Qwen3.8 Flash Next Coder on two Strata replicas.";
         command = [ (mkStrataStart m) "\${port}" ];
-        idle_timeout = "10m";
-        priority = 70;
-        allocation = { mode = "static"; reserve_gb = 48; };
-        devices = {
+        upstreamModel = engineModelNames.strata;
+        placement = {
           placement = "gpu-only";
           placement_override = { "gpu:0" = 24000; "gpu:1" = 24000; };
         };
-        health = { http = "/health"; timeout = "10m"; };
-        openai_proxy.upstream_model = "qwen3.8-flash-next-coder-iq1_m";
       };
-      builders.maya = port: m: {
-        template = "command";
+      builders.maya = port: m: mkEngineService {
         inherit (m) name;
         inherit port;
         description = "GLM-5.3 Flash Maya-M on two GPUs (experimental).";
         command = [ (mkMayaStart m) "\${port}" ];
-        idle_timeout = "10m";
-        stop_grace = "120s";
-        priority = 70;
-        allocation = { mode = "static"; reserve_gb = 48; };
-        devices = {
+        upstreamModel = engineModelNames.maya;
+        stopGrace = "120s";
+        placement = {
           placement = "hybrid";
           placement_override = { "gpu:0" = 24000; "gpu:1" = 24000; cpu = 95000; };
         };
-        health = { http = "/health"; timeout = "10m"; };
-        openai_proxy.upstream_model = "glm-5.3-flash";
       };
-      builders.xolotl = port: m: {
-        template = "command";
+      builders.xolotl = port: m: mkEngineService {
         inherit (m) name;
         inherit port;
         description = "DeepSeek V4.1 Flash 1017 XQ V4 on two GPUs.";
         command = [ (mkXolotlStart m) "\${port}" ];
-        idle_timeout = "10m";
-        stop_grace = "120s";
-        priority = 70;
-        allocation = { mode = "static"; reserve_gb = 48; };
-        devices = {
+        upstreamModel = engineModelNames.xolotl;
+        stopGrace = "120s";
+        placement = {
           placement = "hybrid";
           placement_override = { "gpu:0" = 24000; "gpu:1" = 24000; cpu = 180000; };
         };
-        health = { http = "/health"; timeout = "10m"; };
-        openai_proxy.upstream_model = "deepseek-v41-flash-1017-xq-v4";
       };
       builders.ninfer = port: m: anankeLib.mkContainerCommandService {
         inherit (m) name description upstreamModel vramGb perGpuMib;
@@ -802,21 +800,20 @@ let
                         then lib.concatMapStringsSep "," toString (m.gpuIndices or [ m.gpuIndex ])
                         else null;
           "--tensor-parallel" = m.tensorParallel or false;
-          "--tensor-split" = m.tensorSplit or null;
           "--max-context" = m.maxContext;
-          "--kv-capacity" = m.kvCapacity or (m.maxContext * (m.maxConcurrency or 1));
-          "--max-concurrency" = m.maxConcurrency or 1;
-          "--kv-dtype" = m.kvDtype or "rk8v4";
+          "--kv-capacity" = m.kvCapacity;
+          "--max-concurrency" = m.maxConcurrency;
+          "--kv-dtype" = m.kvDtype;
           "--model-id" = m.modelId or null;
-          "--vision" = m.vision or false;
+          "--vision" = m.vision;
           "--ngram-table" = if m ? ngramTable then "/artifacts/${m.ngramTable}" else null;
-          "--ngram-residency" = m.ngramResidency or (if m ? ngramTable then "disk" else null);
-          "--spec" = m.spec or "mtp";
-          "--gdn-state-fp16" = m.gdnStateFp16 or false;
-        } // lib.optionalAttrs ((m.spec or "mtp") != "none") {
-          "--draft-tokens" = m.draftTokens or 3;
+          "--ngram-residency" = if m ? ngramTable then "disk" else null;
+          "--spec" = m.spec;
+          "--gdn-state-fp16" = m.gdnStateFp16;
+        } // lib.optionalAttrs (m.spec != "none") {
+          "--draft-tokens" = m.draftTokens;
           "--draft-min-p" = m.draftMinP or null;
-          "--lm-head-draft" = m.lmHeadDraft or ((m.spec or "mtp") == "mtp");
+          "--lm-head-draft" = m.spec == "mtp";
         });
         network = "host";
         mounts = [ (anankeLib.roMount "${folders.ai.base}/ninfer-all-data" "/artifacts") ];
@@ -843,7 +840,7 @@ let
         upstreamModel = m.upstream_model;
         vramGb = m.vram_gb;
         perGpuMib = m.per_gpu_mib;
-        gpuIndices = m.gpu_indices or [ 0 1 ];
+        gpuIndices = m.gpu_indices;
         modality = m.modality or null;
       };
     } ++ [

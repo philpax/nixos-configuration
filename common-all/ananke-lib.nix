@@ -74,6 +74,24 @@ let
       (ctxLabel context)
     ]);
 
+  # Shared ninfer id. Swift/Inkling append the GPU; Qwen4 omits kv=int8.
+  ninferName =
+    { model, quant, context, c, kv, spec ? "none", draftTokens ? 3
+    , gpu ? null, extra ? null, runtime ? "ninfer"
+    }:
+    serviceName {
+      inherit model quant c context gpu extra runtime;
+      kv = kvLabel kv;
+      spec =
+        if spec == "none" then null
+        else if spec == "mtp" then "mtp${toString draftTokens}"
+        else spec;
+    };
+
+  # Kinds whose client context is a per-request ceiling rather than a
+  # llama.cpp context divided across slots.
+  engineKinds = [ "ninfer" "strata" "maya" "xolotl" "basalt" ];
+
   # llama.cpp entry. `extras` carries only the model-specific knobs; context,
   # parallelism, cache type, MTP and the tensor split are folded in.
   mkLlamaModel =
@@ -157,10 +175,9 @@ let
 
 in
 {
-  # `llama-cpp` services build their container block directly, since theirs
-  # goes through `extra`.
-  inherit mkContainerBlock roMount;
-  inherit mkClient serviceName ctxLabel kvLabel mkLlamaModel mkVllmModel;
+  # Read-only bind mounts are shared with the hosts' model builders.
+  inherit roMount;
+  inherit mkClient serviceName kvLabel ninferName mkLlamaModel mkVllmModel;
 
   ports = {
     openai = 7070;
@@ -218,18 +235,18 @@ in
   # max_output_tokens).
   #
   # `context_window` derivation, by runtime kind:
-  #   ninfer, strata, maya, xolotl → `maxContext` (the reservation is exact).
+  #   ninfer, strata, maya, xolotl, basalt → `maxContext` (the reservation is exact).
   #   llama-cpp → `context / parallel`, unless `kv_unified` (the slots
   #              share one KV pool, so the full context survives).
   # `supports_vision` derivation:
-  #   ninfer, strata, maya, xolotl → the `vision` flag.
+  #   ninfer, strata, maya, xolotl, basalt → the `vision` flag.
   #   llama-cpp → an `mmproj` is present.
   mkClientModel = m:
     let
       kind = m.kind or "llama-cpp";
       extras = m.extra or m.extras or { };
       totalContext =
-        if builtins.elem kind [ "ninfer" "strata" "maya" "xolotl" "basalt" ] then m.maxContext
+        if builtins.elem kind engineKinds then m.maxContext
         else extras.context or (throw "mkClientModel: llama-cpp model `${m.name}` needs extras.context");
       parallel = extras.parallel or 1;
       kvUnified = extras.kv_unified or false;
@@ -237,7 +254,7 @@ in
         if kind == "llama-cpp" && !kvUnified then totalContext / parallel
         else totalContext;
       supports_vision =
-        if builtins.elem kind [ "ninfer" "strata" "maya" "xolotl" "basalt" ] then m ? vision && m.vision != false && m.vision != null
+        if builtins.elem kind engineKinds then m ? vision && m.vision != false && m.vision != null
         else m ? mmproj && m.mmproj != null;
     in
     {

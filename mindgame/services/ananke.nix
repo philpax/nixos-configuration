@@ -80,14 +80,7 @@ let
     , extra ? null
     }:
     let
-      specName = if spec == "none" then null else "${spec}${toString draftTokens}";
-      name = anankeLib.serviceName {
-        inherit model quant c context;
-        runtime = "ninfer";
-        spec = specName;
-        kv = anankeLib.kvLabel kv;
-        inherit extra;
-      };
+      name = anankeLib.ninferName { inherit model quant context c kv spec draftTokens extra; };
     in
     {
       kind = "ninfer";
@@ -146,7 +139,7 @@ let
   qwen3827Base = {
     model = "qwen3.8-27b"; quant = "nvfp4";
     artifact = "qwen3_8_27b_nvfp4.ninfer"; upstreamModel = "qwen3.8-27b";
-    spec = "mtp"; draftTokens = 3;
+    spec = "mtp";
   };
   qwen3827Variants = [
     { context = 180224; c = 1; }
@@ -160,13 +153,13 @@ let
     kv = "rk8v4"; artifact = "swift15_iq3s_mtp.ninfer";
     upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
     kvCapacity = 360448; extraFlags = { "--gdn-state-fp16" = true; };
-    spec = "mtp"; draftTokens = 3;
+    spec = "mtp";
   };
   inklingNinfer = mkNinfer {
     model = "inkling-2-mini"; quant = "iq4xs"; context = 114688; c = 8;
     kv = "rk4v4"; artifact = ninferAll.inkling2Mini.artifact;
     upstreamModel = "inkling-2-mini"; modelId = "inkling-2-mini";
-    kvCapacity = 917504; spec = "none"; vramGb = 28; perGpuMib = 27500;
+    kvCapacity = 917504; vramGb = 28; perGpuMib = 27500;
   };
   ninferModels = qwen3827Models ++ [ swiftNinfer inklingNinfer ];
 
@@ -252,7 +245,7 @@ let
           inherit port;
           model = "${ggufDir}/${m.file}";
           mmproj = if m ? mmproj then "${ggufDir}/${m.mmproj}" else null;
-          extra = { jinja = true; } // (m.extras or { });
+          extra = { jinja = true; } // m.extras;
         };
         ninfer = port: m: anankeLib.mkContainerCommandService {
           inherit (m) name vramGb perGpuMib description upstreamModel;
@@ -275,11 +268,9 @@ let
             "--kv-capacity" = m.kvCapacity or m.maxContext;
             "--kv-dtype" = m.kvDtype or "int8";
             "--max-concurrency" = m.maxConcurrency or 1;
-            "--vision" = m.vision or false;
+            "--vision" = m.vision;
             "--model-id" = m.modelId or null;
-          } // lib.optionalAttrs (m ? spec) {
-            "--spec" = m.spec;
-          } // lib.optionalAttrs ((m.spec or "none") != "none") {
+          } // lib.optionalAttrs (m.spec != "none") {
             "--draft-tokens" = m.draftTokens;
             "--lm-head-draft" = true;
           } // (m.extraFlags or { }));
@@ -308,7 +299,7 @@ let
             "--port" = "\${listen_port}";
             "--max-running" = m.maxRunning;
             "--max-context" = m.maxContext;
-            "--kv" = m.kv or "int8";
+            "--kv" = m.kv;
             "--vision" = m.vision or false;
             "--vram-reserve-mib" = m.vramReserveMib;
             "--allowed-host" = config.networking.hostName;
