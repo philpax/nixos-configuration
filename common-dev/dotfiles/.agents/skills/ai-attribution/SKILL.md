@@ -39,6 +39,10 @@ Name the model, not the provider. Take it from the session's model identity and 
 
 The test is whether the prefix is the vendor's own name for the model or a wrapper around it. Never include the provider, route, or host.
 
+Strip runtime metadata too: quantization, context length, concurrency, and similar deployment settings are not part of the model's name. Keep the model name and size.
+
+- `qwen4-35b-a3b-nvfp4-c1-1m` gives `qwen4-35b-a3b`. `nvfp4` is quantization, `c1` is concurrency, and `1m` is context length.
+
 If the session states no model identity, ask which model to name.
 
 ## Opting out
