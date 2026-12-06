@@ -71,7 +71,7 @@ let
   # The model roster, hoisted so both `mkAnankeConfig` (below) and
   # `clientModels` (further below) can reference it.
   mkNinfer =
-    { model, quant, ctx, context, c, kv ? "int8", artifact, upstreamModel
+    { model, quant, context, c, kv ? "int8", artifact, upstreamModel
     , spec ? "none", draftTokens ? 3, vision ? false
     , vramGb ? 26, perGpuMib ? 26500
     , kvCapacity ? null
@@ -81,12 +81,11 @@ let
     }:
     let
       specName = if spec == "none" then null else "${spec}${toString draftTokens}";
-      kvName = if kv == "int8" then null else kv;
       name = anankeLib.serviceName {
-        inherit model quant c ctx;
+        inherit model quant c context;
         runtime = "ninfer";
         spec = specName;
-        kv = kvName;
+        kv = anankeLib.kvLabel kv;
         inherit extra;
       };
     in
@@ -110,9 +109,8 @@ let
     // lib.optionalAttrs (modelId != null) { inherit modelId; };
 
   mkBasalt =
-    { model, quant, ctx, context, c, pack, upstreamModel
+    { model, quant, context, c, pack, upstreamModel
     , kv ? "int8"
-    , kvName ? (if kv == "int8" then null else kv)
     , vision ? false
     , vramGb ? 26
     , perGpuMib ? 26500
@@ -123,9 +121,9 @@ let
     }:
     let
       name = anankeLib.serviceName {
-        inherit model quant c ctx;
+        inherit model quant c context;
         runtime = runtimeName;
-        kv = kvName;
+        kv = anankeLib.kvLabel kv;
         inherit extra;
       };
     in
@@ -145,61 +143,81 @@ let
     };
 
   # Qwen3.8-27B NVFP4 and its Swift/Inkling siblings on GPU 0.
-  ninferModels = map mkNinfer [
-    { model = "qwen3.8-27b"; quant = "nvfp4"; ctx = "180k"; context = 180224; c = 1;
-      artifact = "qwen3_8_27b_nvfp4.ninfer"; upstreamModel = "qwen3.8-27b";
-      spec = "mtp"; draftTokens = 3; }
-    { model = "qwen3.8-27b"; quant = "nvfp4"; ctx = "45k"; context = 45056; c = 4;
-      artifact = "qwen3_8_27b_nvfp4.ninfer"; upstreamModel = "qwen3.8-27b";
-      kvCapacity = 180224; spec = "mtp"; draftTokens = 3; }
-    { model = "qwen3.8-27b"; quant = "nvfp4"; ctx = "122k"; context = 122880; c = 1;
-      artifact = "qwen3_8_27b_nvfp4.ninfer"; upstreamModel = "qwen3.8-27b";
-      spec = "mtp"; draftTokens = 3; vision = true; extra = "vision"; }
-    { model = "swift-1.5-qwen3.8-27b"; quant = "iq3s"; ctx = "45k"; context = 45056; c = 8;
-      kv = "rk8v4"; artifact = "swift15_iq3s_mtp.ninfer";
-      upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
-      kvCapacity = 360448; extraFlags = { "--gdn-state-fp16" = true; };
-      spec = "mtp"; draftTokens = 3; }
-    { model = "inkling-2-mini"; quant = "iq4xs"; ctx = "112k"; context = 114688; c = 8;
-      kv = "rk4v4"; artifact = ninferAll.inkling2Mini.artifact;
-      upstreamModel = "inkling-2-mini"; modelId = "inkling-2-mini";
-      kvCapacity = 917504; spec = "none"; vramGb = 28; perGpuMib = 27500; }
+  qwen3827Base = {
+    model = "qwen3.8-27b"; quant = "nvfp4";
+    artifact = "qwen3_8_27b_nvfp4.ninfer"; upstreamModel = "qwen3.8-27b";
+    spec = "mtp"; draftTokens = 3;
+  };
+  qwen3827Variants = [
+    { context = 180224; c = 1; }
+    { context = 45056; c = 4; kvCapacity = 180224; }
+    { context = 122880; c = 1; vision = true; extra = "vision"; }
   ];
+  qwen3827Models = map (v: mkNinfer (qwen3827Base // v)) qwen3827Variants;
+
+  swiftNinfer = mkNinfer {
+    model = "swift-1.5-qwen3.8-27b"; quant = "iq3s"; context = 45056; c = 8;
+    kv = "rk8v4"; artifact = "swift15_iq3s_mtp.ninfer";
+    upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
+    kvCapacity = 360448; extraFlags = { "--gdn-state-fp16" = true; };
+    spec = "mtp"; draftTokens = 3;
+  };
+  inklingNinfer = mkNinfer {
+    model = "inkling-2-mini"; quant = "iq4xs"; context = 114688; c = 8;
+    kv = "rk4v4"; artifact = ninferAll.inkling2Mini.artifact;
+    upstreamModel = "inkling-2-mini"; modelId = "inkling-2-mini";
+    kvCapacity = 917504; spec = "none"; vramGb = 28; perGpuMib = 27500;
+  };
+  ninferModels = qwen3827Models ++ [ swiftNinfer inklingNinfer ];
 
   # Basalt keeps the experts the card cannot hold in pinned RAM; maxRunning
   # caps concurrent requests while each keeps its full context.
-  basaltModels = map mkBasalt [
-    { model = "qwen3.8-flash-next"; quant = "iq3s"; ctx = "45k"; context = 45056; c = 6;
-      pack = "Qwen3.8-FN-GSQ-RCO-IQ3_S.basalt"; upstreamModel = "qwen3.8-flash-next-iq3s"; }
-    { model = "qwen3.8-flash-next"; quant = "iq3s"; ctx = "33k"; context = 33792; c = 8;
-      pack = "Qwen3.8-FN-GSQ-RCO-IQ3_S.basalt"; upstreamModel = "qwen3.8-flash-next-iq3s"; }
-    { model = "swift-1.5-flash-next"; quant = "iq3s"; ctx = "96k"; context = 98304; c = 3;
-      pack = "Swift-1.5-FN-GSQ-RCO-IQ3_S.basalt"; upstreamModel = "swift-1.5-flash-next-iq3s"; }
-    { model = "inkling-2-mini"; quant = "q8"; ctx = "262k"; context = 262144; c = 1;
-      pack = "Inkling-2-Mini-NVFP4-q8.basalt"; upstreamModel = "inkling-2-mini";
-      kv = "fp8"; vision = "dynamic"; extra = "vision"; vramGb = 24; perGpuMib = 24500; }
-    { model = "qwen4-35b-a3b"; quant = "nvfp4"; ctx = "1m"; context = 1048576; c = 1;
-      pack = "Qwen4-35B-A3B-NVFP4.basalt"; upstreamModel = "qwen4-35b-a3b";
-      kv = "int8"; vision = "dynamic"; vramGb = 28; perGpuMib = 27500;
-      runtimeName = null; vramReserveMib = 4096; client = { class = "large"; }; }
-    { model = "qwen4-35b-a3b"; quant = "nvfp4"; ctx = "1m"; context = 1048576; c = 2;
-      pack = "Qwen4-35B-A3B-NVFP4.basalt"; upstreamModel = "qwen4-35b-a3b";
-      kv = "nvfp4"; kvName = "nvfp4kv"; vision = "dynamic"; vramGb = 28; perGpuMib = 27500;
-      runtimeName = null; client = { class = "large"; }; }
-    { model = "qwen4-35b-a3b"; quant = "nvfp4"; ctx = "704k"; context = 720896; c = 4;
-      pack = "Qwen4-35B-A3B-NVFP4.basalt"; upstreamModel = "qwen4-35b-a3b";
-      kv = "nvfp4"; kvName = "nvfp4kv"; vision = "dynamic"; vramGb = 28; perGpuMib = 27500;
-      runtimeName = null; client = { class = "large"; }; }
-    { model = "qwen4-35b-a3b"; quant = "nvfp4"; ctx = "432k"; context = 442368; c = 4;
-      pack = "Qwen4-35B-A3B-NVFP4.basalt"; upstreamModel = "qwen4-35b-a3b";
-      kv = "int8"; vision = "dynamic"; vramGb = 28; perGpuMib = 27500;
-      runtimeName = null; client = { class = "large"; }; }
+  qwen38fnBase = {
+    model = "qwen3.8-flash-next"; quant = "iq3s";
+    pack = "Qwen3.8-FN-GSQ-RCO-IQ3_S.basalt";
+    upstreamModel = "qwen3.8-flash-next-iq3s";
+  };
+  qwen38fnVariants = [
+    { context = 45056; c = 6; }
+    { context = 33792; c = 8; }
   ];
+  qwen38fnModels = map (v: mkBasalt (qwen38fnBase // v)) qwen38fnVariants;
+
+  swiftFn = mkBasalt {
+    model = "swift-1.5-flash-next"; quant = "iq3s"; context = 98304; c = 3;
+    pack = "Swift-1.5-FN-GSQ-RCO-IQ3_S.basalt";
+    upstreamModel = "swift-1.5-flash-next-iq3s";
+  };
+  inklingQ8 = mkBasalt {
+    model = "inkling-2-mini"; quant = "q8"; context = 262144; c = 1;
+    pack = "Inkling-2-Mini-NVFP4-q8.basalt"; upstreamModel = "inkling-2-mini";
+    kv = "fp8"; vision = "dynamic"; extra = "vision";
+    vramGb = 24; perGpuMib = 24500;
+  };
+
+  # The useful operating range is 1-4 streams; aggregate decode plateaus
+  # around four lanes while lower concurrency keeps per-stream speed high.
+  qwen4Base = {
+    model = "qwen4-35b-a3b"; quant = "nvfp4";
+    pack = "Qwen4-35B-A3B-NVFP4.basalt"; upstreamModel = "qwen4-35b-a3b";
+    vision = "dynamic"; vramGb = 28; perGpuMib = 27500;
+    runtimeName = null; client = { class = "large"; };
+  };
+  qwen4Variants = [
+    { context = 1048576; c = 1; kv = "int8"; vramReserveMib = 4096; }
+    { context = 1048576; c = 2; kv = "nvfp4"; }
+    { context = 720896; c = 4; kv = "nvfp4"; }
+    { context = 442368; c = 4; kv = "int8"; }
+  ];
+  mkQwen4Basalt = p: mkBasalt (qwen4Base // p);
+  qwen4Models = map mkQwen4Basalt qwen4Variants;
+
+  basaltModels = qwen38fnModels ++ [ swiftFn inklingQ8 ] ++ qwen4Models;
 
   # One-slot QAT build; q8_0 KV fits beside the desktop's shared card.
   llamaModels = [
     (anankeLib.mkLlamaModel {
-      model = "gemma-4-31b-it-qat"; quant = "q4kxl"; ctx = "120k"; context = 120000;
+      model = "gemma-4-31b-it-qat"; quant = "q4kxl"; context = 120000;
       file = "unsloth/gemma-4-31B-it-qat-GGUF/gemma-4-31B-it-qat-UD-Q4_K_XL.gguf";
       mmproj = "unsloth/gemma-4-31B-it-qat-GGUF/mmproj-F16.gguf";
       cache = "q8_0"; kv = "q8kv"; specN = 2; flashAttn = true;
@@ -220,6 +238,7 @@ let
   ];
 
   models = ninferModels ++ basaltModels ++ llamaModels;
+
 
   inherit (anankeLib.mkAnankeConfig {
     inherit pkgs anankeDir;

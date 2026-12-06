@@ -42,8 +42,20 @@ let
 
   # Canonical service id:
   # <model>-<quant>-<runtime>-<spec>-<kv>-<extra>-gpuN-cN-<ctx>.
-  # `ctx` is a curated label (45k, 96k, 112k, ...), not recomputed from the
-  # token count, because the labels mix decimal and binary rounding.
+  # The context label is derived from the token count: decimal thousands up
+  # to 1M, then whole millions (1048576 -> 1m, 262144 -> 262k).
+  ctxLabel = n:
+    if n >= 1000000
+    then "${toString (builtins.div n 1000000)}m"
+    else "${toString (builtins.div n 1000)}k";
+
+  # KV token for names: int8 is the default and omitted; NVFP4 is spelled
+  # `nvfp4kv` so it does not collide with the weight-quant token.
+  kvLabel = kv:
+    if kv == null || kv == "int8" then null
+    else if kv == "nvfp4" then "nvfp4kv"
+    else kv;
+
   serviceName =
     { model
     , quant ? null
@@ -53,13 +65,13 @@ let
     , extra ? null
     , gpu ? null
     , c
-    , ctx
+    , context
     }:
     lib.concatStringsSep "-" (builtins.filter (x: x != null) [
       model quant runtime spec kv extra
       (if gpu != null then "gpu${toString gpu}" else null)
       "c${toString c}"
-      ctx
+      (ctxLabel context)
     ]);
 
   # llama.cpp entry. `extras` carries only the model-specific knobs; context,
@@ -67,7 +79,6 @@ let
   mkLlamaModel =
     { model
     , quant
-    , ctx
     , context
     , file
     , mmproj ? null
@@ -86,7 +97,8 @@ let
     }:
     let
       spec = if specN != null then "mtp${toString specN}" else null;
-      name = serviceName { inherit model quant kv spec c ctx; };
+      nameContext = if (extras.kv_unified or false) then context else context / parallel;
+      name = serviceName { inherit model quant kv spec c; context = nameContext; };
     in
     {
       kind = "llama-cpp";
@@ -115,7 +127,7 @@ let
   mkVllmModel =
     { model
     , quant
-    , ctx
+    , context
     , c
     , spec ? null
     , kv ? null
@@ -130,7 +142,7 @@ let
     , modality ? null
     , client ? null
     }:
-    let name = serviceName { inherit model quant spec kv c ctx; runtime = "vllm"; }; in
+    let name = serviceName { inherit model quant spec kv c context; runtime = "vllm"; }; in
     {
       kind = "vllm";
       inherit name image cacheName args env;
@@ -148,7 +160,7 @@ in
   # `llama-cpp` services build their container block directly, since theirs
   # goes through `extra`.
   inherit mkContainerBlock roMount;
-  inherit mkClient serviceName mkLlamaModel mkVllmModel;
+  inherit mkClient serviceName ctxLabel kvLabel mkLlamaModel mkVllmModel;
 
   ports = {
     openai = 7070;

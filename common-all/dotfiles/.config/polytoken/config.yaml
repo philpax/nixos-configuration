@@ -92,8 +92,8 @@ models:
       can_disable: true
     context_window: 45056
     supports_vision: false
-  ananke-mindgame/inkling-2-mini-iq4xs-ninfer-rk4v4-c8-112k:
-    provider_name: inkling-2-mini-iq4xs-ninfer-rk4v4-c8-112k
+  ananke-mindgame/inkling-2-mini-iq4xs-ninfer-rk4v4-c8-114k:
+    provider_name: inkling-2-mini-iq4xs-ninfer-rk4v4-c8-114k
     variant: other
     class: mini
     max_output_tokens_per_turn: 32768
@@ -125,8 +125,8 @@ models:
       can_disable: true
     context_window: 33792
     supports_vision: false
-  ananke-mindgame/swift-1.5-flash-next-iq3s-basalt-c3-96k:
-    provider_name: swift-1.5-flash-next-iq3s-basalt-c3-96k
+  ananke-mindgame/swift-1.5-flash-next-iq3s-basalt-c3-98k:
+    provider_name: swift-1.5-flash-next-iq3s-basalt-c3-98k
     variant: other
     class: mini
     max_output_tokens_per_turn: 32768
@@ -169,8 +169,8 @@ models:
       can_disable: true
     context_window: 1048576
     supports_vision: true
-  ananke-mindgame/qwen4-35b-a3b-nvfp4-nvfp4kv-c4-704k:
-    provider_name: qwen4-35b-a3b-nvfp4-nvfp4kv-c4-704k
+  ananke-mindgame/qwen4-35b-a3b-nvfp4-nvfp4kv-c4-720k:
+    provider_name: qwen4-35b-a3b-nvfp4-nvfp4kv-c4-720k
     variant: other
     class: full
     max_output_tokens_per_turn: 32768
@@ -180,8 +180,8 @@ models:
       can_disable: true
     context_window: 720896
     supports_vision: true
-  ananke-mindgame/qwen4-35b-a3b-nvfp4-c4-432k:
-    provider_name: qwen4-35b-a3b-nvfp4-c4-432k
+  ananke-mindgame/qwen4-35b-a3b-nvfp4-c4-442k:
+    provider_name: qwen4-35b-a3b-nvfp4-c4-442k
     variant: other
     class: full
     max_output_tokens_per_turn: 32768
@@ -240,8 +240,8 @@ models:
       can_disable: true
     context_window: 262144
     supports_vision: false
-  ananke-redline/qwen3.8-flash-next-coder-iq1m-strata-c10-48k:
-    provider_name: qwen3.8-flash-next-coder-iq1m-strata-c10-48k
+  ananke-redline/qwen3.8-flash-next-coder-iq1m-strata-c10-49k:
+    provider_name: qwen3.8-flash-next-coder-iq1m-strata-c10-49k
     variant: other
     class: mini
     max_output_tokens_per_turn: 32768
@@ -251,8 +251,8 @@ models:
       can_disable: true
     context_window: 49152
     supports_vision: true
-  ananke-redline/qwen3.8-flash-next-coder-iq1m-strata-c8-64k:
-    provider_name: qwen3.8-flash-next-coder-iq1m-strata-c8-64k
+  ananke-redline/qwen3.8-flash-next-coder-iq1m-strata-c8-65k:
+    provider_name: qwen3.8-flash-next-coder-iq1m-strata-c8-65k
     variant: other
     class: mini
     max_output_tokens_per_turn: 32768
@@ -262,8 +262,8 @@ models:
       can_disable: true
     context_window: 65536
     supports_vision: true
-  ananke-redline/qwen3.8-flash-next-coder-iq1m-strata-c4-64k:
-    provider_name: qwen3.8-flash-next-coder-iq1m-strata-c4-64k
+  ananke-redline/qwen3.8-flash-next-coder-iq1m-strata-c4-65k:
+    provider_name: qwen3.8-flash-next-coder-iq1m-strata-c4-65k
     variant: other
     class: mini
     max_output_tokens_per_turn: 32768
@@ -273,8 +273,8 @@ models:
       can_disable: true
     context_window: 65536
     supports_vision: true
-  ananke-redline/glm-5.3-flash-maya-m-c2-64k:
-    provider_name: glm-5.3-flash-maya-m-c2-64k
+  ananke-redline/glm-5.3-flash-maya-m-c2-65k:
+    provider_name: glm-5.3-flash-maya-m-c2-65k
     variant: other
     class: mini
     max_output_tokens_per_turn: 32768
@@ -284,8 +284,8 @@ models:
       can_disable: true
     context_window: 65536
     supports_vision: false
-  ananke-redline/deepseek-v4.1-flash-1017-xq-v4-c1-64k:
-    provider_name: deepseek-v4.1-flash-1017-xq-v4-c1-64k
+  ananke-redline/deepseek-v4.1-flash-1017-xq-v4-c1-65k:
+    provider_name: deepseek-v4.1-flash-1017-xq-v4-c1-65k
     variant: other
     class: mini
     max_output_tokens_per_turn: 32768
@@ -317,8 +317,8 @@ models:
       can_disable: true
     context_window: 45056
     supports_vision: false
-  ananke-redline/swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk4v4-gpu0-c5-96k:
-    provider_name: swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk4v4-gpu0-c5-96k
+  ananke-redline/swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk4v4-gpu0-c5-98k:
+    provider_name: swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk4v4-gpu0-c5-98k
     variant: other
     class: mini
     max_output_tokens_per_turn: 32768
@@ -328,8 +328,8 @@ models:
       can_disable: true
     context_window: 98304
     supports_vision: false
-  ananke-redline/swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk4v4-gpu1-c5-96k:
-    provider_name: swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk4v4-gpu1-c5-96k
+  ananke-redline/swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk4v4-gpu1-c5-98k:
+    provider_name: swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk4v4-gpu1-c5-98k
     variant: other
     class: mini
     max_output_tokens_per_turn: 32768
@@ -339,8 +339,8 @@ models:
       can_disable: true
     context_window: 98304
     supports_vision: false
-  ananke-redline/inkling-2-mini-iq4xs-ninfer-rk4v4-gpu0-c7-79k:
-    provider_name: inkling-2-mini-iq4xs-ninfer-rk4v4-gpu0-c7-79k
+  ananke-redline/inkling-2-mini-iq4xs-ninfer-rk4v4-gpu0-c7-80k:
+    provider_name: inkling-2-mini-iq4xs-ninfer-rk4v4-gpu0-c7-80k
     variant: other
     class: mini
     max_output_tokens_per_turn: 32768
@@ -350,8 +350,8 @@ models:
       can_disable: true
     context_window: 80896
     supports_vision: false
-  ananke-redline/inkling-2-mini-iq4xs-ninfer-rk4v4-gpu1-c7-79k:
-    provider_name: inkling-2-mini-iq4xs-ninfer-rk4v4-gpu1-c7-79k
+  ananke-redline/inkling-2-mini-iq4xs-ninfer-rk4v4-gpu1-c7-80k:
+    provider_name: inkling-2-mini-iq4xs-ninfer-rk4v4-gpu1-c7-80k
     variant: other
     class: mini
     max_output_tokens_per_turn: 32768
