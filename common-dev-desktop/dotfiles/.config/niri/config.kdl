@@ -324,6 +324,14 @@ window-rule {
     open-floating true
 }
 
+// Just Cause 3 (Steam app ID 225540).
+window-rule {
+    match app-id="^steam_app_225540$"
+    open-floating true
+    default-column-width { fixed 1920; }
+    default-window-height { fixed 1080; }
+}
+
 // Open the world_engine_rs interactive example as a floating window.
 // The example sets its own app-id via winit's WindowAttributesExtWayland
 // and requests a 1280x720 inner size, so this rule just opts it out of
