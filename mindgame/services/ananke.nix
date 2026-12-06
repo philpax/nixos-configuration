@@ -46,16 +46,16 @@ let
     # forward-compatibility libraries that break CUDA on GeForce cards and
     # keeps `bin/basalt` as the entrypoint the services' argv assumes.
     #
-    # 0.5.6 batches a model's parallel slots through one pass over the
-    # weights (Flash-Next included), which the multi-slot profiles below use.
+    # 0.7.0 removes fixed parallel slots in favor of continuous batching;
+    # max-running caps concurrent requests while each keeps its full context.
     basalt = mkSourceImage {
       name = "basalt";
       src = pkgs.runCommand "basalt-context" {
         src = pkgs.fetchFromGitHub {
           owner = "jesdga95";
           repo = "basalt";
-          rev = "9085245e027788e0a08a1d9465d73150b994c2d6";
-          hash = "sha256-LDrV1cV6b9ByIg6XmP8rDaynz400IOtiPkIKUKywZUw=";
+          rev = "bf55f01d0fcaa512f683524e24eaae744f4209d8";
+          hash = "sha256-x0FpWhEJ2It6cGU6jSI0ETrmF8omXIRxlPgj1gBi+bs=";
         };
       } ''
         cp -r $src $out
@@ -185,20 +185,17 @@ let
       };
     }
     # Qwen3.8-Flash-Next (125B-A6B) at GSQ-RCO IQ3_S on Basalt. The expert
-    # cache takes the VRAM left after the weights, the slots' KV and
+    # cache takes the VRAM left after the weights, request KV and
     # `vram-reserve-mib`; with the desktop holding about 4.5 GiB of the card,
     # a 1800 MiB reserve measured 25974 MiB for the engine. The experts the
     # GPU does not hold (about 26 GiB) sit in pinned RAM while it is loaded.
-    # `maxContext` is per slot; the engine's `--max-context` is shared across
-    # `parallel` slots, and its KV is elastic, backing each slot's cells as
-    # its context grows.
+    # `maxContext` is the per-request context limit; continuous batching admits
+    # up to `maxRunning` requests as the shared KV pool has room.
     #
-    # Batching barely raises throughput: with a 70-85% expert-cache hit rate
-    # the RAM-resident experts bound decode, and drafting mostly stops in
-    # batch windows. Replayed JC2 decomp-harness requests (7K-token prompts,
-    # 1-7K tokens of reasoning before a tool call) measured 274 tok/s
-    # aggregate at six slots (62 each, median) and 270 at eight (43 each), so
-    # six slots keep each session well above 50 tok/s at the same total.
+    # The previous fixed-slot profiles measured 274 tok/s aggregate at six
+    # concurrent requests (62 each, median) and 270 at eight (43 each), so the
+    # six-request cap keeps each session well above 50 tok/s at similar total
+    # throughput. Continuous batching keeps each request's full context.
     {
       kind = "basalt";
       name = "qwen3.8-flash-next-iq3s-basalt-c6";
@@ -207,7 +204,7 @@ let
       vramGb = 26;
       perGpuMib = 26500;
       maxContext = 45056;
-      parallel = 6;
+      maxRunning = 6;
       vramReserveMib = 1800;
       description = "Qwen3.8-Flash-Next GSQ-RCO IQ3_S served by Basalt (45056 ctx x6 slots, text-only).";
       client = {
@@ -216,10 +213,8 @@ let
         max_output_tokens = 32768;
       };
     }
-    # The same aggregate pool as the c6 profile, split eight ways instead of
-    # six: 33792 tokens per slot against the shared 270336-token ceiling.
-    # Throughput per session drops (see above), but eight slots suit a wider
-    # fan-out of short requests.
+    # The same aggregate context budget as the c6 profile, with shorter
+    # requests and a higher concurrency cap for a wider fan-out.
     {
       kind = "basalt";
       name = "qwen3.8-flash-next-iq3s-basalt-c8";
@@ -228,7 +223,7 @@ let
       vramGb = 26;
       perGpuMib = 26500;
       maxContext = 33792;
-      parallel = 8;
+      maxRunning = 8;
       vramReserveMib = 1800;
       description = "Qwen3.8-Flash-Next GSQ-RCO IQ3_S served by Basalt (33792 ctx x8 slots, text-only).";
       client = {
@@ -240,13 +235,10 @@ let
     # Swift 1.5 Flash-Next is UkisAI's reasoning-efficiency fine-tune of the
     # base model. The IQ3_S pack carries the same 46.84 GiB of routed experts
     # as the base pack, so the same 26 GiB reservation holds it; the 26.82 GiB
-    # n-gram table stays on disk. Three 96K lanes trade the base profiles' six
-    # and eight short slots for long agent sessions: the 294912-token pool
-    # costs about 311 MB of int8 KV, and 0.5.6 decodes the three slots
-    # together. Batch windows only read int8 K/V, so k8v4 is not an option
-    # with three slots. The pack is knoopx/Swift-1.5-FN-GSQ-RCO-IQ3_S-Basalt:
+    # n-gram table stays on disk. This long-context profile caps concurrency at
+    # three requests. The pack is knoopx/Swift-1.5-FN-GSQ-RCO-IQ3_S-Basalt:
     # `hf download knoopx/Swift-1.5-FN-GSQ-RCO-IQ3_S-Basalt --local-dir ~/ai/basalt`.
-    # The HF copy is `.basalt` v1; v0.5.6 reads v2 only, so convert it once with
+    # The HF copy is `.basalt` v1; Basalt reads v2 only, so convert it once with
     # `tools/migrations/basalt_v1_to_v2.py` (as the base pack already was).
     {
       kind = "basalt";
@@ -256,7 +248,7 @@ let
       vramGb = 26;
       perGpuMib = 26500;
       maxContext = 98304;
-      parallel = 3;
+      maxRunning = 3;
       vramReserveMib = 1800;
       description = "Swift 1.5 Flash-Next GSQ-RCO IQ3_S served by Basalt (98304 ctx x3 slots, int8, text-only).";
       client = {
@@ -270,8 +262,8 @@ let
     # drafter on the card, with the token embedding in page-locked RAM. At
     # 262144 tokens the fp8 KV cache is about 4.5 GiB, and with the vision
     # path's buffers the service consumes around 24 GiB. `--vision dynamic`
-    # uses the engine's own encoder for images. One slot: upstream has not
-    # measured `--parallel` for this model.
+    # uses the engine's own encoder for images. Limit it to one request until
+    # multi-request behavior has been measured for this model.
     {
       kind = "basalt";
       name = "inkling-2-mini-q8-basalt-c1";
@@ -280,13 +272,70 @@ let
       vramGb = 24;
       perGpuMib = 24500;
       maxContext = 262144;
-      parallel = 1;
+      maxRunning = 1;
       kv = "fp8";
       vision = "dynamic";
       vramReserveMib = 1800;
       description = "Inkling 2 Mini (NVFP4 q8) served by Basalt (262144 ctx, vision).";
       client = {
         class = "medium";
+        reasoning = { type = "thinking"; };
+        max_output_tokens = 32768;
+      };
+    }
+    {
+      kind = "basalt";
+      name = "qwen4-35b-a3b-nvfp4-c8-256k";
+      upstreamModel = "qwen4-35b-a3b";
+      pack = "Qwen4-35B-A3B-NVFP4.basalt";
+      vramGb = 28;
+      perGpuMib = 27500;
+      maxContext = 262144;
+      maxRunning = 8;
+      kv = "int8";
+      vision = "dynamic";
+      vramReserveMib = 1800;
+      description = "Qwen4-35B-A3B (NVFP4, 256k context, up to 8 concurrent requests, vision and video).";
+      client = {
+        class = "large";
+        reasoning = { type = "thinking"; };
+        max_output_tokens = 32768;
+      };
+    }
+    {
+      kind = "basalt";
+      name = "qwen4-35b-a3b-nvfp4-c2-1m";
+      upstreamModel = "qwen4-35b-a3b";
+      pack = "Qwen4-35B-A3B-NVFP4.basalt";
+      vramGb = 28;
+      perGpuMib = 27500;
+      maxContext = 1048576;
+      maxRunning = 2;
+      kv = "int8";
+      vision = "dynamic";
+      vramReserveMib = 1800;
+      description = "Qwen4-35B-A3B (NVFP4, 1M context, up to 2 concurrent requests, vision and video).";
+      client = {
+        class = "large";
+        reasoning = { type = "thinking"; };
+        max_output_tokens = 32768;
+      };
+    }
+    {
+      kind = "basalt";
+      name = "qwen4-35b-a3b-nvfp4-c4-1m-nvfp4-kv";
+      upstreamModel = "qwen4-35b-a3b";
+      pack = "Qwen4-35B-A3B-NVFP4.basalt";
+      vramGb = 28;
+      perGpuMib = 27500;
+      maxContext = 1048576;
+      maxRunning = 4;
+      kv = "nvfp4";
+      vision = "dynamic";
+      vramReserveMib = 1800;
+      description = "Qwen4-35B-A3B (NVFP4, 1M context, up to 4 concurrent requests, NVFP4 KV, vision and video).";
+      client = {
+        class = "large";
         reasoning = { type = "thinking"; };
         max_output_tokens = 32768;
       };
@@ -382,13 +431,17 @@ let
           inherit (m) name vramGb perGpuMib description upstreamModel;
           inherit port;
           image = images.basalt.tag;
+          # Podman is the native runtime; containers sharing the host network
+          # must bind to the allocated loopback address and port.
+          runtime = m.runtime or "podman";
+          # FFmpeg is included in the Basalt image for Qwen4 video requests.
           command = [ "serve" ] ++ flagArgs {
             "--model" = "${basaltIn}/${m.pack}";
             "--alias" = m.upstreamModel;
             "--host" = "\${listen_host}";
             "--port" = "\${listen_port}";
-            "--parallel" = m.parallel;
-            "--max-context" = m.maxContext * m.parallel;
+            "--max-running" = m.maxRunning;
+            "--max-context" = m.maxContext;
             "--kv" = m.kv or "int8";
             "--vision" = m.vision or false;
             "--vram-reserve-mib" = m.vramReserveMib;
