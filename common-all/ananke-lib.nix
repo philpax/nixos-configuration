@@ -46,8 +46,9 @@ in
     , model
     , mmproj ? null
     , extra ? { }
+    , idleTimeout ? "10m"
     }:
-    { template = "llama-cpp"; inherit name port model; }
+    { template = "llama-cpp"; inherit name port model; idle_timeout = idleTimeout; }
     // lib.optionalAttrs (mmproj != null) { inherit mmproj; }
     // extra;
 
@@ -172,7 +173,7 @@ in
     , runtime ? "podman"
     , description ? null
     , modality ? null
-    , idleTimeout ? "60m"
+    , idleTimeout ? "10m"
     # Above ananke's default priority (50) — these backends' cold start is
     # expensive enough to be worth protecting from eviction.
     , priority ? 70

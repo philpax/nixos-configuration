@@ -1052,7 +1052,7 @@ let
         inherit port;
         description = "Qwen3.8 Flash Next Coder on two Strata replicas.";
         command = [ (mkStrataStart m) "\${port}" ];
-        idle_timeout = "60m";
+        idle_timeout = "10m";
         priority = 70;
         allocation = { mode = "static"; reserve_gb = 48; };
         devices = {
@@ -1068,7 +1068,7 @@ let
         inherit port;
         description = "GLM-5.3 Flash Maya-M on two GPUs (experimental).";
         command = [ (mkMayaStart m) "\${port}" ];
-        idle_timeout = "60m";
+        idle_timeout = "10m";
         stop_grace = "120s";
         priority = 70;
         allocation = { mode = "static"; reserve_gb = 48; };
@@ -1085,7 +1085,7 @@ let
         inherit port;
         description = "DeepSeek V4.1 Flash 1017 XQ V4 on two GPUs.";
         command = [ (mkXolotlStart m) "\${port}" ];
-        idle_timeout = "60m";
+        idle_timeout = "10m";
         stop_grace = "120s";
         priority = 70;
         allocation = { mode = "static"; reserve_gb = 48; };
@@ -1131,6 +1131,9 @@ let
         inherit (m) name description;
         inherit port;
         image = m.image.tag;
+        # vLLM keeps the longer idle window; the 10m default is for the
+        # ninfer/basalt/llama.cpp runtimes.
+        idleTimeout = "60m";
         # The image declares its own ENTRYPOINT, so the argv is flags only.
         command = m.args ++ flagArgs {
           "--host" = "\${listen_host}";
