@@ -12,7 +12,7 @@
 { pkgs }:
 
 let
-  revision = "5701cd598dfebfca2c47f74c18fc8e9850a4ac33";
+  revision = "6d815f9a9e70b10420695044ceb19b7627008f90";
 in
 {
   inherit revision;
@@ -22,7 +22,7 @@ in
     owner = "iamwavecut";
     repo = "ninfer-all";
     rev = revision;
-    hash = "sha256-ogJU9Gce6Tno7kTyl927gjJAo+rd9NH96Sd+bmO1m3I=";
+    hash = "sha256-RbFKzk8sxAathotiQjWH71HcqiDQUYlylQLLkNiNgu4=";
   };
 
   # Commit-named image tags are immutable; the digests are the index digests
@@ -32,11 +32,11 @@ in
   images = {
     cuda12_9 = {
       ref = "ghcr.io/iamwavecut/ninfer-all";
-      digest = "sha256:1b532960146ca99150c8ab2dcf453171a22f008fcf04c076776f7d0ee7fd8d5e";
+      digest = "sha256:b33074cc9cbfbda1aed52cd8dbbe3c72ba2264abadd6559baf1a3c4ae72783c8";
     };
     cuda13_4 = {
       ref = "ghcr.io/iamwavecut/ninfer-all";
-      digest = "sha256:e2ed26cdd92a352a7f3eeb7a2c1ae06764b8af9339c7ef7ca4743c6b06e7e4f8";
+      digest = "sha256:3e37cf2a2246bff1867736562412acddd74bbbf9dd2e5d9782f2461b119dc813";
     };
   };
 
