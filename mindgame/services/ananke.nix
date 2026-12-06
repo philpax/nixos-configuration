@@ -53,8 +53,8 @@ let
         src = pkgs.fetchFromGitHub {
           owner = "jesdga95";
           repo = "basalt";
-          rev = "bf55f01d0fcaa512f683524e24eaae744f4209d8";
-          hash = "sha256-x0FpWhEJ2It6cGU6jSI0ETrmF8omXIRxlPgj1gBi+bs=";
+          rev = "9671259991637107f107d73179b6fa2c7259a604";
+          hash = "sha256-Slwd9swrGnxj3PLBRUwK41gRXnKtsevIqWnRYfXWNx8=";
         };
       } ''
         cp -r $src $out
