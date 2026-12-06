@@ -4,14 +4,13 @@ let
   folders = import ../folders.nix;
   lib = pkgs.lib;
   anankeLib = import ../../common-all/ananke-lib.nix { inherit lib; };
-  inherit (anankeLib) mkLlamaModel mkVllmModel ninferName;
+  inherit (anankeLib) mkLlamaModel ninferName;
   inherit (anankeLib) flagArgs;
   ninferAll = import ../../common-all/ninfer-all.nix { inherit pkgs; };
   inherit (import ../../common-all/container-images.nix { inherit pkgs lib; })
-    mkOverlayImage mkPulledImage mkImageService;
+    mkPulledImage mkImageService;
 
   llmDir = folders.ai.llm;
-  vllmDir = folders.ai.vllm;
   anankeDir = folders.ai.ananke;
   aiRuntimeUid = config.users.users.ai.uid;
   aiRuntimeDir = "${folders.ai.base}/ananke-runtime";
@@ -173,157 +172,6 @@ let
   comfyuiPort = 8188;
   llmBasePort = 8200;
 
-  # Overlay source for every patched vLLM image. Pinned to club-3090's
-  # 2026-05-31 v0.22.0 cut, which is the commit each overlay was rebased
-  # against; bumping it means re-checking that all of them still apply.
-  club3090 = pkgs.fetchFromGitHub {
-    owner = "noonghunna";
-    repo = "club-3090";
-    rev = "b2d7d8fb7f1d04584ef5ff5376723478d6851f9a";
-    hash = "sha256-FD7to76mRZBWgNbmHjZsaiZI8zTnWNDJ8a7XsKmsyuk=";
-  };
-  club3090Patch = model: patch: "${club3090}/models/${model}/vllm/patches/${patch}";
-
-  # Every vLLM overlay is a patch directory whose install.sh detects an
-  # already-patched image and no-ops, and fails loud on a rejected hunk. A
-  # patch that stops applying breaks the build rather than yielding a
-  # quietly unpatched image.
-  installPatch = src: dest: { inherit src dest; install = true; };
-
-  # Gemma 4 MTP streaming multi-tool-call fix (vLLM PR #42006). Stock
-  # v0.22.0 drops the arguments of every tool call but the last when
-  # streaming. Both 31B duals carry it.
-  gemma4Pr42006 = installPatch
-    (club3090Patch "gemma-4-31b" "vllm-pr42006-v0.22.0")
-    "/etc/club3090/pr42006";
-
-  vllmImages = {
-    # No overlays; the AWQ build runs on stock v0.20.0.
-    gemma4_26b = mkOverlayImage {
-      name = "vllm_gemma4_26b";
-      base = "vllm/vllm-openai:v0.20.0";
-    };
-
-    # Adds the froggeric chat template (fixes seven default-template bugs)
-    # and PR #37750, which gives every torch.cuda.Event an explicit
-    # `device=`. Without the latter, TP=2 deterministically kills rank 1
-    # mid-decode on this rig — upstream vllm-project/vllm#41190.
-    qwen36_27b = mkOverlayImage {
-      name = "vllm_qwen36_27b";
-      base = "vllm/vllm-openai:v0.22.0";
-      overlays = [
-        {
-          src = "${club3090Patch "qwen3.6-27b" "froggeric-chat-template"}/chat_template.jinja";
-          dest = "/etc/qwen-froggeric-chat-template.jinja";
-        }
-        (installPatch ./vllm-patches/vllm-pr37750-v0.22.0 "/etc/club3090/pr37750")
-      ];
-    };
-
-    # BF16 KV: ~131K default context, ~196K pool ceiling.
-    gemma4_31b_mtp = mkOverlayImage {
-      name = "vllm_gemma4_31b_mtp";
-      base = "vllm/vllm-openai:v0.22.0";
-      overlays = [ gemma4Pr42006 ];
-    };
-
-    # INT8 per-token-head KV via PR #40391, which pads Gemma 4's global-layer
-    # KV spec so page sizes unify across its two head_dims. Roughly twice the
-    # BF16 pool, so 262K native context fits.
-    gemma4_31b_int8 = mkOverlayImage {
-      name = "vllm_gemma4_31b_int8";
-      base = "vllm/vllm-openai:v0.22.0";
-      overlays = [
-        (installPatch
-          (club3090Patch "gemma-4-31b" "vllm-pr40391-v0.22.0")
-          "/etc/club3090/pr40391")
-        gemma4Pr42006
-      ];
-    };
-
-    # v0.22.0 serves this natively via `--runner pooling`; no overlays.
-    jina_embed_v5_small = mkOverlayImage {
-      name = "vllm_jina_embed_v5_small";
-      base = "vllm/vllm-openai:v0.22.0";
-    };
-  };
-
-  # vLLM writes model downloads and compile caches back to these, so they
-  # are read-write. tmpfiles creates them: ananke does not create mount
-  # sources, and Docker makes a missing one root-owned.
-  hfCache = "${vllmDir}/huggingface";
-  vllmCache = name: "${vllmDir}/cache/${name}";
-  vllmMounts = name: [
-    { source = hfCache; target = "/root/.cache/huggingface"; }
-    {
-      source = "${vllmCache name}/torch_compile";
-      target = "/root/.cache/vllm/torch_compile_cache";
-    }
-    { source = "${vllmCache name}/triton"; target = "/root/.triton/cache"; }
-  ];
-
-  # Shared by every vLLM service bar the 26B, which ran without any of it.
-  # `--ipc=host` is set on the container, so they use the host's /dev/shm
-  # and need no shm sizing of their own.
-  vllmBaseEnv = {
-    VLLM_WORKER_MULTIPROC_METHOD = "spawn";
-    VLLM_NO_USAGE_STATS = "1";
-    OMP_NUM_THREADS = "1";
-  };
-
-  # Google's recommended sampling for Gemma 4, and Qwen's for Qwen 3.6.
-  # Baked in so clients that send no sampling params still get sane values.
-  gemma4Sampling = builtins.toJSON {
-    temperature = 1.0;
-    top_p = 0.95;
-    top_k = 64;
-    min_p = 0.0;
-    repetition_penalty = 1.0;
-  };
-  qwen36Sampling = builtins.toJSON {
-    temperature = 0.6;
-    top_p = 0.95;
-    top_k = 20;
-    min_p = 0.0;
-    repetition_penalty = 1.0;
-  };
-
-  # Shared by both Gemma 4 31B duals: same weights, same drafter, same
-  # parsers. They differ only in KV dtype and the context that buys.
-  gemma4_31bArgs = flagArgs {
-    "--model" = "Intel/gemma-4-31B-it-int4-AutoRound";
-    "--served-model-name" = "gemma-4-31b-autoround";
-    "--tensor-parallel-size" = 2;
-    # PCIe-only rig, so the custom all-reduce path is off.
-    "--disable-custom-all-reduce" = true;
-    "--gpu-memory-utilization" = "0.95";
-    "--max-num-seqs" = 4;
-    "--max-num-batched-tokens" = 4096;
-    "--trust-remote-code" = true;
-    "--enable-auto-tool-choice" = true;
-    "--tool-call-parser" = "gemma4";
-    # Routes Gemma 4's thought trace into `reasoning_content` rather than
-    # letting it leak into `content`. No-ops when thinking is off.
-    "--reasoning-parser" = "gemma4";
-    "--chat-template" = "/vllm-workspace/examples/tool_chat_template_gemma4.jinja";
-    "--speculative-config" = builtins.toJSON {
-      model = "google/gemma-4-31B-it-assistant";
-      num_speculative_tokens = 4;
-    };
-    "--override-generation-config" = gemma4Sampling;
-  };
-
-  gemma4_31bEnv = vllmBaseEnv // {
-    TRITON_CACHE_DIR = "/root/.triton/cache";
-    NCCL_CUMEM_ENABLE = "0";
-    NCCL_P2P_DISABLE = "1";
-    PYTORCH_CUDA_ALLOC_CONF = "expandable_segments:True,max_split_size_mb:512";
-    VLLM_ALLOW_LONG_MAX_MODEL_LEN = "1";
-  };
-
-  # Every vLLM container binds this inside its own network namespace;
-  # ananke publishes the loopback port it allocated onto it.
-  vllmContainerPort = 8000;
 
   # ComfyUI Podman container always listens on 8188; ananke proxies the
   # public port to a loopback port the start script binds for it.
@@ -334,9 +182,8 @@ let
     port = comfyuiContainerPort;
   };
 
-  # Order determines port (llmBasePort + index). `kind` is missing or
-  # "llama-cpp" for local serving; `kind = "vllm"` fronts a vLLM
-  # container instead via a `template = "command"` service.
+  # Order determines port (llmBasePort + index). `kind` selects the
+  # runtime builder; missing means llama-cpp.
   #
   # `extras` holds ad-hoc ananke service keys (sampling, extra_args,
   # override_tensor, threads, flash_attn, cache_type_*, lifecycle,
@@ -356,26 +203,6 @@ let
       (builtins.toJSON { enable_thinking = true; })
     ];
   };
-
-  # Qwen 3.6 shared sampling/template knobs. The high-level entry supplies
-  # its c/ctx, cache type, MTP drafts and tensor split; both models carry an
-  # embedded MTP head.
-  qwen36Extras = {
-    sampling = {
-      temperature = 0.6;
-      top_p = 0.95;
-      top_k = 20;
-      min_p = 0.0;
-      repeat_penalty = 1.0;
-    };
-    extra_args = [
-      "--chat-template-kwargs"
-      (builtins.toJSON { enable_thinking = true; preserve_thinking = true; })
-    ];
-  };
-
-  # Only one service carries `metadata.resident = true` (the default
-  # model — see defaultModel below), with its metadata written inline.
 
   mkNinferSingle =
     { model, quant, context, c, kv, gpu, artifact
@@ -487,30 +314,6 @@ let
     // lib.optionalAttrs (stopGrace != null) { stop_grace = stopGrace; };
 
   llamaModels = map mkLlamaModel [
-    { model = "qwen3-4b-instruct"; quant = "q5kxl"; context = 8192;
-      file = "unsloth/Qwen3-4B-Instruct-2507-GGUF/Qwen3-4B-Instruct-2507-UD-Q5_K_XL.gguf";
-      discord = true; }
-    { model = "qwen3.6-35b-a3b"; quant = "q5kxl"; context = 524288; c = 2;
-      file = "unsloth/Qwen3.6-35B-A3B-GGUF/Qwen3.6-35B-A3B-UD-Q5_K_XL.gguf";
-      mmproj = "unsloth/Qwen3.6-35B-A3B-GGUF/mmproj-F16.gguf";
-      cache = "q8_0"; kv = "q8kv"; specN = 2; tensorSplit = true; flashAttn = true;
-      discord = true; extras = qwen36Extras; }
-    { model = "qwen3.6-27b"; quant = "q5kxl"; context = 360000; c = 2;
-      file = "unsloth/Qwen3.6-27B-GGUF/Qwen3.6-27B-UD-Q5_K_XL.gguf";
-      mmproj = "unsloth/Qwen3.6-27B-GGUF/mmproj-F16.gguf";
-      cache = "q8_0"; kv = "q8kv"; specN = 2; tensorSplit = true; flashAttn = true;
-      discord = true; extras = qwen36Extras;
-      client = { class = "medium"; reasoning = "none"; maxOutputTokens = null; }; }
-    { model = "gemma-3-27b-it-abliterated"; quant = "q4km"; context = 8192;
-      file = "mlabonne/gemma-3-27b-it-abliterated-GGUF/gemma-3-27b-it-abliterated.q4_k_m.gguf";
-      discord = true; }
-    { model = "gemma-3-glitter-27b"; quant = "q5km"; context = 8192;
-      file = "mradermacher/Gemma-3-Glitter-27B-i1-GGUF/Gemma-3-Glitter-27B.i1-Q5_K_M.gguf";
-      discord = true; }
-    { model = "gemma-4-31b-it"; quant = "q4kxl"; context = 262144;
-      file = "unsloth/gemma-4-31B-it-GGUF/gemma-4-31B-it-UD-Q4_K_XL.gguf";
-      mmproj = "unsloth/gemma-4-31B-it-GGUF/mmproj-F16.gguf";
-      cache = "q8_0"; kv = "q8kv"; flashAttn = true; discord = true; extras = gemma4Extras; }
     # kv_unified shares one 240K pool across four slots; -n caps runaway
     # generations and --cache-ram 0 disables the host prompt cache.
     { model = "gemma-4-31b-it-qat"; quant = "q4kxl"; context = 240000; c = 4;
@@ -536,112 +339,7 @@ let
       file = "unsloth/gemma-4-26B-A4B-it-GGUF/gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf";
       mmproj = "unsloth/gemma-4-26B-A4B-it-GGUF/mmproj-F16.gguf";
       cache = "q8_0"; kv = "q8kv"; flashAttn = true; discord = true; extras = gemma4Extras; }
-    { model = "gemma-4-e4b-it"; quant = "q5kxl"; context = 262144;
-      file = "unsloth/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-UD-Q5_K_XL.gguf";
-      mmproj = "unsloth/gemma-4-E4B-it-GGUF/mmproj-F16.gguf";
-      cache = "q8_0"; kv = "q8kv"; flashAttn = true; extras = gemma4Extras; }
-    { model = "magidonia-24b-v4.3"; quant = "q5km"; context = 8192;
-      file = "bartowski/TheDrummer_Magidonia-24B-v4.3-GGUF/TheDrummer_Magidonia-24B-v4.3-Q5_K_M.gguf"; }
-    { model = "talkie-1930-13b-it"; quant = "q6k"; context = 2048;
-      file = "mradermacher/talkie-1930-13b-it-hf-GGUF/talkie-1930-13b-it-hf.Q6_K.gguf";
-      discord = true; }
   ];
-
-  # vLLM models. args/env stay explicit; the helper fills name, client,
-  # reservation and the proxy-facing description.
-  gemma431Base = {
-    model = "gemma-4-31b-it"; quant = "autoround"; spec = "mtp4"; c = 4;
-    upstreamModel = "gemma-4-31b-autoround";
-    vramGb = 45; perGpuMib = 22500; env = gemma4_31bEnv;
-  };
-  gemma431Variants = [
-    { kv = "bf16"; context = 131072; image = vllmImages.gemma4_31b_mtp;
-      cacheName = "gemma4_31b_mtp";
-      args = gemma4_31bArgs ++ [ "--max-model-len" "131072" ]; }
-    { kv = "int8pth"; context = 262144; image = vllmImages.gemma4_31b_int8;
-      cacheName = "gemma4_31b_int8";
-      args = gemma4_31bArgs ++ flagArgs {
-        "--max-model-len" = 262144;
-        "--kv-cache-dtype" = "int8_per_token_head";
-      }; }
-  ];
-
-  vllmModels = map mkVllmModel (
-    [
-      { model = "qwen3.6-27b"; quant = "autoround"; spec = "mtp3"; kv = "fp8"; c = 2; context = 262144;
-        image = vllmImages.qwen36_27b; cacheName = "qwen36_27b";
-        upstreamModel = "qwen3.6-27b-autoround";
-        vramGb = 44; perGpuMib = 22000;
-        env = vllmBaseEnv // {
-          NCCL_CUMEM_ENABLE = "1";
-          NCCL_P2P_DISABLE = "1";
-          VLLM_USE_FLASHINFER_SAMPLER = "1";
-          PYTORCH_CUDA_ALLOC_CONF = "max_split_size_mb:512";
-        };
-        args = flagArgs {
-          "--model" = "Lorbus/Qwen3.6-27B-int4-AutoRound";
-          "--served-model-name" = "qwen3.6-27b-autoround";
-          "--quantization" = "auto_round";
-          "--dtype" = "float16";
-          "--tensor-parallel-size" = 2;
-          "--disable-custom-all-reduce" = true;
-          "--max-model-len" = 262144;
-          "--gpu-memory-utilization" = "0.92";
-          "--max-num-seqs" = 2;
-          "--max-num-batched-tokens" = 8192;
-          "--kv-cache-dtype" = "fp8_e5m2";
-          "--trust-remote-code" = true;
-          "--chat-template" = "/etc/qwen-froggeric-chat-template.jinja";
-          "--default-chat-template-kwargs" = builtins.toJSON { enable_thinking = false; };
-          "--reasoning-parser" = "qwen3";
-          "--enable-auto-tool-choice" = true;
-          "--tool-call-parser" = "qwen3_coder";
-          "--enable-prefix-caching" = true;
-          "--enable-chunked-prefill" = true;
-          "--safetensors-load-strategy" = "lazy";
-          "--speculative-config" = builtins.toJSON {
-            method = "mtp";
-            num_speculative_tokens = 3;
-          };
-          "--override-generation-config" = qwen36Sampling;
-        }; }
-      { model = "gemma-4-26b-a4b-it"; quant = "awq4"; c = 128; context = 32768;
-        image = vllmImages.gemma4_26b; cacheName = "gemma4_26b";
-        upstreamModel = "cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit";
-        vramGb = 46; perGpuMib = 23000;
-        args = [ "cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit" ] ++ flagArgs {
-          "--tensor-parallel-size" = 2;
-          "--max-model-len" = 32768;
-          "--limit-mm-per-prompt" = builtins.toJSON { image = 0; audio = 0; };
-          "--enable-prefix-caching" = true;
-          "--max-num-batched-tokens" = 4096;
-          "--gpu-memory-utilization" = "0.9";
-          "--max-num-seqs" = 128;
-          "--safetensors-load-strategy" = "lazy";
-          "--default-chat-template-kwargs" = builtins.toJSON { enable_thinking = false; };
-        }; }
-    ]
-    ++ map (v: gemma431Base // v) gemma431Variants
-    ++ [
-      { model = "jina-embeddings-v5-text-small-retrieval"; quant = "bf16"; c = 1; context = 16384;
-        image = vllmImages.jina_embed_v5_small; cacheName = "jina_embed_v5_small";
-        upstreamModel = "jina-embeddings-v5-text-small-retrieval";
-        vramGb = 4; perGpuMib = 4000; gpuIndices = [ 1 ]; modality = "embedding";
-        env = vllmBaseEnv // {
-          TRITON_CACHE_DIR = "/root/.triton/cache";
-          PYTORCH_CUDA_ALLOC_CONF = "expandable_segments:True,max_split_size_mb:512";
-        };
-        args = flagArgs {
-          "--model" = "jinaai/jina-embeddings-v5-text-small-retrieval";
-          "--served-model-name" = "jina-embeddings-v5-text-small-retrieval";
-          "--runner" = "pooling";
-          "--dtype" = "bfloat16";
-          "--max-model-len" = 16384;
-          "--gpu-memory-utilization" = "0.16";
-          "--trust-remote-code" = true;
-        }; }
-    ]
-  );
 
   strataCoder = { model = "qwen3.8-flash-next-coder"; quant = "iq1m"; };
   strataBase = strataCoder // { context = 131072; c = 2; };
@@ -722,7 +420,6 @@ let
 
   models =
     llamaModels
-    ++ vllmModels
     ++ engineModels
     ++ [ lfmModel ]
     ++ strataModels
@@ -817,31 +514,6 @@ let
         });
         network = "host";
         mounts = [ (anankeLib.roMount "${folders.ai.base}/ninfer-all-data" "/artifacts") ];
-      };
-      builders.vllm = port: m: anankeLib.mkContainerCommandService {
-        inherit (m) name description;
-        inherit port;
-        image = m.image.tag;
-        # vLLM keeps the longer idle window; the 10m default is for the
-        # ninfer/basalt/llama.cpp runtimes.
-        idleTimeout = "60m";
-        # The image declares its own ENTRYPOINT, so the argv is flags only.
-        command = m.args ++ flagArgs {
-          "--host" = "\${listen_host}";
-          "--port" = "\${listen_port}";
-        };
-        network = "bridge";
-        containerPort = vllmContainerPort;
-        # vLLM's workers communicate through shared memory, which needs the
-        # host's /dev/shm rather than the 64 MB default.
-        ipc = "host";
-        mounts = vllmMounts m.cacheName;
-        inherit (m) env;
-        upstreamModel = m.upstream_model;
-        vramGb = m.vram_gb;
-        perGpuMib = m.per_gpu_mib;
-        gpuIndices = m.gpu_indices;
-        modality = m.modality or null;
       };
     } ++ [
       # `${port}` is the loopback port ananke allocates, passed through
@@ -941,21 +613,8 @@ in
   # Do not pass Docker's root-level --cgroup-parent path: it is not writable
   # from the ai user manager and would make the container fail to start.
 
-  # The mount sources every vLLM service shares. ananke does not create
-  # them, and Docker makes a missing bind source root-owned, which the
-  # container then cannot write its compile caches into.
-  systemd.tmpfiles.rules = lib.optionals config.redline.ssd0.enable
-    ([ "d ${hfCache} 0755 ai ai - -" ]
-      ++ lib.concatMap
-        (m: [
-          "d ${vllmCache m.cacheName} 0755 ai ai - -"
-          "d ${vllmCache m.cacheName}/torch_compile 0755 ai ai - -"
-          "d ${vllmCache m.cacheName}/triton 0755 ai ai - -"
-        ])
-        (lib.filter (m: (m.kind or "") == "vllm") models));
-
   systemd.services.container-images = mkImageService {
-    images = lib.attrValues vllmImages ++ [ ninferImage ];
+    images = [ ninferImage ];
     user = "ai";
     runtimeUid = aiRuntimeUid;
     environment = {

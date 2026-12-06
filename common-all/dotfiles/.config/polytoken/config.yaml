@@ -200,15 +200,6 @@ models:
       type: no_reasoning
     context_window: 120000
     supports_vision: true
-  ananke-redline/qwen3.6-27b-q5kxl-mtp2-q8kv-c2-180k:
-    provider_name: qwen3.6-27b-q5kxl-mtp2-q8kv-c2-180k
-    variant: other
-    class: mini
-    provider: ananke-redline
-    reasoning:
-      type: no_reasoning
-    context_window: 180000
-    supports_vision: true
   ananke-redline/gemma-4-31b-it-qat-q4kxl-mtp2-f16kv-c4-240k:
     provider_name: gemma-4-31b-it-qat-q4kxl-mtp2-f16kv-c4-240k
     variant: other

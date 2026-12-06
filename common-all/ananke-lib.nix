@@ -141,43 +141,12 @@ let
     // lib.optionalAttrs (mmproj != null) { inherit mmproj; }
     // lib.optionalAttrs (client != null) { client = mkClient client; };
 
-  # vLLM entry. The image, args and env stay per-model.
-  mkVllmModel =
-    { model
-    , quant
-    , context
-    , c
-    , spec ? null
-    , kv ? null
-    , image
-    , cacheName
-    , upstreamModel
-    , args
-    , vramGb
-    , perGpuMib
-    , gpuIndices ? [ 0 1 ]
-    , env ? { }
-    , modality ? null
-    , client ? null
-    }:
-    let name = serviceName { inherit model quant spec kv c context; runtime = "vllm"; }; in
-    {
-      kind = "vllm";
-      inherit name image cacheName args env;
-      description = name;
-      upstream_model = upstreamModel;
-      vram_gb = vramGb;
-      per_gpu_mib = perGpuMib;
-      gpu_indices = gpuIndices;
-    }
-    // lib.optionalAttrs (modality != null) { inherit modality; }
-    // lib.optionalAttrs (client != null) { client = mkClient client; };
 
 in
 {
   # Read-only bind mounts are shared with the hosts' model builders.
   inherit roMount;
-  inherit mkClient serviceName kvLabel ninferName mkLlamaModel mkVllmModel;
+  inherit mkClient serviceName kvLabel ninferName mkLlamaModel;
 
   ports = {
     openai = 7070;
