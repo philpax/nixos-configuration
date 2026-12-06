@@ -6,7 +6,7 @@ api_key_env = "ANANKE_MINDGAME_API_KEY"
 discover_models = true
 
 [[ananke-mindgame.models]]
-id = "qwen3.8-27b-nvfp4-ninfer-mtp3"
+id = "qwen3.8-27b-nvfp4-ninfer-mtp3-c1-180k"
 tier = "medium"
 context_window = 180224
 max_output_tokens = 32768
@@ -14,7 +14,7 @@ supports_thinking = true
 supports_vision = false
 
 [[ananke-mindgame.models]]
-id = "qwen3.8-27b-nvfp4-ninfer-mtp3-c4"
+id = "qwen3.8-27b-nvfp4-ninfer-mtp3-c4-45k"
 tier = "medium"
 context_window = 45056
 max_output_tokens = 32768
@@ -22,7 +22,7 @@ supports_thinking = true
 supports_vision = false
 
 [[ananke-mindgame.models]]
-id = "qwen3.8-27b-nvfp4-ninfer-mtp3-vision"
+id = "qwen3.8-27b-nvfp4-ninfer-mtp3-vision-c1-122k"
 tier = "medium"
 context_window = 122880
 max_output_tokens = 32768
@@ -30,7 +30,7 @@ supports_thinking = true
 supports_vision = true
 
 [[ananke-mindgame.models]]
-id = "swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-c8"
+id = "swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk8v4-c8-45k"
 tier = "medium"
 context_window = 45056
 max_output_tokens = 32768
@@ -38,7 +38,7 @@ supports_thinking = true
 supports_vision = false
 
 [[ananke-mindgame.models]]
-id = "inkling-2-mini-iq4xs-ninfer-rk4v4-c8"
+id = "inkling-2-mini-iq4xs-ninfer-rk4v4-c8-112k"
 tier = "medium"
 context_window = 114688
 max_output_tokens = 32768
@@ -46,7 +46,7 @@ supports_thinking = true
 supports_vision = false
 
 [[ananke-mindgame.models]]
-id = "qwen3.8-flash-next-iq3s-basalt-c6"
+id = "qwen3.8-flash-next-iq3s-basalt-c6-45k"
 tier = "medium"
 context_window = 45056
 max_output_tokens = 32768
@@ -54,7 +54,7 @@ supports_thinking = true
 supports_vision = false
 
 [[ananke-mindgame.models]]
-id = "qwen3.8-flash-next-iq3s-basalt-c8"
+id = "qwen3.8-flash-next-iq3s-basalt-c8-33k"
 tier = "medium"
 context_window = 33792
 max_output_tokens = 32768
@@ -62,7 +62,7 @@ supports_thinking = true
 supports_vision = false
 
 [[ananke-mindgame.models]]
-id = "swift-1.5-flash-next-iq3s-basalt-96k-3way"
+id = "swift-1.5-flash-next-iq3s-basalt-c3-96k"
 tier = "medium"
 context_window = 98304
 max_output_tokens = 32768
@@ -70,7 +70,7 @@ supports_thinking = true
 supports_vision = false
 
 [[ananke-mindgame.models]]
-id = "inkling-2-mini-q8-basalt-c1"
+id = "inkling-2-mini-q8-basalt-fp8-vision-c1-262k"
 tier = "medium"
 context_window = 262144
 max_output_tokens = 32768
@@ -86,7 +86,7 @@ supports_thinking = true
 supports_vision = true
 
 [[ananke-mindgame.models]]
-id = "qwen4-35b-a3b-nvfp4-c2-1m-nvfp4-kv"
+id = "qwen4-35b-a3b-nvfp4-nvfp4kv-c2-1m"
 tier = "strong"
 context_window = 1048576
 max_output_tokens = 32768
@@ -94,7 +94,7 @@ supports_thinking = true
 supports_vision = true
 
 [[ananke-mindgame.models]]
-id = "qwen4-35b-a3b-nvfp4-c4-704k-nvfp4-kv"
+id = "qwen4-35b-a3b-nvfp4-nvfp4kv-c4-704k"
 tier = "strong"
 context_window = 720896
 max_output_tokens = 32768
@@ -110,7 +110,7 @@ supports_thinking = true
 supports_vision = true
 
 [[ananke-mindgame.models]]
-id = "gemma-4-31b-it-qat"
+id = "gemma-4-31b-it-qat-q4kxl-mtp2-q8kv-c1-120k"
 tier = "medium"
 context_window = 120000
 supports_vision = true
@@ -123,19 +123,19 @@ api_key_env = "ANANKE_REDLINE_API_KEY"
 discover_models = true
 
 [[ananke-redline.models]]
-id = "qwen3.6-27b"
+id = "qwen3.6-27b-q5kxl-mtp2-q8kv-c2-180k"
 tier = "medium"
 context_window = 180000
 supports_vision = true
 
 [[ananke-redline.models]]
-id = "gemma-4-31b-it-qat"
+id = "gemma-4-31b-it-qat-q4kxl-mtp2-f16kv-c4-240k"
 tier = "medium"
 context_window = 240000
 supports_vision = true
 
 [[ananke-redline.models]]
-id = "qwen3.8-flash-next-coder"
+id = "qwen3.8-flash-next-coder-iq1m-strata-c2-131k"
 tier = "medium"
 context_window = 131072
 max_output_tokens = 32768
@@ -143,7 +143,7 @@ supports_thinking = true
 supports_vision = true
 
 [[ananke-redline.models]]
-id = "glm-5.3-flash-maya-m"
+id = "glm-5.3-flash-maya-m-c1-262k"
 tier = "medium"
 context_window = 262144
 max_output_tokens = 32768
@@ -151,7 +151,7 @@ supports_thinking = true
 supports_vision = false
 
 [[ananke-redline.models]]
-id = "qwen3.8-flash-next-coder-48k-10way"
+id = "qwen3.8-flash-next-coder-iq1m-strata-c10-48k"
 tier = "medium"
 context_window = 49152
 max_output_tokens = 32768
@@ -159,7 +159,7 @@ supports_thinking = true
 supports_vision = true
 
 [[ananke-redline.models]]
-id = "qwen3.8-flash-next-coder-64k-8way"
+id = "qwen3.8-flash-next-coder-iq1m-strata-c8-64k"
 tier = "medium"
 context_window = 65536
 max_output_tokens = 32768
@@ -167,7 +167,7 @@ supports_thinking = true
 supports_vision = true
 
 [[ananke-redline.models]]
-id = "qwen3.8-flash-next-coder-64k-4way"
+id = "qwen3.8-flash-next-coder-iq1m-strata-c4-64k"
 tier = "medium"
 context_window = 65536
 max_output_tokens = 32768
@@ -175,7 +175,7 @@ supports_thinking = true
 supports_vision = true
 
 [[ananke-redline.models]]
-id = "glm-5.3-flash-maya-m-64k-2way"
+id = "glm-5.3-flash-maya-m-c2-64k"
 tier = "medium"
 context_window = 65536
 max_output_tokens = 32768
@@ -183,7 +183,7 @@ supports_thinking = true
 supports_vision = false
 
 [[ananke-redline.models]]
-id = "deepseek-v4.1-flash-1017-xq-v4"
+id = "deepseek-v4.1-flash-1017-xq-v4-c1-64k"
 tier = "medium"
 context_window = 65536
 max_output_tokens = 32768
@@ -191,7 +191,7 @@ supports_thinking = true
 supports_vision = false
 
 [[ananke-redline.models]]
-id = "swift-1.5-qwen3.8-27b-iq3s-ninfer-45k-7way-gpu0"
+id = "swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk8v4-gpu0-c7-45k"
 tier = "medium"
 context_window = 45056
 max_output_tokens = 32768
@@ -199,7 +199,7 @@ supports_thinking = true
 supports_vision = false
 
 [[ananke-redline.models]]
-id = "swift-1.5-qwen3.8-27b-iq3s-ninfer-45k-7way-gpu1"
+id = "swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk8v4-gpu1-c7-45k"
 tier = "medium"
 context_window = 45056
 max_output_tokens = 32768
@@ -207,7 +207,7 @@ supports_thinking = true
 supports_vision = false
 
 [[ananke-redline.models]]
-id = "swift-1.5-qwen3.8-27b-iq3s-ninfer-96k-5way-rk4v4-gpu0"
+id = "swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk4v4-gpu0-c5-96k"
 tier = "medium"
 context_window = 98304
 max_output_tokens = 32768
@@ -215,7 +215,7 @@ supports_thinking = true
 supports_vision = false
 
 [[ananke-redline.models]]
-id = "swift-1.5-qwen3.8-27b-iq3s-ninfer-96k-5way-rk4v4-gpu1"
+id = "swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk4v4-gpu1-c5-96k"
 tier = "medium"
 context_window = 98304
 max_output_tokens = 32768
@@ -223,7 +223,7 @@ supports_thinking = true
 supports_vision = false
 
 [[ananke-redline.models]]
-id = "inkling-2-mini-iq4xs-ninfer-79k-7way-gpu0"
+id = "inkling-2-mini-iq4xs-ninfer-rk4v4-gpu0-c7-79k"
 tier = "medium"
 context_window = 80896
 max_output_tokens = 32768
@@ -231,7 +231,7 @@ supports_thinking = true
 supports_vision = false
 
 [[ananke-redline.models]]
-id = "inkling-2-mini-iq4xs-ninfer-79k-7way-gpu1"
+id = "inkling-2-mini-iq4xs-ninfer-rk4v4-gpu1-c7-79k"
 tier = "medium"
 context_window = 80896
 max_output_tokens = 32768

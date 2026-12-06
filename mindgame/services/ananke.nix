@@ -73,7 +73,7 @@ let
   models = [
     {
       kind = "ninfer";
-      name = "qwen3.8-27b-nvfp4-ninfer-mtp3";
+      name = "qwen3.8-27b-nvfp4-ninfer-mtp3-c1-180k";
       upstreamModel = "qwen3.8-27b";
       artifact = "qwen3_8_27b_nvfp4.ninfer";
       vramGb = 26;
@@ -90,7 +90,7 @@ let
     }
     {
       kind = "ninfer";
-      name = "qwen3.8-27b-nvfp4-ninfer-mtp3-c4";
+      name = "qwen3.8-27b-nvfp4-ninfer-mtp3-c4-45k";
       upstreamModel = "qwen3.8-27b";
       artifact = "qwen3_8_27b_nvfp4.ninfer";
       vramGb = 26;
@@ -112,7 +112,7 @@ let
     }
     {
       kind = "ninfer";
-      name = "qwen3.8-27b-nvfp4-ninfer-mtp3-vision";
+      name = "qwen3.8-27b-nvfp4-ninfer-mtp3-vision-c1-122k";
       upstreamModel = "qwen3.8-27b";
       artifact = "qwen3_8_27b_nvfp4.ninfer";
       vramGb = 26;
@@ -138,7 +138,7 @@ let
     # recurrent state. The artifact carries an MTP head but no DFlash drafter.
     {
       kind = "ninfer";
-      name = "swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-c8";
+      name = "swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk8v4-c8-45k";
       # The artifact's own model id; ninfer-all refuses any other name.
       upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
       artifact = "swift15_iq3s_mtp.ninfer";
@@ -166,7 +166,7 @@ let
     # in 27.8 GiB. Eight concurrent requests decode at about 60 tok/s each.
     {
       kind = "ninfer";
-      name = "inkling-2-mini-iq4xs-ninfer-rk4v4-c8";
+      name = "inkling-2-mini-iq4xs-ninfer-rk4v4-c8-112k";
       upstreamModel = "inkling-2-mini";
       modelId = "inkling-2-mini";
       artifact = ninferAll.inkling2Mini.artifact;
@@ -198,7 +198,7 @@ let
     # throughput. Continuous batching keeps each request's full context.
     {
       kind = "basalt";
-      name = "qwen3.8-flash-next-iq3s-basalt-c6";
+      name = "qwen3.8-flash-next-iq3s-basalt-c6-45k";
       upstreamModel = "qwen3.8-flash-next-iq3s";
       pack = "Qwen3.8-FN-GSQ-RCO-IQ3_S.basalt";
       vramGb = 26;
@@ -217,7 +217,7 @@ let
     # requests and a higher concurrency cap for a wider fan-out.
     {
       kind = "basalt";
-      name = "qwen3.8-flash-next-iq3s-basalt-c8";
+      name = "qwen3.8-flash-next-iq3s-basalt-c8-33k";
       upstreamModel = "qwen3.8-flash-next-iq3s";
       pack = "Qwen3.8-FN-GSQ-RCO-IQ3_S.basalt";
       vramGb = 26;
@@ -242,7 +242,7 @@ let
     # `tools/migrations/basalt_v1_to_v2.py` (as the base pack already was).
     {
       kind = "basalt";
-      name = "swift-1.5-flash-next-iq3s-basalt-96k-3way";
+      name = "swift-1.5-flash-next-iq3s-basalt-c3-96k";
       upstreamModel = "swift-1.5-flash-next-iq3s";
       pack = "Swift-1.5-FN-GSQ-RCO-IQ3_S.basalt";
       vramGb = 26;
@@ -266,7 +266,7 @@ let
     # multi-request behavior has been measured for this model.
     {
       kind = "basalt";
-      name = "inkling-2-mini-q8-basalt-c1";
+      name = "inkling-2-mini-q8-basalt-fp8-vision-c1-262k";
       upstreamModel = "inkling-2-mini";
       pack = "Inkling-2-Mini-NVFP4-q8.basalt";
       vramGb = 24;
@@ -310,7 +310,7 @@ let
     # 1M context (2.1M cells) and still leave ~5.8 GiB free at full.
     {
       kind = "basalt";
-      name = "qwen4-35b-a3b-nvfp4-c2-1m-nvfp4-kv";
+      name = "qwen4-35b-a3b-nvfp4-nvfp4kv-c2-1m";
       upstreamModel = "qwen4-35b-a3b";
       pack = "Qwen4-35B-A3B-NVFP4.basalt";
       vramGb = 28;
@@ -330,7 +330,7 @@ let
     # 4 x 704k: 2.88M NVFP4 KV cells, ~2.5 GiB free at full occupancy.
     {
       kind = "basalt";
-      name = "qwen4-35b-a3b-nvfp4-c4-704k-nvfp4-kv";
+      name = "qwen4-35b-a3b-nvfp4-nvfp4kv-c4-704k";
       upstreamModel = "qwen4-35b-a3b";
       pack = "Qwen4-35B-A3B-NVFP4.basalt";
       vramGb = 28;
@@ -372,7 +372,7 @@ let
     # single slot. f16 KV at this context does not fit alongside the desktop's
     # share of the 5090, so the cache is q8_0.
     {
-      name = "gemma-4-31b-it-qat";
+      name = "gemma-4-31b-it-qat-q4kxl-mtp2-q8kv-c1-120k";
       file = "unsloth/gemma-4-31B-it-qat-GGUF/gemma-4-31B-it-qat-UD-Q4_K_XL.gguf";
       mmproj = "unsloth/gemma-4-31B-it-qat-GGUF/mmproj-F16.gguf";
       extras = {

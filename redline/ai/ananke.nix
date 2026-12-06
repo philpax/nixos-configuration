@@ -392,12 +392,12 @@ let
   models = [
     # Qwen family.
     {
-      name = "qwen3-4b-instruct";
+      name = "qwen3-4b-instruct-q5kxl-c1-8k";
       file = "unsloth/Qwen3-4B-Instruct-2507-GGUF/Qwen3-4B-Instruct-2507-UD-Q5_K_XL.gguf";
       extras = { context = 8192; } // discordVisible;
     }
     {
-      name = "qwen3.6-35b-a3b";
+      name = "qwen3.6-35b-a3b-q5kxl-mtp2-q8kv-c2-262k";
       file = "unsloth/Qwen3.6-35B-A3B-GGUF/Qwen3.6-35B-A3B-UD-Q5_K_XL.gguf";
       mmproj = "unsloth/Qwen3.6-35B-A3B-GGUF/mmproj-F16.gguf";
       # Double the context so both parallel slots keep the full 262144;
@@ -405,7 +405,7 @@ let
       extras = qwen36Extras // { context = 524288; } // discordVisible;
     }
     {
-      name = "qwen3.6-27b";
+      name = "qwen3.6-27b-q5kxl-mtp2-q8kv-c2-180k";
       file = "unsloth/Qwen3.6-27B-GGUF/Qwen3.6-27B-UD-Q5_K_XL.gguf";
       mmproj = "unsloth/Qwen3.6-27B-GGUF/mmproj-F16.gguf";
       extras = qwen36Extras // { context = 2*180*1000; } // discordVisible;
@@ -417,24 +417,24 @@ let
 
     # Gemma family.
     {
-      name = "gemma-3-27b-it-abliterated";
+      name = "gemma-3-27b-it-abliterated-q4km-c1-8k";
       file = "mlabonne/gemma-3-27b-it-abliterated-GGUF/gemma-3-27b-it-abliterated.q4_k_m.gguf";
       extras = { context = 8192; } // discordVisible;
     }
     {
-      name = "gemma-3-glitter-27b";
+      name = "gemma-3-glitter-27b-q5km-c1-8k";
       file = "mradermacher/Gemma-3-Glitter-27B-i1-GGUF/Gemma-3-Glitter-27B.i1-Q5_K_M.gguf";
       extras = { context = 8192; } // discordVisible;
     }
     {
-      name = "gemma-4-31b-it";
+      name = "gemma-4-31b-it-q4kxl-q8kv-c1-262k";
       file = "unsloth/gemma-4-31B-it-GGUF/gemma-4-31B-it-UD-Q4_K_XL.gguf";
       mmproj = "unsloth/gemma-4-31B-it-GGUF/mmproj-F16.gguf";
       extras = gemma4Extras // discordVisible;
     }
     # QAT build with a tuned 2×3090 MTP config from the model.
     {
-      name = "gemma-4-31b-it-qat";
+      name = "gemma-4-31b-it-qat-q4kxl-mtp2-f16kv-c4-240k";
       file = "unsloth/gemma-4-31B-it-qat-GGUF/gemma-4-31B-it-qat-UD-Q4_K_XL.gguf";
       mmproj = "unsloth/gemma-4-31B-it-qat-GGUF/mmproj-F16.gguf";
       extras = {
@@ -482,13 +482,13 @@ let
       };
     }
     {
-      name = "gemma-4-26b-a4b-it";
+      name = "gemma-4-26b-a4b-it-q4kxl-q8kv-c1-262k";
       file = "unsloth/gemma-4-26B-A4B-it-GGUF/gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf";
       mmproj = "unsloth/gemma-4-26B-A4B-it-GGUF/mmproj-F16.gguf";
       extras = gemma4Extras // discordVisible;
     }
     {
-      name = "gemma-4-e4b-it";
+      name = "gemma-4-e4b-it-q5kxl-q8kv-c1-262k";
       file = "unsloth/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-UD-Q5_K_XL.gguf";
       mmproj = "unsloth/gemma-4-E4B-it-GGUF/mmproj-F16.gguf";
       extras = gemma4Extras;
@@ -496,7 +496,7 @@ let
 
     # Mistral family.
     {
-      name = "magidonia-24b-v4.3";
+      name = "magidonia-24b-v4.3-q5km-c1-8k";
       file = "bartowski/TheDrummer_Magidonia-24B-v4.3-GGUF/TheDrummer_Magidonia-24B-v4.3-Q5_K_M.gguf";
       extras = { context = 8192; };
     }
@@ -504,7 +504,7 @@ let
     # Talkie family. Dense 13B (talkie arch) with full MHA — the estimator
     # treats it as llama-family. Native context tops out at 2048.
     {
-      name = "talkie-1930-13b-it";
+      name = "talkie-1930-13b-it-q6k-c1-2k";
       file = "mradermacher/talkie-1930-13b-it-hf-GGUF/talkie-1930-13b-it-hf.Q6_K.gguf";
       extras = { context = 2048; } // discordVisible;
     }
@@ -521,7 +521,7 @@ let
     # from the config that describes it.
     {
       kind = "vllm";
-      name = "qwen3.6-27b-vllm";
+      name = "qwen3.6-27b-autoround-vllm-mtp3-fp8-c2-262k";
       image = vllmImages.qwen36_27b;
       cacheName = "qwen36_27b";
       upstream_model = "qwen3.6-27b-autoround";
@@ -564,7 +564,7 @@ let
     }
     {
       kind = "vllm";
-      name = "gemma-4-26b-a4b-it-vllm";
+      name = "gemma-4-26b-a4b-it-awq4-vllm-c128-32k";
       image = vllmImages.gemma4_26b;
       cacheName = "gemma4_26b";
       upstream_model = "cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit";
@@ -606,7 +606,7 @@ let
     # overlay exists to enable.
     {
       kind = "vllm";
-      name = "gemma-4-31b-it-mtp-vllm";
+      name = "gemma-4-31b-it-autoround-vllm-mtp4-bf16-c4-131k";
       image = vllmImages.gemma4_31b_mtp;
       cacheName = "gemma4_31b_mtp";
       upstream_model = "gemma-4-31b-autoround";
@@ -619,7 +619,7 @@ let
     }
     {
       kind = "vllm";
-      name = "gemma-4-31b-it-int8-vllm";
+      name = "gemma-4-31b-it-autoround-vllm-mtp4-int8pth-c4-262k";
       image = vllmImages.gemma4_31b_int8;
       cacheName = "gemma4_31b_int8";
       upstream_model = "gemma-4-31b-autoround";
@@ -657,7 +657,7 @@ let
     # future co-tenancy path.
     {
       kind = "vllm";
-      name = "jina-embeddings-v5-text-small-retrieval-vllm";
+      name = "jina-embeddings-v5-text-small-retrieval-bf16-vllm-c1-16k";
       image = vllmImages.jina_embed_v5_small;
       cacheName = "jina_embed_v5_small";
       upstream_model = "jina-embeddings-v5-text-small-retrieval";
@@ -685,7 +685,7 @@ let
 
     {
       kind = "strata";
-      name = "qwen3.8-flash-next-coder";
+      name = "qwen3.8-flash-next-coder-iq1m-strata-c2-131k";
       maxContext = 131072;
       vision = true;
       client = {
@@ -696,7 +696,7 @@ let
     }
     {
       kind = "maya";
-      name = "glm-5.3-flash-maya-m";
+      name = "glm-5.3-flash-maya-m-c1-262k";
       maxContext = 262144;
       vision = false;
       client = {
@@ -712,7 +712,7 @@ let
     # long documents to the jina embedder instead). Context is 4 slots ×
     # 512 so concurrent indexing requests don't queue. ~0.7 GiB on one card.
     {
-      name = "lfm2.5-embedding-350m";
+      name = "lfm2.5-embedding-350m-q8-c1-2k";
       file = "LiquidAI/LFM2.5-Embedding-350M-GGUF/LFM2.5-Embedding-350M-Q8_0.gguf";
       extras = {
         context = 2048;
@@ -723,7 +723,7 @@ let
     # Strata slots are per replica; each service uses both GPUs.
     {
       kind = "strata";
-      name = "qwen3.8-flash-next-coder-48k-10way";
+      name = "qwen3.8-flash-next-coder-iq1m-strata-c10-48k";
       maxContext = 49152;
       parallelPerReplica = 5;
       vision = true;
@@ -735,7 +735,7 @@ let
     }
     {
       kind = "strata";
-      name = "qwen3.8-flash-next-coder-64k-8way";
+      name = "qwen3.8-flash-next-coder-iq1m-strata-c8-64k";
       maxContext = 65536;
       parallelPerReplica = 4;
       vision = true;
@@ -747,7 +747,7 @@ let
     }
     {
       kind = "strata";
-      name = "qwen3.8-flash-next-coder-64k-4way";
+      name = "qwen3.8-flash-next-coder-iq1m-strata-c4-64k";
       maxContext = 65536;
       parallelPerReplica = 2;
       vision = true;
@@ -760,7 +760,7 @@ let
 
     {
       kind = "maya";
-      name = "glm-5.3-flash-maya-m-64k-2way";
+      name = "glm-5.3-flash-maya-m-c2-64k";
       maxContext = 65536;
       parallel = 2;
       vision = false;
@@ -773,7 +773,7 @@ let
 
     {
       kind = "xolotl";
-      name = "deepseek-v4.1-flash-1017-xq-v4";
+      name = "deepseek-v4.1-flash-1017-xq-v4-c1-64k";
       maxContext = 65536;
       vision = false;
       client = {
@@ -784,7 +784,7 @@ let
     }
     {
       kind = "ninfer";
-      name = "swift-1.5-qwen3.8-27b-iq3s-ninfer-45k-7way-gpu0";
+      name = "swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk8v4-gpu0-c7-45k";
       gpuIndex = 0;
       description = "Swift 1.5 Qwen3.8 27B IQ3_S, seven 45K lanes on GPU 0.";
       upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
@@ -803,7 +803,7 @@ let
     }
     {
       kind = "ninfer";
-      name = "swift-1.5-qwen3.8-27b-iq3s-ninfer-45k-7way-gpu1";
+      name = "swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk8v4-gpu1-c7-45k";
       gpuIndex = 1;
       description = "Swift 1.5 Qwen3.8 27B IQ3_S, seven 45K lanes on GPU 1.";
       upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
@@ -822,7 +822,7 @@ let
     }
     {
       kind = "ninfer";
-      name = "swift-1.5-qwen3.8-27b-iq3s-ninfer-96k-5way-rk4v4-gpu0";
+      name = "swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk4v4-gpu0-c${toString ninferLongConcurrency}-${toString (builtins.div (ninferLongContext + 1023) 1024)}k";
       gpuIndex = 0;
       description = "Swift 1.5 Qwen3.8 27B IQ3_S, five 96K lanes on GPU 0 (rk4v4 KV).";
       upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
@@ -841,7 +841,7 @@ let
     }
     {
       kind = "ninfer";
-      name = "swift-1.5-qwen3.8-27b-iq3s-ninfer-96k-5way-rk4v4-gpu1";
+      name = "swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk4v4-gpu1-c${toString ninferLongConcurrency}-${toString (builtins.div (ninferLongContext + 1023) 1024)}k";
       gpuIndex = 1;
       description = "Swift 1.5 Qwen3.8 27B IQ3_S, five 96K lanes on GPU 1 (rk4v4 KV).";
       upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
@@ -869,7 +869,7 @@ let
     # leaves `--kv-capacity` off; `maxContext` is the per-lane ceiling.
     {
       kind = "ninfer";
-      name = "inkling-2-mini-iq4xs-ninfer-${toString (builtins.div (inklingContext + 1023) 1024)}k-7way-gpu0";
+      name = "inkling-2-mini-iq4xs-ninfer-rk4v4-gpu0-c${toString inklingConcurrency}-${toString (builtins.div (inklingContext + 1023) 1024)}k";
       gpuIndex = 0;
       description = "Inkling 2 Mini (UD-IQ4_XS) served by ninfer-all (${toString inklingContext} ctx x7 lanes, rk4v4, text-only). GPU 0.";
       upstreamModel = ninferAll.inkling2Mini.modelId;
@@ -887,7 +887,7 @@ let
     }
     {
       kind = "ninfer";
-      name = "inkling-2-mini-iq4xs-ninfer-${toString (builtins.div (inklingContext + 1023) 1024)}k-7way-gpu1";
+      name = "inkling-2-mini-iq4xs-ninfer-rk4v4-gpu1-c${toString inklingConcurrency}-${toString (builtins.div (inklingContext + 1023) 1024)}k";
       gpuIndex = 1;
       description = "Inkling 2 Mini (UD-IQ4_XS) served by ninfer-all (${toString inklingContext} ctx x7 lanes, rk4v4, text-only). GPU 1.";
       upstreamModel = ninferAll.inkling2Mini.modelId;

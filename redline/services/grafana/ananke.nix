@@ -5,7 +5,7 @@ let
   h = import ./helpers.nix { inherit lib; };
   inherit (h) mkTarget tsPanel stateTimelinePanel;
 
-  models = "gemma-4-31b-it-qat|lfm2.5-embedding-350m";
+  models = "gemma-4-31b-it-qat-q4kxl-mtp2-f16kv-c4-240k|lfm2.5-embedding-350m-q8-c1-2k";
 
   # Service state as a state-timeline. last_over_time() carries the value
   # forward between scrapes so the band is continuous. Thresholds map

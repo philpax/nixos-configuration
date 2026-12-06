@@ -5,7 +5,7 @@ function _ai_request --description 'Internal: shared LLM request logic for ai/ai
     # system      — system message, or empty for none
     # temperature — sampling temperature, or empty for server default
     # Exports $_ai_model and $_ai_messages (with assistant reply appended) for follow-ups.
-    set -l DEFAULT_MODEL 'gemma-4-31b-it-qat'
+    set -l DEFAULT_MODEL 'gemma-4-31b-it-qat-q4kxl-mtp2-f16kv-c4-240k'
 
     set -l name $argv[1]
     set -l desc $argv[2]
