@@ -13,7 +13,7 @@ with pkgs; [
   python3
   python3Packages.pip
   poetry
-  nodejs_22
+  nodejs_latest
   pnpm
   uv
   stylua
