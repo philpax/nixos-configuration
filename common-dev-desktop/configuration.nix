@@ -65,6 +65,7 @@ in
     # Wine (Full variant includes wine-mono)
     wineWow64Packages.stableFull
     winetricks
+    umu-launcher  # run arbitrary Windows apps/installers under Proton (umu-run)
 
     quickemu
     quickgui
