@@ -39,8 +39,8 @@ direnv hook fish | source
 # Use fish in nix-shell
 any-nix-shell fish | source
 
-# Tailscale exit node configuration
-set -gx TAILSCALE_EXIT_NODE 'redline.tail2ec174.ts.net.'
+# Tailscale exit node configuration (the variable itself lives in
+# conf.d/tailscale-exit-node.fish, which the quickshell module also sources).
 alias ts-exit-on "sudo tailscale set --exit-node=$TAILSCALE_EXIT_NODE"
 alias ts-exit-off 'sudo tailscale set --exit-node='
 
