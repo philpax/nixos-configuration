@@ -21,7 +21,7 @@ Apply the steps on each machine to migrate, in order.
    ./sync.sh <machine>          # review the plan, confirm, apply
    ```
 
-   The first sync re-creates symlinks with the new sources. Sudo prompts cover the `/etc/nixos` links. The manifest (`.sync-state.json`) is rewritten with the new source paths automatically. No migration of the state file is needed. A sync on or after 2026-08-10 fails unless `AGENT_SKILLS_COPY_MODE` has been flipped in `sync.py` (copy-mode expiry; a separate deliberate change).
+   The first sync re-creates symlinks with the new sources. Sudo prompts cover the `/etc/nixos` links. The manifest (`.sync-state.json`) is rewritten with the new source paths automatically. No migration of the state file is needed.
 
 3. Find stale symlinks. Search for symlinks that point at the old layout, under the user's home and under root's home:
 
