@@ -207,12 +207,13 @@ let
   mkNinferSingle =
     { model, quant, context, c, kv, gpu, artifact
     , upstreamModel ? null, modelId ? null
-    , vramGb, perGpuMib, kvCapacity ? context * c
+    , perGpuMib, vramGb ? null, kvCapacity ? context * c
     , spec ? "none", draftTokens ? 3, vision ? false
     , gdnStateFp16 ? false
     }:
     let
       name = ninferName { inherit model quant context c kv spec draftTokens gpu; };
+      reserveGb = if vramGb != null then vramGb else (perGpuMib + 1023) / 1024;
     in
     {
       kind = "ninfer";
@@ -220,7 +221,7 @@ let
       gpuIndex = gpu;
       description = name;
       upstreamModel = upstreamModel;
-      vramGb = vramGb;
+      vramGb = reserveGb;
       perGpuMib = perGpuMib;
       maxContext = context;
       kvCapacity = kvCapacity;
@@ -235,9 +236,19 @@ let
     // lib.optionalAttrs (modelId != null) { inherit modelId; };
 
   mkNinferTp =
-    { model, quant, context, c, kv, artifact, ngramTable }:
+    { model, quant, context, c, kv, artifact, ngramTable
+    # Per-GPU pledge, indexed against gpuIndices ([0 1]); tensor-parallel
+    # cards carry unequal shares, so this is a two-element list. Defaults to
+    # the legacy symmetric figure until a measured per-GPU pledge is set.
+    , perGpuMib ? [ 24000 24000 ]
+    , vramGb ? null
+    }:
     let
       name = ninferName { inherit model quant context c kv; spec = "dflash2"; draftTokens = 4; runtime = null; };
+      # Static reserve spans both cards: the sum of the per-GPU pledges.
+      reserveGb =
+        if vramGb != null then vramGb
+        else ((builtins.foldl' (a: b: a + b) 0 perGpuMib) + 1023) / 1024;
     in
     {
       kind = "ninfer";
@@ -246,8 +257,8 @@ let
       modelId = name;
       gpuIndices = [ 0 1 ];
       tensorParallel = true;
-      vramGb = 48;
-      perGpuMib = 24000;
+      vramGb = reserveGb;
+      perGpuMib = perGpuMib;
       maxContext = context;
       kvCapacity = context * c;
       maxConcurrency = c;
@@ -262,12 +273,12 @@ let
     };
 
   mkStrata =
-    { model, quant, context, c, vision ? true }:
+    { model, quant, context, c, vision ? true, vramMib ? [ 24000 24000 ] }:
     let name = anankeLib.serviceName { inherit model quant c context; runtime = "strata"; };
     in
     {
       kind = "strata";
-      inherit name;
+      inherit name vramMib;
       maxContext = context;
       vision = vision;
       client = anankeLib.mkClient { };
@@ -275,12 +286,12 @@ let
     // lib.optionalAttrs (c > 2) { parallelPerReplica = c / 2; };
 
   mkMaya =
-    { model, context, c ? 1, vision ? false }:
+    { model, context, c ? 1, vision ? false, vramMib ? [ 24000 24000 ] }:
     let name = anankeLib.serviceName { inherit model c context; };
     in
     {
       kind = "maya";
-      inherit name;
+      inherit name vramMib;
       maxContext = context;
       vision = vision;
       client = anankeLib.mkClient { };
@@ -288,12 +299,12 @@ let
     // lib.optionalAttrs (c > 1) { parallel = c; };
 
   mkXolotl =
-    { model, context, c ? 1, vision ? false }:
+    { model, context, c ? 1, vision ? false, vramMib ? [ 24000 24000 ] }:
     let name = anankeLib.serviceName { inherit model c context; };
     in
     {
       kind = "xolotl";
-      inherit name;
+      inherit name vramMib;
       maxContext = context;
       vision = vision;
       client = anankeLib.mkClient { };
@@ -314,6 +325,11 @@ let
     // lib.optionalAttrs (stopGrace != null) { stop_grace = stopGrace; };
 
   llamaModels = map mkLlamaModel [
+    # gemma keeps its estimator-driven allocation rather than a measured pledge:
+    # the packer reservation already sits above the measured peak (31b ~22,938/
+    # 21,477 vs peak 22,682/21,210; 26b ~23,628 vs peak 22,036), and the rolling
+    # correction tracks observed usage. gpu_headroom_mb would only gate placement,
+    # not move the ledger, so no per-service figure is set here.
     # kv_unified shares one 240K pool across four slots; -n caps runaway
     # generations and --cache-ram 0 disables the host prompt cache.
     { model = "gemma-4-31b-it-qat"; quant = "q4kxl"; context = 240000; c = 4;
@@ -342,17 +358,22 @@ let
   ];
 
   strataCoder = { model = "qwen3.8-flash-next-coder"; quant = "iq1m"; };
-  strataBase = strataCoder // { context = 131072; c = 2; };
+  # vramMib: measured per-GPU pledges [gpu0, gpu1]. Strata streams KV through
+  # host RAM, so the load delta over idle is small; pledge = round(peak+500,100).
+  strataBase = strataCoder // { context = 131072; c = 2; vramMib = [ 24300 24300 ]; };
   strataVariants = [
-    { context = 49152; c = 10; }
-    { context = 65536; c = 8; }
-    { context = 65536; c = 4; }
+    { context = 49152; c = 10; vramMib = [ 24400 24400 ]; }
+    { context = 65536; c = 8; vramMib = [ 24300 24300 ]; }
+    { context = 65536; c = 4; vramMib = [ 24300 24300 ]; }
   ];
 
   mayaBase = { model = "glm-5.3-flash-maya-m"; };
-  mayaBaseProfile = mayaBase // { context = 262144; };
+  # c1-262k measured clean (peak+500). c2-65k could not be re-measured: its
+  # pass-2 start was blocked by immich_ml holding gpu:0, and it crashes under
+  # load on a CUDA launch failure — so it carries the c1 figure.
+  mayaBaseProfile = mayaBase // { context = 262144; vramMib = [ 24000 24000 ]; };
   mayaVariants = [
-    { context = 65536; c = 2; }
+    { context = 65536; c = 2; vramMib = [ 24000 24000 ]; }
   ];
 
   engineModels = [
@@ -368,22 +389,25 @@ let
   strataModels = map (v: mkStrata (strataCoder // v)) strataVariants;
   mayaModels = map (v: mkMaya (mayaBase // v)) mayaVariants;
 
+  # xolotl could not be measured: it fails to start (immich_ml holds gpu:0 and
+  # the 180 GB CPU reservation leaves little slack). Keep the legacy pledge.
   xolotlModels = [
-    (mkXolotl { model = "deepseek-v4.1-flash-1017-xq-v4"; context = 65536; })
+    (mkXolotl { model = "deepseek-v4.1-flash-1017-xq-v4"; context = 65536; vramMib = [ 24000 24000 ]; })
   ];
 
-  # Swift/Inkling use one GPU each; these are paired per card.
+  # Swift/Inkling use one GPU each; these are paired per card. perGpuMib is the
+  # measured pledge round(peak+500,100); mkNinferSingle derives vramGb from it.
   swiftBase = {
     model = "swift-1.5-qwen3.8-27b"; quant = "iq3s";
     artifact = "swift15_iq3s_mtp.ninfer";
     upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
-    vramGb = 23; spec = "mtp"; gdnStateFp16 = true;
+    spec = "mtp"; gdnStateFp16 = true;
   };
   swiftVariants = [
     { context = ninferContext; c = ninferConcurrency;
-      kv = "rk8v4"; perGpuMib = 23000; }
+      kv = "rk8v4"; perGpuMib = 23100; }
     { context = ninferLongContext; c = ninferLongConcurrency;
-      kv = "rk4v4"; perGpuMib = 23600; }
+      kv = "rk4v4"; perGpuMib = 23300; }
   ];
   swiftModels = lib.concatMap
     (v: map (gpu: mkNinferSingle (swiftBase // v // { inherit gpu; })) [ 0 1 ])
@@ -391,7 +415,7 @@ let
 
   inklingBase = {
     model = "inkling-2-mini"; quant = "iq4xs"; context = inklingContext;
-    c = inklingConcurrency; kv = "rk4v4"; vramGb = 23; perGpuMib = 24000;
+    c = inklingConcurrency; kv = "rk4v4"; perGpuMib = 24300;
     artifact = ninferAll.inkling2Mini.artifact;
     upstreamModel = ninferAll.inkling2Mini.modelId;
     modelId = ninferAll.inkling2Mini.modelId;
@@ -408,12 +432,15 @@ let
     artifact = "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-ninfer-v3.ninfer";
     ngramTable = "Qwen4-35B-A3B-ngram-table-IQ4_NL-ninfer-v3.ninfer";
   };
+  # perGpuMib: measured per-GPU pledges [gpu0, gpu1]; the tensor-parallel cards
+  # carry unequal shares (gpu0 holds the logits/output buffer). vramGb is derived
+  # from the sum so the static reserve never sits below the placement pin.
   qwen4Models = [
-    { c = 1; context = 1048576; kv = "int8"; }
-    { c = 2; context = 1048576; kv = "rk4v4"; }
-    { c = 4; context = 262144; kv = "int8"; }
-    { c = 8; context = 131072; kv = "int8"; }
-    { c = 8; context = 262144; kv = "rk4v4"; }
+    { c = 1; context = 1048576; kv = "int8"; perGpuMib = [ 21400 18500 ]; }
+    { c = 2; context = 1048576; kv = "rk4v4"; perGpuMib = [ 23200 20200 ]; }
+    { c = 4; context = 262144; kv = "int8"; perGpuMib = [ 20300 17300 ]; }
+    { c = 8; context = 131072; kv = "int8"; perGpuMib = [ 20700 17600 ]; }
+    { c = 8; context = 262144; kv = "rk4v4"; perGpuMib = [ 22500 19400 ]; }
   ];
   mkQwen4 = p: mkNinferTp (qwen4Base // p);
   ninferTpModels = map mkQwen4 qwen4Models;
@@ -458,7 +485,10 @@ let
         upstreamModel = engineModelNames.strata;
         placement = {
           placement = "gpu-only";
-          placement_override = { "gpu:0" = 24000; "gpu:1" = 24000; };
+          placement_override = {
+            "gpu:0" = builtins.elemAt m.vramMib 0;
+            "gpu:1" = builtins.elemAt m.vramMib 1;
+          };
         };
       };
       builders.maya = port: m: mkEngineService {
@@ -470,7 +500,11 @@ let
         stopGrace = "120s";
         placement = {
           placement = "hybrid";
-          placement_override = { "gpu:0" = 24000; "gpu:1" = 24000; cpu = 95000; };
+          placement_override = {
+            "gpu:0" = builtins.elemAt m.vramMib 0;
+            "gpu:1" = builtins.elemAt m.vramMib 1;
+            cpu = 95000;
+          };
         };
       };
       builders.xolotl = port: m: mkEngineService {
@@ -482,7 +516,11 @@ let
         stopGrace = "120s";
         placement = {
           placement = "hybrid";
-          placement_override = { "gpu:0" = 24000; "gpu:1" = 24000; cpu = 180000; };
+          placement_override = {
+            "gpu:0" = builtins.elemAt m.vramMib 0;
+            "gpu:1" = builtins.elemAt m.vramMib 1;
+            cpu = 180000;
+          };
         };
       };
       builders.ninfer = port: m: anankeLib.mkContainerCommandService {

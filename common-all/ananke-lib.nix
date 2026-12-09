@@ -277,6 +277,9 @@ in
     , command
     , upstreamModel
     , vramGb
+    # An int pledges the same MiB on every spanned GPU; a list pledges
+    # positionally per gpuIndices entry (tensor-parallel services whose
+    # cards carry unequal shares).
     , perGpuMib
     , gpuIndices ? [ 0 ]
     , network ? "host"
@@ -296,8 +299,14 @@ in
     , healthTimeout ? "10m"
     }:
     let
-      mkPlacementEntry = idx: lib.nameValuePair "gpu:${toString idx}" perGpuMib;
-      placementOverride = lib.listToAttrs (map mkPlacementEntry gpuIndices);
+      # `perGpuMib` is either a single figure applied to every spanned GPU or a
+      # list indexed positionally against `gpuIndices`.
+      perGpuList = lib.isList perGpuMib;
+      mibAt = i: if perGpuList then lib.elemAt perGpuMib i else perGpuMib;
+      mkPlacementEntry = i: idx:
+        lib.nameValuePair "gpu:${toString idx}" (mibAt i);
+      placementOverride =
+        lib.listToAttrs (lib.imap0 mkPlacementEntry gpuIndices);
     in
     {
       template = "command";
