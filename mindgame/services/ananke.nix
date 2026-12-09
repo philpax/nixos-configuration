@@ -76,7 +76,7 @@ let
   mkNinfer =
     { model, quant, context, c, kv ? "int8", artifact, upstreamModel
     , spec ? "none", draftTokens ? 3, vision ? false
-    , vramGb ? 26, perGpuMib ? 26500
+    , perGpuMib ? 26500, vramGb ? null
     , kvCapacity ? null
     , extraFlags ? { }
     , modelId ? null
@@ -84,12 +84,15 @@ let
     }:
     let
       name = anankeLib.ninferName { inherit model quant context c kv spec draftTokens extra; };
+      # reserve_gb is bookkeeping while placement_override pins the GPU; derive
+      # it so it can never sit below the pin.
+      reserveGb = if vramGb != null then vramGb else (perGpuMib + 1023) / 1024;
     in
     {
       kind = "ninfer";
       inherit name artifact;
       upstreamModel = upstreamModel;
-      vramGb = vramGb;
+      vramGb = reserveGb;
       perGpuMib = perGpuMib;
       maxContext = context;
       spec = spec;
@@ -108,8 +111,8 @@ let
     { model, quant, context, c, pack, upstreamModel
     , kv ? "int8"
     , vision ? false
-    , vramGb ? 26
     , perGpuMib ? 26500
+    , vramGb ? null
     , vramReserveMib ? 1800
     , runtimeName ? "basalt"
     , extra ? null
@@ -122,12 +125,14 @@ let
         kv = anankeLib.kvLabel kv;
         inherit extra;
       };
+      # See mkNinfer: reserve_gb derived from the pin unless given explicitly.
+      reserveGb = if vramGb != null then vramGb else (perGpuMib + 1023) / 1024;
     in
     {
       kind = "basalt";
       inherit name pack;
       upstreamModel = upstreamModel;
-      vramGb = vramGb;
+      vramGb = reserveGb;
       perGpuMib = perGpuMib;
       maxContext = context;
       maxRunning = c;
@@ -145,9 +150,12 @@ let
     spec = "mtp";
   };
   qwen3827Variants = [
-    { context = 180224; c = 1; }
-    { context = 45056; c = 4; kvCapacity = 180224; }
-    { context = 122880; c = 1; vision = true; extra = "vision"; }
+    { context = 180224; c = 1; perGpuMib = 28200; }
+    # 3 lanes x 50,000 fills the 150,000-token KV pool exactly — the pool that
+    # passes ninfer's startup capacity check with the desktop holding VRAM
+    # (180,224 failed at every lane count tried).
+    { context = 50000; c = 3; kvCapacity = 150000; perGpuMib = 28200; }
+    { context = 122880; c = 1; vision = true; extra = "vision"; perGpuMib = 26200; }
   ];
   qwen3827Models = map (v: mkNinfer (qwen3827Base // v)) qwen3827Variants;
 
@@ -156,13 +164,14 @@ let
     kv = "rk8v4"; artifact = "swift15_iq3s_mtp.ninfer";
     upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
     kvCapacity = 360448; extraFlags = { "--gdn-state-fp16" = true; };
+    perGpuMib = 24600;
     spec = "mtp";
   };
   inklingNinfer = mkNinfer {
     model = "inkling-2-mini"; quant = "iq4xs"; context = 114688; c = 8;
     kv = "rk4v4"; artifact = ninferAll.inkling2Mini.artifact;
     upstreamModel = "inkling-2-mini"; modelId = "inkling-2-mini";
-    kvCapacity = 917504; vramGb = 28; perGpuMib = 27500;
+    kvCapacity = 917504; perGpuMib = 28200;
   };
   ninferModels = qwen3827Models ++ [ swiftNinfer inklingNinfer ];
 
@@ -174,8 +183,8 @@ let
     upstreamModel = "qwen3.8-flash-next-iq3s";
   };
   qwen38fnVariants = [
-    { context = 45056; c = 6; }
-    { context = 33792; c = 8; }
+    { context = 45056; c = 6; perGpuMib = 26400; }
+    { context = 33792; c = 8; perGpuMib = 27800; }
   ];
   qwen38fnModels = map (v: mkBasalt (qwen38fnBase // v)) qwen38fnVariants;
 
@@ -183,12 +192,13 @@ let
     model = "swift-1.5-flash-next"; quant = "iq3s"; context = 98304; c = 3;
     pack = "Swift-1.5-FN-GSQ-RCO-IQ3_S.basalt";
     upstreamModel = "swift-1.5-flash-next-iq3s";
+    perGpuMib = 26300;
   };
   inklingQ8 = mkBasalt {
     model = "inkling-2-mini"; quant = "q8"; context = 262144; c = 1;
     pack = "Inkling-2-Mini-NVFP4-q8.basalt"; upstreamModel = "inkling-2-mini";
     kv = "fp8"; vision = "dynamic"; extra = "vision";
-    vramGb = 24; perGpuMib = 24500;
+    perGpuMib = 23000;
   };
 
   # The useful operating range is 1-4 streams; aggregate decode plateaus
@@ -196,14 +206,18 @@ let
   qwen4Base = {
     model = "qwen4-35b-a3b"; quant = "nvfp4";
     pack = "Qwen4-35B-A3B-NVFP4.basalt"; upstreamModel = "qwen4-35b-a3b";
-    vision = "dynamic"; vramGb = 28; perGpuMib = 27500;
+    vision = "dynamic";
     runtimeName = null; client = { class = "large"; };
   };
+  # Pledges are round(measured peak + 500, 100) MiB; mkNinfer/mkBasalt derive
+  # vramGb = ceil(perGpuMib/1024) unless given explicitly.
+  # Peaks measured 2026-12-09 on the pinned basalt build: maxRunning lanes x
+  # ~0.9x lane context (worst case), vision included where the variant takes it.
   qwen4Variants = [
-    { context = 1048576; c = 1; kv = "int8"; vramReserveMib = 4096; }
-    { context = 1048576; c = 2; kv = "nvfp4"; }
-    { context = 720896; c = 4; kv = "nvfp4"; }
-    { context = 442368; c = 4; kv = "int8"; }
+    { context = 1048576; c = 1; kv = "int8"; vramReserveMib = 4096; perGpuMib = 24300; }
+    { context = 1048576; c = 2; kv = "nvfp4"; perGpuMib = 26300; }
+    { context = 720896; c = 4; kv = "nvfp4"; perGpuMib = 26300; }
+    { context = 442368; c = 4; kv = "int8"; perGpuMib = 26700; }
   ];
   mkQwen4Basalt = p: mkBasalt (qwen4Base // p);
   qwen4Models = map mkQwen4Basalt qwen4Variants;
@@ -221,6 +235,10 @@ let
       extras = {
         cache_idle_slots = false;
         extra_args = [ "-n" "16384" "--cache-ram" "0" ];
+        # The estimator reserves ~25,743 MiB on gpu:0; the measured peak under
+        # load is 27,804. Headroom pins the effective reservation to 28,300
+        # without bypassing the estimator.
+        devices = { gpu_headroom_mb = 2557; };
         sampling = {
           temperature = 1.0;
           top_k = 64;

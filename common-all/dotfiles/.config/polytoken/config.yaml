@@ -59,8 +59,8 @@ models:
       can_disable: true
     context_window: 180224
     supports_vision: false
-  ananke-mindgame/qwen3.8-27b-nvfp4-ninfer-mtp3-c4-45k:
-    provider_name: qwen3.8-27b-nvfp4-ninfer-mtp3-c4-45k
+  ananke-mindgame/qwen3.8-27b-nvfp4-ninfer-mtp3-c3-50k:
+    provider_name: qwen3.8-27b-nvfp4-ninfer-mtp3-c3-50k
     variant: other
     class: mini
     max_output_tokens_per_turn: 32768
@@ -68,7 +68,7 @@ models:
     reasoning:
       type: thinking
       can_disable: true
-    context_window: 45056
+    context_window: 50000
     supports_vision: false
   ananke-mindgame/qwen3.8-27b-nvfp4-ninfer-mtp3-vision-c1-122k:
     provider_name: qwen3.8-27b-nvfp4-ninfer-mtp3-vision-c1-122k
