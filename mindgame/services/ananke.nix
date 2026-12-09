@@ -49,12 +49,16 @@ let
     # max-running caps concurrent requests while each keeps its full context.
     basalt = mkSourceImage {
       name = "basalt";
+      # Pinned 2026-12-09 (master a26a40e8): carries #1864 — "no early DFlash 2
+      # commit with rotated K/V", fixing q4_0/nvfp4 KV stalling on the first
+      # request, which the nvfp4-KV qwen4 variants hit as a stall-watchdog
+      # crash loop ("engine exited code 70") on fresh starts.
       src = pkgs.runCommand "basalt-context" {
         src = pkgs.fetchFromGitHub {
           owner = "jesdga95";
           repo = "basalt";
-          rev = "9671259991637107f107d73179b6fa2c7259a604";
-          hash = "sha256-Slwd9swrGnxj3PLBRUwK41gRXnKtsevIqWnRYfXWNx8=";
+          rev = "a26a40e8b6ada83f375556c59f328935cac219a8";
+          hash = "sha256-ZNROq/Bxq5eqV4i12AJ75+wy41TJR3C0i3i9d7m3jJ8=";
         };
       } ''
         cp -r $src $out
