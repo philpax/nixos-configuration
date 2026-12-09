@@ -4,7 +4,10 @@ let
   grafanaPort = 3010;
   prometheusPort = 9090;
   metricsPort = config.ai.ananke.managementPort;
-  anankeDashboard = import ./grafana/ananke.nix { inherit lib pkgs; };
+  # The dashboard tracks the two always-on services: the resident LLM and
+  # the shared embedding model.
+  anankeModels = "${config.ai.ananke.defaultModel}|${config.ai.ananke.embeddingModel}";
+  anankeDashboard = import ./grafana/ananke.nix { inherit lib pkgs; models = anankeModels; };
   systemDashboard = import ./grafana/system.nix { inherit lib pkgs; };
 in
 {
