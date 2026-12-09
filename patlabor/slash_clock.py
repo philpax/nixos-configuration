@@ -156,11 +156,12 @@ class Slash:
     def frame(self, zones: list[int]) -> None:
         self.send(self.CMD_WRITE, 0x00, 0x00, ZONES, *zones)
 
-    def firmware(self, mode: int = MODE_BOUNCE, brightness: int = 0xFF, interval: int = 0) -> None:
+    def firmware(self) -> None:
         """Back to a built-in animation, saved so it survives a reboot."""
         self.send(self.CMD_RESET, 0x00, 0x00, 0x01, self.RECORD_CUSTOM)
         self.select(self.RECORD_ANIMATION)
         # Key/value pairs; key 1 is the animation, the rest are G-Helper's defaults.
+        mode, brightness, interval = self.MODE_BOUNCE, 0xFF, 0
         self.send(
             self.CMD_WRITE, 0x04, 0x00, 0x0C, 1, mode, 2, 0x42, 3, 0x13, 4, 0x11, 5, 0x12, 6, 0x13
         )
