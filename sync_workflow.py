@@ -328,7 +328,110 @@ def _excluded(op, plan):
     )
 
 
-def _render_sections(sections, plan, *, count_color=green, item_color=dim):
+_ACTION_NOTES = {
+    "keep": "",
+    "unchanged": "",
+    "create": " [create]",
+    "replace": " [update]",
+    "update": " [update]",
+    "backup": " [back up and replace]",
+    "skip": " [skipped]",
+}
+# Distinct trailing annotations an item can carry, longest first so a shorter
+# note is never mistaken for the tail of a longer one.
+_KNOWN_NOTES = tuple(
+    sorted({note for note in _ACTION_NOTES.values() if note}, key=len, reverse=True)
+)
+
+
+def _split_display(item):
+    """Split a rendered item into its path and trailing annotation, if any.
+
+    Inventory items end in an action note, exclusions in `` (protected: ...)``,
+    and conflicts/overrides in ``: reason``. The annotation keeps its separator
+    so the leaf can be reassembled verbatim after tree grouping. When both an
+    exclusion and a conflict marker are present, the earliest one wins so a
+    ``path: reason (protected: ...)`` conflict is not cut at the wrong marker.
+    """
+    for note in _KNOWN_NOTES:
+        if item.endswith(note):
+            return item[: -len(note)], note
+    best = None
+    for separator in (" (protected: ", ": "):
+        idx = item.find(separator)
+        if idx != -1 and (best is None or idx < best[0]):
+            best = (idx, separator)
+    if best is not None:
+        idx, separator = best
+        return item[:idx], item[idx:]
+    return item, ""
+
+
+def _treeable(items):
+    """True when items can be shown as a folder tree.
+
+    Requires plain, whitespace-free paths with no wiring arrow, unique
+    destinations, and no path nested inside another. Anything else (free text,
+    duplicates, ancestor/descendant pairs) renders flat so no entry is ever
+    collapsed away.
+    """
+    paths = []
+    for item in items:
+        path = _split_display(item)[0]
+        if " -> " in path or re.search(r"\s", path):
+            return False
+        paths.append(path)
+    if len(set(paths)) != len(paths):
+        return False
+    for path in paths:
+        boundary = path + "/"
+        if any(other != path and other.startswith(boundary) for other in paths):
+            return False
+    return True
+
+
+def _tree_lines(items, indent):
+    """Render display paths as nested folder subtrees, one folder per level.
+
+    A folder becomes a ``name (count):`` node only when it holds more than one
+    child; a single-child folder collapses into its child's path. The leading
+    ``~`` is a pass-through prefix, never a node of its own.
+    """
+    root = {"children": {}, "note": None}
+    for item in items:
+        path, note = _split_display(item)
+        parts = path.split("/")
+        node = root
+        for depth, part in enumerate(parts):
+            node = node["children"].setdefault(part, {"children": {}, "note": None})
+            if depth == len(parts) - 1:
+                node["note"] = note
+    lines = []
+
+    def emit(node, ind, segments):
+        kids = node["children"]
+        if not kids:
+            lines.append(f"{ind}{'/'.join(segments)}{node['note'] or ''}")
+            return
+        if len(kids) == 1:
+            only = next(iter(kids))
+            emit(kids[only], ind, segments + [only])
+            return
+        lines.append(f"{ind}{'/'.join(segments)} ({len(kids)}):")
+        for name in sorted(kids):
+            emit(kids[name], ind + "  ", [name])
+
+    node, base = root, []
+    if len(root["children"]) == 1 and "~" in root["children"]:
+        home = root["children"]["~"]
+        if home["children"]:
+            node, base = home, ["~"]
+    for name in sorted(node["children"]):
+        emit(node["children"][name], indent, base + [name])
+    return lines
+
+
+def _render_sections(sections, plan, *, count_color=green, item_color=dim, tree=False):
     by_title = {}
     for section in sections:
         if section.items:
@@ -341,21 +444,17 @@ def _render_sections(sections, plan, *, count_color=green, item_color=dim):
             if section.group is not None:
                 lines.append(f"  {yellow(section.group)} {dim(f'({len(section.items)})')}:")
             indent = "    " if section.group is not None else "  "
-            lines.extend(indent + item_color(_shorten_text(item, plan)) for item in section.items)
+            items = [_shorten_text(item, plan) for item in section.items]
+            if tree and _treeable(items):
+                lines.extend(item_color(line) for line in _tree_lines(items, indent))
+            else:
+                lines.extend(indent + item_color(item) for item in items)
         lines.append("")
     return lines
 
 
 def _action_note(action):
-    return {
-        "keep": "",
-        "unchanged": "",
-        "create": " [create]",
-        "replace": " [update]",
-        "update": " [update]",
-        "backup": " [back up and replace]",
-        "skip": " [skipped]",
-    }.get(action, f" [{action}]")
+    return _ACTION_NOTES.get(action, f" [{action}]")
 
 
 def describe_sync_plan(plan, *, extra_sections=(), footer=()) -> str:
@@ -416,7 +515,7 @@ def describe_sync_plan(plan, *, extra_sections=(), footer=()) -> str:
         ):
             sections.append(Section(title, tuple(inventory[title][group]), group))
     sections.extend(extra_sections)
-    lines.extend(_render_sections(sections, plan))
+    lines.extend(_render_sections(sections, plan, tree=True))
     lines.extend(
         _render_sections(
             [
@@ -426,6 +525,7 @@ def describe_sync_plan(plan, *, extra_sections=(), footer=()) -> str:
             ],
             plan,
             count_color=yellow,
+            tree=True,
         )
     )
     lines.extend(
@@ -436,6 +536,7 @@ def describe_sync_plan(plan, *, extra_sections=(), footer=()) -> str:
             ],
             plan,
             count_color=red,
+            tree=True,
         )
     )
     overrides = tuple(
@@ -451,6 +552,7 @@ def describe_sync_plan(plan, *, extra_sections=(), footer=()) -> str:
             ],
             plan,
             count_color=yellow,
+            tree=True,
         )
     )
     lines.extend(_shorten_text(line, plan) for line in footer)
@@ -521,11 +623,14 @@ def render_sync_result(plan, result) -> str:
         + f", {len(backups)} backups.",
         "",
     ]
-    lines.extend(_render_sections([Section("Backups", tuple(map(str, backups)))], plan))
+    lines.extend(_render_sections([Section("Backups", tuple(map(str, backups)))], plan, tree=True))
     lines.extend(_render_sections([Section("Warnings", warnings)], plan, count_color=yellow))
     lines.extend(
         _render_sections(
-            [Section("Preserved conflicts", tuple(map(str, conflicts)))], plan, count_color=yellow
+            [Section("Preserved conflicts", tuple(map(str, conflicts)))],
+            plan,
+            count_color=yellow,
+            tree=True,
         )
     )
     lines.extend(_render_sections([Section("Errors", errors)], plan, count_color=red))

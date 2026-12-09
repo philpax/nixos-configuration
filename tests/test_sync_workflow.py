@@ -269,8 +269,8 @@ def test_exclusions_conflicts_stale_protection_overrides_and_extensions(tree):
     inventory, exclusions = text.split("Exclusions", 1)
     assert ".secret" not in inventory and ".config/private" not in inventory
     assert "~/.secret (protected: exclusion)" in exclusions
-    assert "~/.config/keep: existing directory (skipped; left untouched)" in text
-    assert "~/.config/backup: unowned file (back up and replace)" in text
+    assert "keep: existing directory (skipped; left untouched)" in text
+    assert "backup: unowned file (back up and replace)" in text
     assert "protected: unsafe parent" in text
     assert "Stale symlinks to remove (1):\n  ~/.old" in text
     assert "~/.old-modified: stale object changed (skipped; left untouched)" in text
@@ -279,6 +279,176 @@ def test_exclusions_conflicts_stale_protection_overrides_and_extensions(tree):
     assert text.endswith("Startup remains disabled.")
     assert "~/.changed" in text
     assert str(home) not in text and str(repo) not in text
+
+
+def test_split_display_separates_path_from_annotation():
+    assert workflow._split_display("~/.config/tool [create]") == ("~/.config/tool", " [create]")
+    assert workflow._split_display("~/.config/tool") == ("~/.config/tool", "")
+    assert workflow._split_display("~/.secret (protected: exclusion)") == (
+        "~/.secret",
+        " (protected: exclusion)",
+    )
+    assert workflow._split_display("~/.config/keep: existing directory (skipped)") == (
+        "~/.config/keep",
+        ": existing directory (skipped)",
+    )
+    # An excluded conflict carries both markers; the earliest (": ") wins so the
+    # path is not cut at the protected marker.
+    assert workflow._split_display(
+        "~/.config/keep: existing directory (protected: unsafe parent; left untouched)"
+    ) == ("~/.config/keep", ": existing directory (protected: unsafe parent; left untouched)")
+
+
+def test_treeable_rejects_wiring_free_text_and_duplicates():
+    assert workflow._treeable(["~/.config/tool [create]", "~/.bashrc"])
+    assert not workflow._treeable(["~/.claude/skills -> ~/.agents/skills [create]"])
+    assert not workflow._treeable(["Preserve modified object: ~/.changed"])
+    assert not workflow._treeable(["~/.config/a", "~/.config/a"])
+
+
+def test_treeable_rejects_ancestor_and_descendant_pairs():
+    # A folder listed alongside its own children must not be collapsed away.
+    assert not workflow._treeable(["~/.config [create]", "~/.config/tool [create]"])
+    assert not workflow._treeable(["~", "~/.bashrc [create]"])
+    assert not workflow._treeable(["a", "a/b [create]"])
+    # Siblings that merely share a folder are still treeable.
+    assert workflow._treeable(["~/.config/a [create]", "~/.config/b [create]"])
+
+
+def test_tree_lines_groups_shared_folders_and_collapses_single_children():
+    lines = workflow._tree_lines(
+        [
+            "~/.bashrc [create]",
+            "~/.config/git/config [create]",
+            "~/.config/git/ignore [update]",
+            "~/.config/nvim/init.lua [create]",
+        ],
+        "  ",
+    )
+    assert lines == [
+        "  ~/.bashrc [create]",
+        "  ~/.config (2):",
+        "    git (2):",
+        "      config [create]",
+        "      ignore [update]",
+        "    nvim/init.lua [create]",
+    ]
+
+
+def test_tree_lines_handles_paths_without_home_prefix():
+    lines = workflow._tree_lines(["modules/a.nix [create]", "modules/b.nix [update]"], "")
+    assert lines == ["modules (2):", "  a.nix [create]", "  b.nix [update]"]
+
+
+def test_tree_lines_passes_through_home_prefix_but_keeps_a_bare_home_leaf():
+    assert workflow._tree_lines(["~/.bashrc [create]", "~/.zshrc"], "  ") == [
+        "  ~/.bashrc [create]",
+        "  ~/.zshrc",
+    ]
+    assert workflow._tree_lines(["~"], "  ") == ["  ~"]
+
+
+def test_describe_sync_plan_renders_shared_folders_as_subtrees(tree):
+    repo, home, _ = tree
+    source = repo / "machine/dotfiles"
+    plan = plan_for(
+        tree,
+        [
+            Operation(home / ".bashrc", source / ".bashrc"),
+            Operation(home / ".config/git/config", source / ".config/git/config"),
+            Operation(home / ".config/git/ignore", source / ".config/git/ignore"),
+            Operation(home / ".config/nvim/init.lua", source / ".config/nvim/init.lua"),
+        ],
+    )
+    text = workflow.describe_sync_plan(plan)
+    assert "~/.bashrc [create]" in text
+    assert "~/.config (2):" in text
+    assert "git (2):" in text
+    assert "config [create]" in text
+    assert "ignore [create]" in text
+    assert "nvim/init.lua [create]" in text
+    # Grouped children have their shared basepath stripped.
+    assert "~/.config/git/config [create]" not in text
+
+
+def test_describe_sync_plan_keeps_free_text_flat_and_groups_conflicts(tree):
+    repo, home, _ = tree
+    source = repo / "machine/dotfiles"
+    plan = plan_for(
+        tree,
+        [
+            Operation(home / ".config/keep", source, "skip", "existing directory"),
+            Operation(home / ".config/backup", source, "backup", "unowned file"),
+        ],
+        warnings=(f"Preserve modified object: {home / '.changed'}",),
+    )
+    text = workflow.describe_sync_plan(plan)
+    assert "~/.config (2):" in text
+    assert "keep: existing directory (skipped; left untouched)" in text
+    assert "backup: unowned file (back up and replace)" in text
+    # Free-text warnings are never folded into a folder tree.
+    assert "Preserve modified object: ~/.changed" in text
+
+
+def test_describe_sync_plan_renders_ancestor_pair_flat(tree):
+    repo, home, _ = tree
+    plan = plan_for(tree)
+    section = workflow.Section(
+        "Mixed", (f"{home}/.config [create]", f"{home}/.config/tool [create]")
+    )
+    text = workflow.describe_sync_plan(plan, extra_sections=(section,))
+    # A folder listed alongside its own children falls back to flat, so the
+    # ancestor entry is not collapsed away.
+    assert "~/.config [create]" in text
+    assert "~/.config/tool [create]" in text
+
+
+def test_describe_sync_plan_groups_exclusions_under_shared_folder(tree):
+    repo, home, _ = tree
+    source = repo / "machine/dotfiles"
+    plan = plan_for(
+        tree,
+        [
+            Operation(home / ".config/a", source, "protected", protection="exclusion"),
+            Operation(home / ".config/b", source, "protected", protection="exclusion"),
+        ],
+    )
+    text = workflow.describe_sync_plan(plan)
+    assert "Exclusions (2):" in text
+    assert "~/.config (2):" in text
+    assert "a (protected: exclusion)" in text
+    assert "b (protected: exclusion)" in text
+
+
+def test_describe_sync_plan_groups_nixos_relative_paths(tree):
+    repo, home, system = tree
+    plan = plan_for(
+        tree,
+        [
+            Operation(system / "overlays/default.nix", repo / "machine/overlays/default.nix"),
+            Operation(system / "overlays/helix.nix", repo / "machine/overlays/helix.nix"),
+        ],
+    )
+    text = workflow.describe_sync_plan(plan)
+    assert "NixOS configuration" in text
+    assert "overlays (2):" in text
+    assert "default.nix [create]" in text
+    assert "helix.nix [create]" in text
+
+
+def test_render_sync_result_groups_backups_sharing_a_directory(tree):
+    repo, home, _ = tree
+    plan = plan_for(tree)
+    result = SimpleNamespace(
+        ownership={},
+        backups=(home / ".config/a.backup", home / ".config/b.backup"),
+        warnings=(),
+        errors=(),
+    )
+    text = workflow.render_sync_result(plan, result)
+    assert "Backups (2):" in text
+    assert "~/.config (2):" in text
+    assert "a.backup" in text and "b.backup" in text
 
 
 @pytest.mark.parametrize(
