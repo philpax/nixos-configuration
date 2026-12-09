@@ -13,9 +13,5 @@ in
   # empty package stands in.
   userborn.packages.aarch64-linux.default = pkgs.emptyDirectory;
 }).makeSystemConfig {
-  # system-manager types nixpkgs.overlays as `listOf anything`, whose merge
-  # rewraps overlay functions and recurses on any overlay that uses `final`, so
-  # the shared overlays go to nixpkgs directly.
-  overlays = import ../common-all/overlays;
   modules = [ ./configuration.nix ];
 }

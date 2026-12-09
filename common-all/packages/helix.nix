@@ -1,2 +1,2 @@
 { pkgs }:
-[ pkgs.helix-steel ]
+[ pkgs.helix ]

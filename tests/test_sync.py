@@ -30,7 +30,6 @@ def tree(tmp_path, monkeypatch):
     write(repo / "common-dev/dotfiles/.agents/skills/alpha/SKILL.md")
     write(repo / "common-dev/dotfiles/.agents/skills/alpha/.work-compatible")
     write(repo / "common-dev/dotfiles/.claude-plugins/plugin/.claude-plugin/plugin.json", "{}")
-    write(repo / "steel-cogs/forest/cog.scm")
     write(
         repo / "frame/sync.json",
         json.dumps({"schema_version": 1, "layers": ["common-all", "common-dev"], "exclusions": []}),
@@ -116,7 +115,6 @@ def test_discover_targets_and_modes(tree):
         "build_work_skill_symlinks",
         "build_layered_skill_symlinks",
         "build_layered_plugin_symlinks",
-        "build_cog_symlinks",
         "bold",
         "green",
         "yellow",
@@ -156,7 +154,7 @@ def test_file_builder_filters_layers_and_dotfiles(tree):
 
 @pytest.mark.parametrize(
     "builder,marker",
-    [(sync.build_skill_symlinks, "SKILL.md"), (sync.build_cog_symlinks, "cog.scm")],
+    [(sync.build_skill_symlinks, "SKILL.md")],
 )
 def test_directory_builders_sort_and_require_marker(tmp_path, builder, marker):
     source, destination = tmp_path / "source", tmp_path / "destination"
@@ -211,7 +209,6 @@ def test_full_plan_uses_one_inventory_and_shared_renderer(tree):
         selected[home / ".claude-work/skills/alpha"]
         == repo / "common-dev/dotfiles/.agents/skills/alpha"
     )
-    assert selected[home / ".config/steel/cogs/forest"] == repo / "steel-cogs/forest"
     assert plan.roots == (nixos,)
     assert plan.layers == ("common-all", "common-dev", "aardvark")
     assert plan.state_path == repo / ".sync-state.json"
@@ -224,7 +221,6 @@ def test_full_plan_uses_one_inventory_and_shared_renderer(tree):
         "Claude Code personal wiring (1):",
         "Claude Code skills (work) (1):",
         "Claude Code plugins (1):",
-        "Steel cogs (1):",
         "Layer overrides (2):",
     ):
         assert heading in description

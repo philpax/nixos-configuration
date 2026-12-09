@@ -30,8 +30,6 @@ def tree(tmp_path):
     write(repo / "machine/dotfiles/.agents/skills/machine/.work-compatible")
     write(repo / "common-z/dotfiles/.claude-plugins/plugin/.claude-plugin/plugin.json", "{}")
     write(repo / "machine/dotfiles/.claude-plugins/plugin/.claude-plugin/plugin.json", "{}")
-    write(repo / "steel-cogs/forest/cog.scm")
-    write(repo / "steel-cogs/incomplete/README.md")
     write(repo / "common-z/dotfiles/.claude/CLAUDE.md")
     return repo, home, system
 
@@ -68,11 +66,9 @@ def test_optional_system_extension_preserves_identical_home_inventory(tree):
         personal[home / ".local/share/claude-plugins/plugin"]
         == repo / "machine/dotfiles/.claude-plugins/plugin"
     )
-    assert personal[home / ".config/steel/cogs/forest"] == repo / "steel-cogs/forest"
     assert not any(
         path.name in {"SKILL.md", ".work-compatible", "plugin.json"} for path in personal
     )
-    assert not any("incomplete" in path.parts for path in personal)
     assert list(personal) == sorted(personal)
 
 
@@ -110,7 +106,6 @@ def test_legacy_file_builder_retains_sorted_allowed_layers_and_missing_machine(t
     [
         (workflow.build_skill_symlinks, "SKILL.md"),
         (workflow.build_work_skill_symlinks, "SKILL.md"),
-        (workflow.build_cog_symlinks, "cog.scm"),
     ],
 )
 def test_directory_builders_are_sorted_and_skip_incomplete(tmp_path, builder, marker):
@@ -153,7 +148,7 @@ def test_selection_accepts_dotfiles_only_and_json_only_targets(tree):
     links, _ = workflow.collect_links(repo, home, ("dotfile", "manifest"))
     assert home / ".tool" in links
     with pytest.raises(ValueError, match="Unknown sync layer"):
-        workflow.collect_links(repo, home, ("steel-cogs",))
+        workflow.collect_links(repo, home, ("nope",))
     with pytest.raises(ValueError, match="at least one"):
         workflow.collect_links(repo, home, ())
     with pytest.raises(FileNotFoundError, match="Configuration file"):
@@ -231,10 +226,9 @@ def test_view_has_legacy_categories_relative_paths_and_optional_system(tree):
         "Claude Code personal wiring",
         "Claude Code skills (work)",
         "Claude Code plugins",
-        "Steel cogs",
     ):
         assert title in text
-    for group in ("agents-skills", "claude-skills", "claude-plugins", "steel-cogs", "machine"):
+    for group in ("agents-skills", "claude-skills", "claude-plugins", "machine"):
         assert f"  {group} (" in text
     assert "Imported layers: common-z common-a\n" in text
     assert "~/.config/tool [create]" in text

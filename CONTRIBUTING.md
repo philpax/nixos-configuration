@@ -34,17 +34,17 @@ A layer's `portable.nix` holds what both NixOS and Frame's system-manager config
 
 | Layer | Contents |
 | --- | --- |
-| `common-all` | Users, SSH, packages, locale |
+| `common-all` | Users, SSH, Helix, packages, locale |
 | `common-ai` | AI packages and services |
 | `common-desktop` | KDE, fonts, audio, desktop applications |
-| `common-dev` | Development tools, Helix, shared skills and plugins |
+| `common-dev` | Development tools, shared skills and plugins |
 | `common-dev-desktop` | Niri, panels, terminals, Steam and Wine |
 
 Machine-specific configuration lives in `jinroh/`, `paprika/`, `patlabor/`, `mindgame/`, `redline/`, and `frame/`. Frame's declared sync includes repository `authorized_keys` and Makima authentication files.
 
 Modules must use `config.mainUser` and `config.users.users.${config.mainUser}.home` rather than hardcoded user names or home paths.
 
-`programs/default.nix` and `services/default.nix` auto-import their directory's `.nix` files, so they hold NixOS-only modules. Shared package functions belong in `packages/`. Overlays every machine applies are listed in `common-all/overlays/default.nix`. NixOS supplies its existing `pkgs`; Frame builds against root's `nixos` and `system-manager` channels, set to the same release.
+`programs/default.nix` and `services/default.nix` auto-import their directory's `.nix` files, so they hold NixOS-only modules. Shared package functions belong in `packages/`. NixOS supplies its existing `pkgs`; Frame builds against root's `nixos` and `system-manager` channels, set to the same release.
 
 Syncthing membership is declared in `common-all/syncthing-topology.nix`. Machines select `philpax.syncthing.device` and supply their folder paths; Frame runs the same NixOS module through system-manager. A null device ID marks an unprovisioned peer, excluded until the generated ID is recorded.
 

@@ -11,7 +11,6 @@
   config = {
     system.autoUpgrade.enable = lib.mkDefault true;
     nix.settings.experimental-features = [ "nix-command" "flakes" ];
-    nixpkgs.overlays = import ./overlays;
 
     boot.kernelPackages =
       if config.boot.zfs.enabled

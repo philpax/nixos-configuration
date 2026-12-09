@@ -17,7 +17,6 @@ from sync_workflow import CLAUDE_PLUGINS_SUBPATH as CLAUDE_PLUGINS_SUBPATH
 from sync_workflow import WORK_COMPATIBLE_MARKER as WORK_COMPATIBLE_MARKER
 from sync_workflow import ask_confirmation as confirm
 from sync_workflow import bold as bold
-from sync_workflow import build_cog_symlinks as build_cog_symlinks
 from sync_workflow import build_layered_plugin_symlinks as build_layered_plugin_symlinks
 from sync_workflow import build_layered_skill_symlinks as build_layered_skill_symlinks
 from sync_workflow import build_skill_symlinks as build_skill_symlinks

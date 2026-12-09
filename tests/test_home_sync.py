@@ -147,8 +147,6 @@ def test_home_sync_selection_and_overrides(tree, monkeypatch, capsys):
     put(repo / "common-dev/dotfiles/.agents/skills/skill/SKILL.md")
     put(repo / "common-dev/dotfiles/.agents/skills/skill/.work-compatible")
     put(repo / "common-dev/dotfiles/.claude-plugins/plugin/.claude-plugin/plugin.json", "{}")
-    put(repo / "steel-cogs/forest/cog.scm")
-    put(repo / "steel-cogs/uninitialized/README")
     proposal = plan(tree)
     assert proposal.layers[-1] == "frame"
     assert dict(proposal.symlinks)[home / ".config/tool"] == winner
@@ -162,8 +160,6 @@ def test_home_sync_selection_and_overrides(tree, monkeypatch, capsys):
     assert (home / ".claude/skills").readlink() == home / ".agents/skills"
     assert (home / ".claude-work/skills/skill").is_symlink()
     assert (home / ".local/share/claude-plugins/plugin").is_symlink()
-    assert (home / ".config/steel/cogs/forest").is_symlink()
-    assert not (home / ".config/steel/cogs/uninitialized").exists()
     assert "Layer overrides" in capsys.readouterr().out
     assert not (repo / ".sync-state.json").exists()
 

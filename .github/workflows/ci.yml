@@ -62,8 +62,7 @@ jobs:
       - run: uv run pytest -v
 
   frame:
-    # Arm64 so import-from-derivation (helix-steel's Cargo.lock) can fetch its
-    # aarch64 source during evaluation.
+    # Arm64 matches Frame's aarch64 host platform.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     steps:

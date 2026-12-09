@@ -145,11 +145,6 @@ def build_layered_plugin_symlinks(
     return sorted(selected.items())
 
 
-def build_cog_symlinks(source_dir: Path, target_dir: Path) -> list[tuple[Path, Path]]:
-    """Link checked-out Steel cogs as whole directories."""
-    return _directory_links(source_dir, target_dir, "cog.scm")
-
-
 def _absolute_root(path):
     return Path(os.path.abspath(Path(path).expanduser()))
 
@@ -223,8 +218,6 @@ def collect_links(
             and (source / WORK_COMPATIBLE_MARKER).is_file()
         ):
             add(home / ".claude-work/skills" / destination.name, source)
-    for destination, source in build_cog_symlinks(repo / "steel-cogs", home / ".config/steel/cogs"):
-        add(destination, source)
     add(home / ".claude/skills", home / AGENTS_SKILLS_SUBPATH, wiring=True)
     if system is not None:
         entry = repo / layers[-1] / "configuration.nix"
@@ -316,7 +309,6 @@ def _category(op, plan):
         (".claude/skills", "Claude Code personal wiring", "claude-skills"),
         (".claude-work/skills", "Claude Code skills (work)", "agents-skills"),
         (".local/share/claude-plugins", "Claude Code plugins", "claude-plugins"),
-        (".config/steel/cogs", "Steel cogs", "steel-cogs"),
     ):
         if destination.is_relative_to(home / subpath):
             return title, group
@@ -418,7 +410,6 @@ def describe_sync_plan(plan, *, extra_sections=(), footer=()) -> str:
         "Claude Code personal wiring",
         "Claude Code skills (work)",
         "Claude Code plugins",
-        "Steel cogs",
     ):
         for group in sorted(
             inventory[title], key=lambda group: (not group.startswith("common-"), group)
