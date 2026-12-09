@@ -7,6 +7,7 @@ in {
     [
       ../common-all/configuration.nix
       ../common-ai/configuration.nix
+      ../common-dev/programs/development.nix
       ./ssd0.nix
       (import ./ai { inherit config pkgs; })
       (import ./services { inherit config lib pkgs; })
@@ -119,19 +120,10 @@ in {
     environment.LD_LIBRARY_PATH = "${pkgs.python312Packages.onnxruntime}/lib/python3.12/site-packages/onnxruntime/capi";
   };
 
-  # Podman owns the declarative workloads. Docker remains available for
-  # explicit compatibility use: its root-only Unix socket is retained, while
-  # enableOnBoot prevents a boot start (the socket may still start it on demand)
-  # and no TCP listener is configured.
+  # Podman owns the declarative workloads on this host.
   virtualisation.podman = {
     enable = true;
     defaultNetwork.settings.dns_enabled = true;
-  };
-  virtualisation.docker = {
-    enable = true;
-    enableOnBoot = false;
-    listenOptions = [ "/run/docker.sock" ];
-    daemon.settings.live-restore = true;
   };
   virtualisation.libvirtd = {
     enable = true;

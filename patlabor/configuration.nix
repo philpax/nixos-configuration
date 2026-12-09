@@ -108,16 +108,10 @@
   # session is lost. Upgrade manually with deploy.sh instead.
   system.autoUpgrade.enable = false;
 
-  # Podman native, Docker for compatibility; socket-activated, not on the boot path.
+  # Podman is the native engine here; Docker comes from the shared dev module.
   virtualisation.podman = {
     enable = true;
     defaultNetwork.settings.dns_enabled = true;
-  };
-  virtualisation.docker = {
-    enable = true;
-    enableOnBoot = false;
-    listenOptions = [ "/run/docker.sock" ];
-    daemon.settings.live-restore = true;
   };
   # CDI spec for `--device nvidia.com/gpu=all` in Docker and Podman. The
   # generator reads the driver, so with the dGPU powered down at boot it has
