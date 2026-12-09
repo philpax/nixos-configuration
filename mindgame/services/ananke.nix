@@ -274,6 +274,10 @@ let
             "--vision" = m.vision;
             "--model-id" = m.modelId or null;
           } // lib.optionalAttrs (m.spec != "none") {
+            # Upstream ninfer now rejects draft flags without an explicit
+            # --spec (master as of 2026-12-09: "--draft-tokens ... require
+            # --spec mtp|dflash|...").
+            "--spec" = m.spec;
             "--draft-tokens" = m.draftTokens;
             "--lm-head-draft" = true;
           } // (m.extraFlags or { }));
