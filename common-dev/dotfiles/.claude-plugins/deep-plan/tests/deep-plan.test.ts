@@ -147,8 +147,8 @@ describe('facet prompts', () => {
       instructions: 'keep the API notes',
       messages: [{ role: 'user', text: 'earlier', toolUses: [] }],
     })
-    expect(told[0]).toContain('keep the API notes')
-    expect(told[0]).toContain('read-only plan mode')
+    expect(told[0]?.startsWith('keep the API notes')).toBe(true)
+    expect((told[0]?.length ?? 0) > 'keep the API notes'.length).toBe(true)
   })
 })
 

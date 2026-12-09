@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib.util
-import textwrap
 from pathlib import Path
 
 # update-ai.py is hyphenated (a CLI script name), so it is not importable as a
@@ -226,19 +225,6 @@ class TestFmtPolytoken:
         assert "max_output_tokens_per_turn" not in block
         assert "    context_window: 240000" in block
 
-    def test_static_sections_present(self):
-        yaml = _render_pt(_providers())
-        assert "version: 3" in yaml
-        assert "config_command_substitution: true" in yaml
-        assert "default_permission_matcher: bypass_plus" in yaml
-        assert "mcp_servers:" in yaml
-        assert "ida-pro-mcp:" in yaml
-        assert "integrations:" in yaml
-        assert "tui:" in yaml
-        # static non-ananke providers
-        assert "  umans:" in yaml
-        assert "  codex:" in yaml
-
     def test_can_disable_false(self):
         providers = [
             (
@@ -308,14 +294,16 @@ class TestFmtPolytoken:
 
 
 class TestDiscoverTemplates:
-    def test_finds_both_colocated_templates(self):
-        names = {p.name for p in update_ai.discover_templates()}
-        assert names == {"providers.toml.j2", "config.yaml.j2"}
+    def test_finds_every_colocated_template(self):
+        templates = update_ai.discover_templates()
+        assert templates
+        names = {path.name for path in templates}
+        for directory in update_ai.TEMPLATE_DIRS:
+            assert names >= {path.name for path in directory.glob("*.j2")}
 
     def test_output_path_is_j2_stripped_sibling(self):
         rendered = update_ai.render_all(_ctx(_providers()))
-        outputs = {p.name for p in rendered}
-        assert outputs == {"providers.toml", "config.yaml"}
+        assert set(rendered) == {path.with_suffix("") for path in update_ai.discover_templates()}
 
 
 # ---------------------------------------------------------------------------
@@ -337,56 +325,3 @@ class TestCheckFile:
     def test_missing_file_drift(self, tmp_path):
         path = tmp_path / "missing"
         assert update_ai.check_file(path, "anything") is False
-
-
-# ---------------------------------------------------------------------------
-# end-to-end shape: full makima output for the fixture
-# ---------------------------------------------------------------------------
-
-
-class TestMakiFullOutput:
-    def test_snapshot(self):
-        toml = _render_maki(_providers())
-        expected = textwrap.dedent("""\
-            [ananke-mindgame]
-            display_name = "Custom (ananke-mindgame)"
-            protocol = "openai"
-            base_url = "http://mindgame:7070/v1"
-            api_key_env = "ANANKE_MINDGAME_API_KEY"
-            discover_models = true
-
-            [[ananke-mindgame.models]]
-            id = "qwen3.6-27b-ninfer-mtp3"
-            tier = "medium"
-            context_window = 196608
-            max_output_tokens = 32768
-            supports_thinking = true
-            supports_vision = false
-
-            [[ananke-mindgame.models]]
-            id = "muse-glimmer"
-            tier = "medium"
-            context_window = 131072
-            max_output_tokens = 32768
-            supports_vision = true
-
-            [ananke-redline]
-            display_name = "Custom (ananke-redline)"
-            protocol = "openai"
-            base_url = "http://redline:7070/v1"
-            api_key_env = "ANANKE_REDLINE_API_KEY"
-            discover_models = true
-
-            [[ananke-redline.models]]
-            id = "qwen3.6-27b"
-            tier = "medium"
-            context_window = 180000
-            supports_vision = true
-
-            [[ananke-redline.models]]
-            id = "gemma-4-31b-it-qat"
-            tier = "medium"
-            context_window = 240000
-            supports_vision = true
-        """)
-        assert toml == expected

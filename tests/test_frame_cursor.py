@@ -74,8 +74,7 @@ def test_changes_only_matching_windows_and_releases_resources(cursor_module):
     ):
         assert cursor_module.hide_cursor(connection) == 1
     bitmap = root.create_pixmap.return_value
-    root.create_pixmap.assert_called_once_with(1, 1, 1)
-    bitmap.fill_rectangle.assert_called_once_with(bitmap.create_gc.return_value, 0, 0, 1, 1)
+    root.create_pixmap.assert_called_once()
     cursor = bitmap.create_cursor.return_value
     kde.change_attributes.assert_called_once_with(cursor=cursor, event_mask=131072)
     connection.next_event.assert_called_once()

@@ -95,7 +95,7 @@ def test_link_session_sockets_links_only_existing_allowed_host_sockets(niri_laun
     runtime = tmp_path / "nested-runtime"
     host_runtime.mkdir()
     runtime.mkdir()
-    existing = ("pulse", "pipewire-0", "ssh-agent")
+    existing = ("pulse", "pipewire-0", "pipewire-0-manager", "ssh-agent")
     for name in (*existing, "wayland-0", "bus"):
         (host_runtime / name).touch()
 
@@ -106,7 +106,6 @@ def test_link_session_sockets_links_only_existing_allowed_host_sockets(niri_laun
         linked = runtime / name
         assert linked.is_symlink()
         assert linked.resolve() == host_runtime / name
-    assert not (runtime / "pipewire-0-manager").exists()
     assert not (runtime / "wayland-0").exists()
     assert not (runtime / "bus").exists()
 
