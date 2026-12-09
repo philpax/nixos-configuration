@@ -12,22 +12,8 @@ from pathlib import Path
 
 import sync_engine
 from home_sync import apply_home_sync, plan_home_sync
-from sync_workflow import AGENTS_SKILLS_SUBPATH as AGENTS_SKILLS_SUBPATH
-from sync_workflow import CLAUDE_PLUGINS_SUBPATH as CLAUDE_PLUGINS_SUBPATH
-from sync_workflow import WORK_COMPATIBLE_MARKER as WORK_COMPATIBLE_MARKER
 from sync_workflow import ask_confirmation as confirm
-from sync_workflow import bold as bold
-from sync_workflow import build_layered_plugin_symlinks as build_layered_plugin_symlinks
-from sync_workflow import build_layered_skill_symlinks as build_layered_skill_symlinks
-from sync_workflow import build_skill_symlinks as build_skill_symlinks
-from sync_workflow import build_symlink_list as build_symlink_list
-from sync_workflow import build_work_skill_symlinks as build_work_skill_symlinks
 from sync_workflow import collect_links, describe_sync_plan, run_sync
-from sync_workflow import cyan as cyan
-from sync_workflow import dim as dim
-from sync_workflow import green as green
-from sync_workflow import red as red
-from sync_workflow import yellow as yellow
 
 REPO_DIR = Path(__file__).resolve().parent
 TARGETS_ROOT = REPO_DIR

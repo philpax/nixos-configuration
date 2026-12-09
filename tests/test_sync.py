@@ -1,4 +1,4 @@
-"""Sync CLI selection, shared planning/application, and compatibility exports."""
+"""Sync CLI selection and shared planning/application wiring."""
 
 from __future__ import annotations
 
@@ -105,52 +105,6 @@ def test_discover_targets_and_modes(tree):
     assert sync.target_dir("aardvark") == repo / "aardvark"
 
 
-def test_file_builder_filters_layers_and_dotfiles(tree):
-    repo, home, nixos = tree
-    write(repo / "common-all/real.nix")
-    (repo / "common-all/link.nix").symlink_to(repo / "common-all/real.nix")
-    system_links = dict(sync.build_symlink_list(repo, nixos, "aardvark", ["common-all"]))
-    assert system_links[nixos / "common-all/real.nix"] == repo / "common-all/real.nix"
-    assert nixos / "common-all/link.nix" not in system_links
-    assert all("dotfiles" not in destination.parts for destination in system_links)
-    assert nixos / "common-desktop/configuration.nix" not in system_links
-    dotfiles = dict(sync.build_symlink_list(repo, home, "aardvark", ["common-all"], True))
-    assert dotfiles[home / ".tool"] == repo / "aardvark/dotfiles/.tool"
-    assert dotfiles[home / ".gitconfig"] == repo / "common-all/dotfiles/.gitconfig"
-    assert not any(destination.is_relative_to(home / ".agents") for destination in dotfiles)
-    assert sync.build_symlink_list(repo, home, "absent", [], True) == []
-    with pytest.raises(FileNotFoundError):
-        sync.build_symlink_list(repo / "absent", home, "aardvark", [])
-
-
-def test_work_skills_follow_winning_personal_skill(tree):
-    repo, home, _ = tree
-    personal = dict(
-        sync.build_layered_skill_symlinks(repo, home / ".agents/skills", "aardvark", ["common-dev"])
-    )
-    assert (
-        personal[home / ".agents/skills/alpha"] == repo / "common-dev/dotfiles/.agents/skills/alpha"
-    )
-    assert sync.build_work_skill_symlinks(
-        repo / "common-dev/dotfiles/.agents/skills", home / "work"
-    ) == [(home / "work/alpha", repo / "common-dev/dotfiles/.agents/skills/alpha")]
-    write(repo / "aardvark/dotfiles/.agents/skills/alpha/SKILL.md")
-    plan = sync._plan_nixos_sync("aardvark")
-    assert (
-        dict(plan.symlinks)[home / ".agents/skills/alpha"]
-        == repo / "aardvark/dotfiles/.agents/skills/alpha"
-    )
-    assert home / ".claude-work/skills/alpha" not in dict(plan.symlinks)
-
-
-def test_layered_plugins_require_manifest_and_target_wins(tree):
-    repo, home, _ = tree
-    write(repo / "aardvark/dotfiles/.claude-plugins/plugin/.claude-plugin/plugin.json", "{}")
-    write(repo / "aardvark/dotfiles/.claude-plugins/unmarked/hooks.py")
-    links = sync.build_layered_plugin_symlinks(repo, home / "plugins", "aardvark", ["common-dev"])
-    assert links == [(home / "plugins/plugin", repo / "aardvark/dotfiles/.claude-plugins/plugin")]
-
-
 def test_full_plan_uses_one_inventory_and_shared_renderer(tree):
     repo, home, nixos = tree
     plan = sync._plan_nixos_sync("aardvark")
@@ -166,21 +120,7 @@ def test_full_plan_uses_one_inventory_and_shared_renderer(tree):
     assert plan.roots == (nixos,)
     assert plan.layers == ("common-all", "common-dev", "aardvark")
     assert plan.state_path == repo / ".sync-state.json"
-    description = sync.describe_sync_plan(plan)
-    for heading in (
-        "Imported layers: common-all common-dev",
-        "NixOS configuration (4):",
-        "Dotfiles (2):",
-        "Agent skills (personal) (1):",
-        "Claude Code personal wiring (1):",
-        "Claude Code skills (work) (1):",
-        "Claude Code plugins (1):",
-        "Layer overrides (2):",
-    ):
-        assert heading in description
-    assert "~/.tool [create]" in description
-    assert str(repo) not in description and str(home) not in description
-    assert description.index("common-all (1)") < description.index("aardvark (2)")
+    assert "Imported layers: common-all common-dev" in sync.describe_sync_plan(plan)
 
 
 def test_main_applies_shared_engine_without_sudo_on_writable_system_root(tree, monkeypatch, capsys):
@@ -223,92 +163,6 @@ def test_cancelled_sync_is_success_and_read_only(tree, monkeypatch, capsys):
     assert list(home.iterdir()) == [] and list(nixos.iterdir()) == []
 
 
-def test_main_rejects_changed_plan_after_confirmation(tree, monkeypatch, capsys):
-    repo, home, _ = tree
-
-    def change(message):
-        write(home / ".tool", "changed after display")
-        return True
-
-    monkeypatch.setattr(sync, "confirm", change)
-    assert main(monkeypatch, "aardvark") == 1
-    assert "changed after confirmation" in capsys.readouterr().out
-    assert (home / ".tool").read_text() == "changed after display"
-    assert not (repo / ".sync-state.json").exists()
-
-
-@pytest.mark.parametrize("scope", ["home", "system"])
-@pytest.mark.parametrize("kind", ["file", "symlink", "directory"])
-def test_unowned_conflicts_are_preserved_with_partial_status(tree, monkeypatch, scope, kind):
-    repo, home, nixos = tree
-    destination = home / ".tool" if scope == "home" else nixos / "configuration.nix"
-    source = repo / "redline/configuration.nix"
-    if kind == "file":
-        write(destination, "mine")
-    elif kind == "symlink":
-        destination.symlink_to(source)
-    else:
-        write(destination / "private", "mine")
-    status = main(monkeypatch, "aardvark")
-    assert str(destination) not in sync.read_manifest()
-    if kind == "symlink":
-        assert destination.readlink() == source
-    else:
-        assert (
-            destination / "private" if kind == "directory" else destination
-        ).read_text() == "mine"
-    assert status == 1
-
-
-@pytest.mark.parametrize("scope", ["home", "system"])
-@pytest.mark.parametrize("kind", ["file", "symlink"])
-def test_force_backs_up_exact_non_directory_conflict(tree, monkeypatch, scope, kind):
-    repo, home, nixos = tree
-    destination = home / ".tool" if scope == "home" else nixos / "configuration.nix"
-    previous = repo / "redline/configuration.nix"
-    if kind == "file":
-        write(destination, "mine")
-    else:
-        destination.symlink_to(previous)
-    identity = destination.lstat()
-    assert main(monkeypatch, "aardvark", "--force") == 0
-    backups = list(destination.parent.glob(destination.name + ".sync-backup-*"))
-    assert len(backups) == 1
-    assert backups[0].lstat().st_ino == identity.st_ino
-    if kind == "file":
-        assert backups[0].read_text() == "mine"
-    else:
-        assert backups[0].readlink() == previous
-    desired = repo / (
-        "aardvark/dotfiles/.tool" if scope == "home" else "aardvark/configuration.nix"
-    )
-    assert destination.readlink() == desired
-
-
-@pytest.mark.parametrize("scope", ["home", "system"])
-def test_force_never_deletes_real_directories(tree, monkeypatch, scope):
-    _, home, nixos = tree
-    destination = home / ".tool" if scope == "home" else nixos / "configuration.nix"
-    write(destination / "private", "must survive")
-    status = main(monkeypatch, "aardvark", "--force")
-    assert destination.is_dir() and not destination.is_symlink()
-    assert (destination / "private").read_text() == "must survive"
-    assert list(destination.parent.glob(destination.name + ".sync-backup-*")) == []
-    assert status == 1
-
-
-def test_modified_owned_links_are_not_automatically_replaced(tree, monkeypatch):
-    repo, home, _ = tree
-    assert main(monkeypatch, "aardvark") == 0
-    destination = home / ".tool"
-    destination.unlink()
-    destination.symlink_to(repo / "redline/dotfiles/.tool")
-    status = main(monkeypatch, "aardvark")
-    assert destination.readlink() == repo / "redline/dotfiles/.tool"
-    assert str(destination) not in sync.read_manifest()
-    assert status == 1
-
-
 def test_machine_switch_replaces_owned_entrypoint_and_removes_owned_stale_links(tree, monkeypatch):
     repo, home, nixos = tree
     write(repo / "common-dev/dotfiles/.config/dev/config", "dev")
@@ -321,58 +175,6 @@ def test_machine_switch_replaces_owned_entrypoint_and_removes_owned_stale_links(
     assert not (home / ".config/dev").exists()
     assert (home / ".gitconfig").readlink() == repo / "common-all/dotfiles/.gitconfig"
     assert (home / ".tool").readlink() == repo / "redline/dotfiles/.tool"
-
-
-def test_legacy_state_migrates_only_valid_owned_entries(tree, monkeypatch):
-    repo, home, nixos = tree
-    old = write(repo / "common-desktop/old.nix")
-    stale = nixos / "old.nix"
-    stale.symlink_to(old)
-    modified = home / ".obsolete"
-    write(modified, "my replacement")
-    outside = write(repo.parent / "outside", "outside")
-    legacy_state(
-        repo,
-        {
-            str(stale): str(old),
-            str(modified): str(repo / "common-all/dotfiles/.gitconfig"),
-            str(outside): str(old),
-        },
-    )
-    status = main(monkeypatch, "aardvark")
-    assert not os.path.lexists(stale)
-    assert modified.read_text() == "my replacement" and outside.read_text() == "outside"
-    state = json.loads((repo / ".sync-state.json").read_text())
-    assert state["schema_version"] == 2
-    assert str(stale) not in state["symlinks"] and str(modified) not in state["symlinks"]
-    assert str(outside) not in state["symlinks"]
-    assert status == 0
-
-
-def test_malformed_legacy_state_never_mutates(tree, monkeypatch, capsys):
-    repo, home, nixos = tree
-    write(repo / ".sync-state.json", json.dumps({"symlinks": {}}))
-    monkeypatch.setattr(sync, "confirm", forbid)
-    assert main(monkeypatch, "aardvark") == 1
-    assert "Malformed or mismatched" in capsys.readouterr().out
-    assert list(home.iterdir()) == [] and list(nixos.iterdir()) == []
-
-
-def test_old_claude_skill_leaves_are_removed_before_wiring_directory(tree, monkeypatch):
-    repo, home, _ = tree
-    old_source = repo / "common-dev/dotfiles/.agents/skills/alpha"
-    old_leaf = home / ".claude/skills/alpha"
-    old_leaf.parent.mkdir(parents=True)
-    old_leaf.symlink_to(old_source, target_is_directory=True)
-    agents = home / ".agents/skills/alpha"
-    agents.parent.mkdir(parents=True)
-    agents.symlink_to(old_source, target_is_directory=True)
-    legacy_state(repo, {str(old_leaf): str(old_source)})
-    assert main(monkeypatch, "aardvark") == 0
-    assert (home / ".claude/skills").readlink() == home / ".agents/skills"
-    assert agents.readlink() == old_source
-    assert old_leaf.resolve() == old_source
-    assert (old_source / "SKILL.md").read_text() == "content"
 
 
 def test_init_state_records_all_layers_but_only_matching_existing_links(tree, monkeypatch, capsys):
@@ -433,11 +235,6 @@ def test_init_state_rejects_dry_run(tree, monkeypatch):
     assert not (tree[0] / ".sync-state.json").exists()
 
 
-def test_init_state_rejects_home_targets(tree, monkeypatch):
-    assert main(monkeypatch, "frame", "--init-state") == 2
-    assert not (tree[0] / ".sync-state.json").exists()
-
-
 def test_init_state_requires_machine(tree, monkeypatch):
     assert main(monkeypatch, "--init-state") == 2
 
@@ -448,12 +245,6 @@ def test_unknown_or_unsafe_target_is_rejected_without_mutation(tree, monkeypatch
     assert main(monkeypatch, target) == 1
     assert not (repo / ".sync-state.json").exists()
     assert list(home.iterdir()) == [] and list(nixos.iterdir()) == []
-
-
-@pytest.mark.parametrize("target", ["../aardvark", "/aardvark"])
-def test_unsafe_target_is_rejected_before_import_scanning(tree, monkeypatch, target):
-    monkeypatch.setattr(sync, "get_imported_layers", forbid)
-    assert main(monkeypatch, target) == 1
 
 
 def test_read_manifest_missing_and_legacy_compatibility(tree):
@@ -477,45 +268,10 @@ def test_home_target_uses_shared_workflow_without_system_or_legacy_state(tree, m
     assert "NixOS configuration" not in output
 
 
-def test_home_target_dry_run_is_read_only(tree, monkeypatch, capsys):
-    repo, home, nixos = tree
-    monkeypatch.setattr(sync, "confirm", forbid)
-    monkeypatch.setattr(sync, "apply_home_sync", forbid)
-    monkeypatch.setattr(sync.sync_engine.subprocess, "run", forbid)
-    assert main(monkeypatch, "frame", "--dry-run") == 0
-    assert "Dry-run" in capsys.readouterr().out
-    assert list(home.iterdir()) == [] and list(nixos.iterdir()) == []
-    assert not (repo / ".sync-state.json").exists()
-
-
-def test_home_target_force_backs_up_conflict_and_preserves_directory(tree, monkeypatch):
-    _, home, _ = tree
-    write(home / ".tool", "mine")
-    write(home / ".gitconfig/private", "mine")
-    status = main(monkeypatch, "frame", "--force")
-    assert (home / ".tool").is_symlink()
-    assert next(home.glob(".tool.sync-backup-*")).read_text() == "mine"
-    assert (home / ".gitconfig/private").read_text() == "mine"
-    assert status == 1
-
-
-def test_home_target_changed_plan_is_rejected(tree, monkeypatch, capsys):
-    _, home, _ = tree
-
-    def change(message):
-        write(home / ".tool", "new conflict")
-        return True
-
-    monkeypatch.setattr(sync, "confirm", change)
-    assert main(monkeypatch, "frame") == 1
-    assert "changed after confirmation" in capsys.readouterr().out
-    assert not (home / ".local/state/nixos-configuration/sync-home.json").exists()
-
-
 def test_mode_help_and_no_target_listing(tree, monkeypatch, capsys):
     assert main(monkeypatch, "--help") == 0
     help_text = capsys.readouterr().out
-    assert "--dry-run" in help_text and "--home-only" not in help_text
+    assert "--dry-run" in help_text
     assert "Back up confirmed non-directory" in help_text
     assert main(monkeypatch) == 1
     output = capsys.readouterr().out

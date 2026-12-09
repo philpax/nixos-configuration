@@ -63,19 +63,16 @@ def build_symlink_list(
     targets_root: Path,
     target_dir: Path,
     folder_name: str,
-    allowed_layers: list[str],
     strip_layer_prefix: bool = False,
 ) -> list[tuple[Path, Path]]:
-    """Collect files with legacy sorted-layer ordering and the machine last."""
+    """Collect one layer's files, optionally from its dotfiles directory."""
     if not targets_root.is_dir():
         raise FileNotFoundError(f"Source directory not found: {targets_root}")
     selected = {}
-    for layer in _machine_last(folder_name, sorted(set(allowed_layers))):
-        source_dir = targets_root / layer
-        if strip_layer_prefix:
-            source_dir /= "dotfiles"
-        if not source_dir.is_dir():
-            continue
+    source_dir = targets_root / folder_name
+    if strip_layer_prefix:
+        source_dir /= "dotfiles"
+    if source_dir.is_dir():
         for source in sorted(source_dir.rglob("*")):
             if source.is_symlink() or not source.is_file():
                 continue
@@ -83,7 +80,7 @@ def build_symlink_list(
             if not strip_layer_prefix:
                 if "dotfiles" in relative.parts:
                     continue
-                relative = Path(layer) / relative
+                relative = Path(folder_name) / relative
             elif relative.parts[0].startswith(".agents") or relative.parts[0] == str(
                 CLAUDE_PLUGINS_SUBPATH
             ):
@@ -108,41 +105,14 @@ def build_skill_symlinks(source_dir: Path, target_dir: Path) -> list[tuple[Path,
     return _directory_links(source_dir, target_dir, "SKILL.md")
 
 
-def build_work_skill_symlinks(source_dir: Path, target_dir: Path) -> list[tuple[Path, Path]]:
-    """Link only skills containing the work-account opt-in marker."""
-    return [
-        (destination, source)
-        for destination, source in build_skill_symlinks(source_dir, target_dir)
-        if (source / WORK_COMPATIBLE_MARKER).is_file()
-    ]
-
-
-def build_layered_skill_symlinks(
-    targets_root: Path, target_dir: Path, folder_name: str, allowed_layers: list[str]
-) -> list[tuple[Path, Path]]:
-    selected = {}
-    for layer in _machine_last(folder_name, allowed_layers):
-        selected.update(
-            build_skill_symlinks(
-                targets_root / layer / "dotfiles" / AGENTS_SKILLS_SUBPATH, target_dir
-            )
-        )
-    return sorted(selected.items())
-
-
 def build_layered_plugin_symlinks(
-    targets_root: Path, target_dir: Path, folder_name: str, allowed_layers: list[str]
+    targets_root: Path, target_dir: Path, folder_name: str
 ) -> list[tuple[Path, Path]]:
-    selected = {}
-    for layer in _machine_last(folder_name, allowed_layers):
-        selected.update(
-            _directory_links(
-                targets_root / layer / "dotfiles" / CLAUDE_PLUGINS_SUBPATH,
-                target_dir,
-                ".claude-plugin/plugin.json",
-            )
-        )
-    return sorted(selected.items())
+    return _directory_links(
+        targets_root / folder_name / "dotfiles" / CLAUDE_PLUGINS_SUBPATH,
+        target_dir,
+        ".claude-plugin/plugin.json",
+    )
 
 
 def _absolute_root(path):
@@ -197,18 +167,18 @@ def collect_links(
         selected[destination] = source
 
     for layer in layers:
-        for destination, source in build_symlink_list(repo, home, layer, [], True):
+        for destination, source in build_symlink_list(repo, home, layer, True):
             add(destination, source)
         for destination, source in build_skill_symlinks(
             repo / layer / "dotfiles" / AGENTS_SKILLS_SUBPATH, home / AGENTS_SKILLS_SUBPATH
         ):
             add(destination, source)
         for destination, source in build_layered_plugin_symlinks(
-            repo, home / ".local/share/claude-plugins", layer, []
+            repo, home / ".local/share/claude-plugins", layer
         ):
             add(destination, source)
         if system is not None:
-            for destination, source in build_symlink_list(repo, system, layer, []):
+            for destination, source in build_symlink_list(repo, system, layer):
                 add(destination, source)
 
     # Opt-in follows the winning personal skill, never a shadowed shared skill.
@@ -457,7 +427,7 @@ def _action_note(action):
     return _ACTION_NOTES.get(action, f" [{action}]")
 
 
-def describe_sync_plan(plan, *, extra_sections=(), footer=()) -> str:
+def describe_sync_plan(plan, *, footer=()) -> str:
     """Render all destinations with one grouped view, including preserved paths."""
     imported = [str(layer) for layer in _get(plan, "layers", ()) if layer != _get(plan, "target")]
     lines = [f"{bold('Imported layers:')} {cyan(' '.join(imported) or 'none')}", ""]
@@ -514,7 +484,6 @@ def describe_sync_plan(plan, *, extra_sections=(), footer=()) -> str:
             inventory[title], key=lambda group: (not group.startswith("common-"), group)
         ):
             sections.append(Section(title, tuple(inventory[title][group]), group))
-    sections.extend(extra_sections)
     lines.extend(_render_sections(sections, plan, tree=True))
     lines.extend(
         _render_sections(

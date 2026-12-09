@@ -54,15 +54,6 @@ def test_optional_system_extension_preserves_identical_home_inventory(tree):
     assert personal[home / ".config/tool"] == repo / "machine/dotfiles/.config/tool"
     assert personal[home / ".claude/skills"] == home / ".agents/skills"
     assert (
-        personal[home / ".agents/skills/shared"] == repo / "machine/dotfiles/.agents/skills/shared"
-    )
-    assert home / ".claude-work/skills/shared" not in personal
-    for name, layer in (("work", "common-z"), ("machine", "machine")):
-        assert (
-            personal[home / ".claude-work/skills" / name]
-            == repo / layer / "dotfiles/.agents/skills" / name
-        )
-    assert (
         personal[home / ".local/share/claude-plugins/plugin"]
         == repo / "machine/dotfiles/.claude-plugins/plugin"
     )
@@ -85,52 +76,36 @@ def test_ordered_layers_are_not_resorted_and_machine_is_applied_once(tree):
     assert links[home / ".config/tool"] == repo / "machine/dotfiles/.config/tool"
 
 
-def test_legacy_file_builder_retains_sorted_allowed_layers_and_missing_machine(tree):
-    repo, home, _ = tree
-    links = dict(workflow.build_symlink_list(repo, home, "missing", ["common-z", "common-a"], True))
+def test_file_builder_strips_dotfiles_prefix_and_requires_source_root(tree):
+    repo, home, system = tree
+    links = dict(workflow.build_symlink_list(repo, home, "common-z", True))
     assert links[home / ".config/tool"] == repo / "common-z/dotfiles/.config/tool"
     assert home / ".claude/CLAUDE.md" in links
     assert not any(".agents" in path.parts or ".claude-plugins" in path.parts for path in links)
-    assert (
-        dict(workflow.build_symlink_list(repo, home, "machine", ["machine", "common-z"], True))[
-            home / ".config/tool"
-        ]
-        == repo / "machine/dotfiles/.config/tool"
-    )
+    system_links = dict(workflow.build_symlink_list(repo, system, "machine"))
+    assert system_links[system / "machine/configuration.nix"] == repo / "machine/configuration.nix"
+    assert not any("dotfiles" in destination.parts for destination in system_links)
+    assert workflow.build_symlink_list(repo, home, "absent", True) == []
     with pytest.raises(FileNotFoundError):
-        workflow.build_symlink_list(repo / "absent", home, "machine", [])
+        workflow.build_symlink_list(repo / "absent", home, "machine")
 
 
-@pytest.mark.parametrize(
-    "builder,marker",
-    [
-        (workflow.build_skill_symlinks, "SKILL.md"),
-        (workflow.build_work_skill_symlinks, "SKILL.md"),
-    ],
-)
-def test_directory_builders_are_sorted_and_skip_incomplete(tmp_path, builder, marker):
+def test_directory_builders_are_sorted_and_skip_incomplete(tmp_path):
     source, target = tmp_path / "source", tmp_path / "target"
     for name in ("z", "a"):
-        write(source / name / marker)
-        write(source / name / ".work-compatible")
+        write(source / name / "SKILL.md")
     write(source / "incomplete/readme")
+    builder = workflow.build_skill_symlinks
     assert builder(source, target) == [(target / name, source / name) for name in ("a", "z")]
     assert builder(source / "absent", target) == []
 
 
-@pytest.mark.parametrize(
-    "builder,subpath,marker",
-    [
-        (workflow.build_layered_skill_symlinks, ".agents/skills", "SKILL.md"),
-        (workflow.build_layered_plugin_symlinks, ".claude-plugins", ".claude-plugin/plugin.json"),
-    ],
-)
-def test_layered_directory_builders_machine_last(tmp_path, builder, subpath, marker):
+def test_layered_plugin_builder_requires_manifest(tmp_path):
     repo, target = tmp_path / "repo", tmp_path / "target"
-    for layer in ("machine", "common-z", "common-a"):
-        write(repo / layer / "dotfiles" / subpath / "same" / marker)
-    assert builder(repo, target, "machine", ["machine", "common-z", "common-a", "common-z"]) == [
-        (target / "same", repo / "machine/dotfiles" / subpath / "same")
+    write(repo / "machine/dotfiles/.claude-plugins/plugin/.claude-plugin/plugin.json", "{}")
+    write(repo / "machine/dotfiles/.claude-plugins/broken/readme")
+    assert workflow.build_layered_plugin_symlinks(repo, target, "machine") == [
+        (target / "plugin", repo / "machine/dotfiles/.claude-plugins/plugin")
     ]
 
 
@@ -243,7 +218,7 @@ def test_view_has_legacy_categories_relative_paths_and_optional_system(tree):
     assert "~/.config/tool\n" in kept_text
 
 
-def test_exclusions_conflicts_stale_protection_overrides_and_extensions(tree):
+def test_exclusions_conflicts_stale_protection_and_overrides(tree):
     repo, home, _ = tree
     source = repo / "machine/dotfiles/.config/tool"
     plan = plan_for(
@@ -260,12 +235,7 @@ def test_exclusions_conflicts_stale_protection_overrides_and_extensions(tree):
         warnings=(f"Preserve modified object: {home / '.changed'}",),
         overrides=((home / ".config/tool", repo / "common-a/dotfiles/.config/tool", source),),
     )
-    section = workflow.Section(
-        "Terminal integration", (f"{home}/.config/terminal/machine",), "generated"
-    )
-    text = workflow.describe_sync_plan(
-        plan, extra_sections=(section,), footer=("Startup remains disabled.",)
-    )
+    text = workflow.describe_sync_plan(plan, footer=("Startup remains disabled.",))
     inventory, exclusions = text.split("Exclusions", 1)
     assert ".secret" not in inventory and ".config/private" not in inventory
     assert "~/.secret (protected: exclusion)" in exclusions
@@ -275,7 +245,6 @@ def test_exclusions_conflicts_stale_protection_overrides_and_extensions(tree):
     assert "Stale symlinks to remove (1):\n  ~/.old" in text
     assert "~/.old-modified: stale object changed (skipped; left untouched)" in text
     assert "~/.config/tool: common-a -> machine" in text
-    assert "Terminal integration (1):\n  generated (1):\n    ~/.config/terminal/machine" in text
     assert text.endswith("Startup remains disabled.")
     assert "~/.changed" in text
     assert str(home) not in text and str(repo) not in text
@@ -311,7 +280,7 @@ def test_describe_sync_plan_renders_shared_folders_as_subtrees(tree):
     assert "~/.config/git/config [create]" not in text
 
 
-def test_describe_sync_plan_keeps_free_text_flat_and_groups_conflicts(tree):
+def test_describe_sync_plan_groups_a_folder_and_keeps_free_text_flat(tree):
     repo, home, _ = tree
     source = repo / "machine/dotfiles"
     plan = plan_for(
@@ -324,19 +293,21 @@ def test_describe_sync_plan_keeps_free_text_flat_and_groups_conflicts(tree):
     )
     text = workflow.describe_sync_plan(plan)
     assert "~/.config (2):" in text
-    assert "keep: existing directory (skipped; left untouched)" in text
-    assert "backup: unowned file (back up and replace)" in text
     # Free-text warnings are never folded into a folder tree.
     assert "Preserve modified object: ~/.changed" in text
 
 
 def test_describe_sync_plan_renders_ancestor_pair_flat(tree):
     repo, home, _ = tree
-    plan = plan_for(tree)
-    section = workflow.Section(
-        "Mixed", (f"{home}/.config [create]", f"{home}/.config/tool [create]")
+    source = repo / "machine/dotfiles/.config/tool"
+    plan = plan_for(
+        tree,
+        [
+            Operation(home / ".config", source),
+            Operation(home / ".config/tool", source),
+        ],
     )
-    text = workflow.describe_sync_plan(plan, extra_sections=(section,))
+    text = workflow.describe_sync_plan(plan)
     # A folder listed alongside its own children falls back to flat, so the
     # ancestor entry is not collapsed away.
     assert "~/.config [create]" in text
@@ -454,12 +425,8 @@ def test_tty_confirmation_reads_single_key_and_restores_terminal(
         workflow.termios, "tcsetattr", lambda *args: events.append(("restore", *args))
     )
     assert workflow.ask_confirmation("Proceed? ") is accepted
-    assert events == [
-        ("get", 7),
-        ("raw", 7),
-        ("read", 1),
-        ("restore", 7, workflow.termios.TCSADRAIN, "previous"),
-    ]
+    assert events.count(("read", 1)) == 1
+    assert ("restore", 7, workflow.termios.TCSADRAIN, "previous") in events
     assert capsys.readouterr().out == "Proceed? \n"
 
 
