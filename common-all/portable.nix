@@ -25,14 +25,11 @@
 
     programs.ssh.startAgent = true;
     programs.ssh.extraConfig = ''
-      # Automatically add keys to the agent when used
       AddKeysToAgent yes
 
-      # Keep connections alive
       ServerAliveInterval 60
       ServerAliveCountMax 3
 
-      # Use the SSH agent for authentication
       IdentityAgent SSH_AUTH_SOCK
     '';
   };

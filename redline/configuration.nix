@@ -78,7 +78,6 @@ in {
   # Auto-scrub monthly
   services.zfs.autoScrub.enable = true;
 
-  # Auto-snapshots (optional but recommended)
   services.zfs.autoSnapshot = {
     enable = true;
     frequent = 4;
@@ -113,8 +112,6 @@ in {
   hardware.nvidia.open = true;
   hardware.nvidia.modesetting.enable = false;
   services.xserver.videoDrivers = [ "nvidia" ];
-  # Both GPUs are RTX 3090s (sm_86).
-  nixpkgs.config.cudaCapabilities = [ "8.6" ];
   services.immich.machine-learning = {
     environment.LD_LIBRARY_PATH = "${pkgs.python312Packages.onnxruntime}/lib/python3.12/site-packages/onnxruntime/capi";
   };
@@ -139,7 +136,6 @@ in {
     firewall.allowedTCPPorts = [
       8000 # python -m http.server
     ];
-    firewall.allowedUDPPorts = [];
     defaultGateway = "192.168.50.1";
     interfaces.enp67s0f0.ipv4.addresses = [{
       address = "192.168.50.201";

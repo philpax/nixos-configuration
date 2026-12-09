@@ -6,7 +6,6 @@ let
   # Shared datasource reference. Matches the uid provisioned in grafana.nix.
   ds = { type = "prometheus"; uid = "prometheus"; };
 
-  # Build a single Prometheus query target.
   mkTarget = refId: expr: legend: {
     datasource = ds;
     editorMode = "code";

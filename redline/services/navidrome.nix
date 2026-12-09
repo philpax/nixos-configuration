@@ -204,6 +204,5 @@ in
     };
   };
 
-  # Navidrome port
   networking.firewall.allowedTCPPorts = [ 4533 ];
 }

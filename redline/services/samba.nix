@@ -3,7 +3,6 @@
 let
   folders = import ../folders.nix;
 
-  # Define shares with their names, paths, and comments
   shares = [
     { name = "backup"; path = folders.backup; }
     { name = "datasets"; path = folders.datasets; }
@@ -18,7 +17,6 @@ let
     { name = "written"; path = folders.written; }
   ];
 
-  # Function to create share configuration with music_inbox permissions
   createShare = share: {
     ${share.name} = {
       path = share.path;
@@ -31,7 +29,6 @@ let
     };
   };
 
-  # Generate all share configurations
   shareConfigs = builtins.foldl' (acc: share: acc // (createShare share)) {} shares;
 in
 {
@@ -45,7 +42,6 @@ in
         "map to guest" = "Bad User";
         "guest account" = "nobody";
         "security" = "user";
-        # Disable printing services
         "load printers" = "no";
         "printing" = "bsd";
         "printcap name" = "/dev/null";
@@ -53,7 +49,6 @@ in
     } // shareConfigs;
   };
 
-  # Samba ports
   networking.firewall.allowedTCPPorts = [ 139 445 ];
   networking.firewall.allowedUDPPorts = [ 137 138 ];
 }

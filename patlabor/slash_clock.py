@@ -126,8 +126,6 @@ class Slash:
         buf[1 : 1 + len(cmd)] = bytes(cmd)
         fcntl.ioctl(self.fd, self.HIDIOCSFEATURE, buf)
 
-    # Building blocks.
-
     def select(self, record: int) -> None:
         self.send(self.CMD_SELECT, 0x02, 0x01, 0x08, record)
 
@@ -139,8 +137,6 @@ class Slash:
 
     def set_flag(self, flag: int, on: bool) -> None:
         self.send(self.CMD_FLAG, flag, 0x00, 0x01, 0x00 if on else 0x80)
-
-    # Operations.
 
     def enable(self, on: bool) -> None:
         self.set_flag(self.FLAG_ENABLED, on)

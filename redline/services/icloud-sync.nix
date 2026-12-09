@@ -3,25 +3,21 @@
 let
   folders = import ../folders.nix;
 
-  # Configuration
   icloudDir = folders.photos_icloud;
   username = "me@philpax.me";
   serviceUser = "icloudpd";
   serviceGroup = "icloudpd";
 
-  # Create the iCloud sync script
   icloudSyncScript = pkgs.writeShellScript "icloud-sync" ''
     set -euo pipefail
 
     echo "Starting iCloud sync process"
 
-    # Create the iCloud directory if it doesn't exist
     if ! mkdir -p "${icloudDir}"; then
         echo "ERROR: Failed to create iCloud directory ${icloudDir}"
         exit 1
     fi
 
-    # Run icloudpd
     echo "Running icloudpd sync..."
     if ! ${pkgs.icloudpd}/bin/icloudpd \
         --directory "${icloudDir}" \
@@ -34,7 +30,6 @@ let
   '';
 
 in {
-  # Create the icloudpd user
   users.users.${serviceUser} = {
     isSystemUser = true;
     group = serviceGroup;
@@ -45,7 +40,6 @@ in {
 
   users.groups.${serviceGroup} = {};
 
-  # Create the systemd service
   systemd.services.icloud-sync = {
     description = "iCloud Photo Sync Service";
     after = [ "multi-user.target" ];
@@ -65,7 +59,6 @@ in {
       User = serviceUser;
       Group = serviceGroup;
 
-      # Security settings
       PrivateTmp = true;
       ProtectSystem = "strict";
       ReadWritePaths = [
@@ -78,19 +71,16 @@ in {
       # Timeout after 2 hours (iCloud sync can take a while)
       TimeoutStartSec = "2h";
 
-      # Logging
       StandardOutput = "journal";
       StandardError = "journal";
     };
   };
 
-  # Create the systemd timer for daily execution
   systemd.timers.icloud-sync = {
     description = "Daily iCloud Photo Sync Timer";
     wantedBy = [ "timers.target" ];
 
     timerConfig = {
-      # Run every day at 6 AM
       OnCalendar = "daily";
       # If the system was off, run as soon as possible
       Persistent = true;
@@ -98,13 +88,11 @@ in {
       RandomizedDelaySec = "30m";
     };
 
-    # This links the timer to the service
     unitConfig = {
       Requires = "icloud-sync.service";
     };
   };
 
-  # Create a global command to run the iCloud sync manually
   environment.systemPackages = [
     (pkgs.writeShellScriptBin "icloud-auth" ''
       if [ "$(id -u)" -ne 0 ]; then
@@ -116,7 +104,6 @@ in {
       echo "You will be prompted for your password and 2FA code."
       echo
 
-      # Run icloudpd auth interactively as the icloudpd user
       sudo -u ${serviceUser} ${pkgs.icloudpd}/bin/icloudpd \
         --username "${username}" \
         --directory "${icloudDir}" \
@@ -142,7 +129,6 @@ in {
       echo "=== iCloud Sync Status ==="
       echo
 
-      # Show if service is currently running
       if systemctl is-active --quiet icloud-sync.service; then
           echo "🔄 Service is currently RUNNING"
       elif systemctl is-failed --quiet icloud-sync.service; then
@@ -170,6 +156,5 @@ in {
   ];
 
 
-  # Enable the timer by default
   systemd.timers.icloud-sync.enable = true;
 }

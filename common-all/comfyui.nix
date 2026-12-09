@@ -27,43 +27,32 @@ in
 
       cd "$COMFYUI_DIR"
 
-      # Configure Git to trust this directory
       ${pkgs.git}/bin/git config --global --add safe.directory "$COMFYUI_DIR"
 
-      # Pull latest changes
       ${pkgs.git}/bin/git fetch origin
       ${pkgs.git}/bin/git pull origin master
 
-      # Remove old image if it exists
       if podman image exists ${image}; then
         echo "Removing old ComfyUI image..."
         podman rmi ${image}
       fi
 
-      # Create temporary Dockerfile
       cat << EOF > /tmp/Dockerfile
       FROM ${baseImage}
 
-      # Install dependencies
       RUN apt-get update && apt-get install -y git libgl1 libglib2.0-0
 
-      # Set up workspace
       WORKDIR /workspace
 
-      # Copy requirements.txt
       COPY requirements.txt .
 
-      # Install Python dependencies
       RUN pip install --break-system-packages -r requirements.txt
 
-      # Set entrypoint
       ENTRYPOINT ["python", "main.py", "--listen", "--enable-cors-header"]
       EOF
 
-      # Build the image
       podman build -t ${image} -f /tmp/Dockerfile .
 
-      # Clean up
       rm /tmp/Dockerfile
 
       echo "ComfyUI Podman image rebuilt successfully!"
@@ -79,7 +68,6 @@ in
       COMFYUI_DIR="${comfyuiDir}"
       cd "$COMFYUI_DIR"
 
-      # Check if image exists
       if ! podman image exists ${image}; then
         echo "Error: ComfyUI Podman image not found. Please run 'comfyui-rebuild' first."
         exit 1

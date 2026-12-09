@@ -1,4 +1,3 @@
-# Custom greeting with useful system info
 function fish_greeting
     set_color bryellow
     echo -n (date "+%a %d %b %H:%M")
@@ -27,16 +26,12 @@ end
 
 set -x COLORTERM truecolor
 
-# Add cargo to PATH
 fish_add_path $HOME/.cargo/bin
 
-# Set default editor
 set -gx EDITOR hx
 
-# Initialize direnv
 direnv hook fish | source
 
-# Use fish in nix-shell
 any-nix-shell fish | source
 
 # Tailscale exit node configuration (the variable itself lives in
@@ -44,7 +39,6 @@ any-nix-shell fish | source
 alias ts-exit-on "sudo tailscale set --exit-node=$TAILSCALE_EXIT_NODE"
 alias ts-exit-off 'sudo tailscale set --exit-node='
 
-# Git aliases (oh-my-zsh style)
 alias ga 'git add'
 alias gaa 'git add --all'
 alias gap 'git add -p'
@@ -83,7 +77,6 @@ function dlretry --argument-names url filename
         return 1
     end
 
-    # Default filename from URL if not provided
     if test -z "$filename"
         set filename (basename "$url" | string replace -r '\?.*' '')
     end
@@ -104,12 +97,10 @@ function dlretry --argument-names url filename
     end
 end
 
-# Other miscellaneous aliases
 alias clauded 'claude --dangerously-skip-permissions'
 alias claudeumansd 'ANTHROPIC_AUTH_TOKEN=(head -1 ~/.tokens/umans-token) ANTHROPIC_BASE_URL="https://api.code.umans.ai" claude --dangerously-skip-permissions'
 alias claudew 'CLAUDE_CONFIG_DIR=~/.claude-work claude'
 alias claudewd 'CLAUDE_CONFIG_DIR=~/.claude-work claude --dangerously-skip-permissions'
 
-# Initialize zoxide
 zoxide init fish | source
 export PATH="$HOME/.local/bin:$PATH"

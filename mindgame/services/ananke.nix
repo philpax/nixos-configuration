@@ -19,7 +19,6 @@ let
 
   ggufDir = "${home}/ai/gguf";
 
-  # Where ninfer's artifacts land inside the container.
   artifactsIn = "/artifacts";
 
   images = {

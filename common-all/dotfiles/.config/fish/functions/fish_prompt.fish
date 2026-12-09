@@ -6,7 +6,6 @@ function fish_prompt --description 'Write out the prompt'
     set -lx __fish_last_status $status # Export for __fish_print_pipestatus.
     set -l normal (set_color normal)
 
-    # Nix shell indicator
     set -l nix_shell_info
     if test -n "$IN_NIX_SHELL"
         set nix_shell_info (set_color brmagenta)"(nix) "$normal
@@ -35,7 +34,6 @@ function fish_prompt --description 'Write out the prompt'
     end
     set -l host_color (printf "%02x%02x%02x" (math "round(($r + $m) * 255)") (math "round(($g + $m) * 255)") (math "round(($b + $m) * 255)"))
 
-    # Color the prompt differently when we're root
     set -l color_cwd $fish_color_cwd
     set -l suffix '>'
     if functions -q fish_is_root_user; and fish_is_root_user
