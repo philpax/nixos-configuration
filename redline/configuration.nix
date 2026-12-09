@@ -7,6 +7,7 @@ in {
     [
       ../common-all/configuration.nix
       ../common-ai/configuration.nix
+      ../common-desktop/nvidia.nix
       ../common-dev/programs/development.nix
       ./ssd0.nix
       (import ./ai { inherit config pkgs; })
@@ -109,10 +110,8 @@ in {
 
   hardware.graphics.enable = true;
   hardware.graphics.enable32Bit = true;
-  hardware.nvidia.package = config.boot.kernelPackages.nvidiaPackages.latest;
   hardware.nvidia.open = true;
   hardware.nvidia.modesetting.enable = false;
-  hardware.nvidia-container-toolkit.enable = true;
   services.xserver.videoDrivers = [ "nvidia" ];
   # Both GPUs are RTX 3090s (sm_86).
   nixpkgs.config.cudaCapabilities = [ "8.6" ];

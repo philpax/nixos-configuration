@@ -82,7 +82,6 @@
     enable = true;
     defaultNetwork.settings.dns_enabled = true;
   };
-  hardware.nvidia-container-toolkit.enable = true;
 
   # RTX 5090 (Blackwell, sm_120).
   ai.cudaCapabilities = [ "12.0" ];
