@@ -7,10 +7,12 @@ import os
 from pathlib import Path
 
 import pytest
+from helpers import read_manifest
 
 import home_sync
 import sync
 import sync_engine
+import sync_workflow
 
 FRAME_EXCLUSIONS = tuple(
     json.loads((Path(__file__).resolve().parents[1] / "frame/sync.json").read_text())["exclusions"]
@@ -87,7 +89,8 @@ def main_home(tree, monkeypatch, *arguments, confirm=True):
     repo, home = tree
     monkeypatch.setattr(sync, "TARGETS_ROOT", repo)
     monkeypatch.setattr(sync, "DOTFILES_TARGET", home)
-    monkeypatch.setattr(sync, "confirm", confirm if callable(confirm) else lambda message: confirm)
+    responder = confirm if callable(confirm) else lambda input_fn=None: confirm
+    monkeypatch.setattr(sync_workflow, "ask_confirmation", responder)
     for name in ("_init_state", "get_imported_layers"):
         monkeypatch.setattr(sync, name, forbid)
     monkeypatch.setattr(sync_engine.subprocess, "Popen", forbid)
@@ -187,7 +190,7 @@ def test_home_sync_protected_paths(tree, monkeypatch, relative):
     main_home(tree, monkeypatch, "--force")
     assert destination.is_symlink()
     assert destination.readlink() == source
-    assert str(destination) not in sync.read_manifest(state)
+    assert str(destination) not in read_manifest(state)
     source.unlink()
     main_home(tree, monkeypatch)
     assert destination.is_symlink()
@@ -231,10 +234,10 @@ def test_declared_credentials_follow_shared_ownership_rules(tree, relative):
     first = plan(tree)
     assert dict(first.symlinks)[destination] == source
     assert next(op.action for op in first.operations if op.destination == destination) == "create"
-    result = home_sync.apply_home_sync(first, confirmed=True)
+    result = sync_engine.apply_sync(first, confirmed=True)
     assert result.complete and not result.warnings
     assert destination.readlink() == source
-    assert sync.read_manifest(first.state_path)[str(destination)] == str(source)
+    assert read_manifest(first.state_path)[str(destination)] == str(source)
     assert (
         next(op.action for op in plan(tree).operations if op.destination == destination) == "keep"
     )
@@ -242,7 +245,7 @@ def test_declared_credentials_follow_shared_ownership_rules(tree, relative):
     replacement = put(repo / "frame/dotfiles" / relative, "synthetic-frame-override")
     update = plan(tree)
     assert next(op.action for op in update.operations if op.destination == destination) == "replace"
-    home_sync.apply_home_sync(update, confirmed=True)
+    sync_engine.apply_sync(update, confirmed=True)
     assert destination.readlink() == replacement
 
     modified = put(home / "user-credential", "synthetic-user-credential")
@@ -250,9 +253,9 @@ def test_declared_credentials_follow_shared_ownership_rules(tree, relative):
     destination.symlink_to(modified)
     conflict = plan(tree)
     assert next(op.action for op in conflict.operations if op.destination == destination) == "skip"
-    home_sync.apply_home_sync(conflict, confirmed=True)
+    sync_engine.apply_sync(conflict, confirmed=True)
     assert destination.readlink() == modified
-    assert str(destination) not in sync.read_manifest(first.state_path)
+    assert str(destination) not in read_manifest(first.state_path)
 
 
 @pytest.mark.parametrize(
@@ -265,7 +268,7 @@ def test_declared_credentials_preserve_existing_unowned_files(tree, relative):
     proposal = plan(tree)
     operation = next(op for op in proposal.operations if op.destination == destination)
     assert operation.action == "skip" and operation.conflict
-    home_sync.apply_home_sync(proposal, confirmed=True)
+    sync_engine.apply_sync(proposal, confirmed=True)
     assert not destination.is_symlink()
     assert destination.read_text() == "synthetic-existing-credential"
 
@@ -279,7 +282,7 @@ def test_ancestor_exclusion_covers_descendants_in_selection_and_stale(tree):
     destination.symlink_to(source)
     write_state(tree, {destination: source})
     source.unlink()
-    home_sync.apply_home_sync(plan(tree), confirmed=True)
+    sync_engine.apply_sync(plan(tree), confirmed=True)
     assert destination.is_symlink()
 
 
@@ -290,20 +293,20 @@ def test_home_sync_state_isolation(tree):
         json.dumps({"symlinks": {"/etc/nixos/configuration.nix": "poison"}}),
     )
     legacy = (repo / ".sync-state.json").read_bytes()
-    home_sync.apply_home_sync(plan(tree), confirmed=True)
+    sync_engine.apply_sync(plan(tree), confirmed=True)
     state_path = home / ".local/state/nixos-configuration/sync-home.json"
-    full, _ = home_sync.read_home_state(state_path, home=home, repo=repo)
+    full, _ = sync_engine.read_state(state_path, home=home, repo=repo)
     assert full["mode"] == "sync"
     assert full["schema_version"] == 2
     assert full["roots"] == []
     assert full["home"] == str(home)
     assert full["repo"] == str(repo)
-    assert sync.read_manifest(state_path) == full["symlinks"]
+    assert read_manifest(state_path) == full["symlinks"]
     assert (repo / ".sync-state.json").read_bytes() == legacy
     custom = home / "custom/state.json"
     custom_plan = plan(tree, state_path=custom)
     assert custom_plan.state_path == custom
-    home_sync.apply_home_sync(custom_plan, confirmed=True)
+    sync_engine.apply_sync(custom_plan, confirmed=True)
     assert custom.exists()
 
 
@@ -327,10 +330,10 @@ def test_home_sync_rejects_outside_and_symlink_escape(tree, tmp_path):
     proposal = plan(tree)
     assert len(proposal.warnings) == 5
     assert any(op.protection == "unsafe parent" for op in proposal.operations)
-    home_sync.apply_home_sync(proposal, confirmed=True)
+    sync_engine.apply_sync(proposal, confirmed=True)
     assert escaped.read_text() == "keep"
     assert not (outside / "tool").exists()
-    assert sync.read_manifest(state) == {str(home / ".claude/skills"): str(home / ".agents/skills")}
+    assert read_manifest(state) == {str(home / ".claude/skills"): str(home / ".agents/skills")}
 
 
 @pytest.mark.parametrize("kind", ["state-parent", "state-file", "lock-file"])
@@ -361,8 +364,7 @@ def test_home_dry_run_no_mutation(tree, monkeypatch, capsys):
     put(repo / "common-all/dotfiles/.config/tool")
     put(home / ".config/tool", "conflict")
     before = snapshot(home)
-    monkeypatch.setattr(sync, "confirm", forbid)
-    # main_home sets confirmation, so replace it with a sentinel that fails only on invocation.
+    # The helper's confirmation sentinel fails the test if a dry-run prompts.
     main_home(tree, monkeypatch, "--dry-run", confirm=forbid)
     assert snapshot(home) == before
     assert "unowned or modified object" in capsys.readouterr().out
@@ -381,7 +383,7 @@ def test_home_dry_run_existing_state_is_read_only(tree, monkeypatch):
 
 def test_confirmation_required_and_decline_writes_nothing(tree, monkeypatch):
     with pytest.raises(ValueError, match="confirmation"):
-        home_sync.apply_home_sync(plan(tree))
+        sync_engine.apply_sync(plan(tree))
     main_home(tree, monkeypatch, confirm=False)
     assert snapshot(tree[1]) == {}
 
@@ -398,12 +400,12 @@ def test_home_resync_owned_stale_only(tree):
     real.unlink()
     real.write_text("user data")
     proposal = plan(tree)
-    home_sync.apply_home_sync(proposal, confirmed=True)
+    sync_engine.apply_sync(proposal, confirmed=True)
     assert not old.is_symlink()
     assert changed.readlink() == repo / "different"
     assert real.read_text() == "user data"
-    assert str(changed) not in sync.read_manifest(proposal.state_path)
-    assert str(real) not in sync.read_manifest(proposal.state_path)
+    assert str(changed) not in read_manifest(proposal.state_path)
+    assert str(real) not in read_manifest(proposal.state_path)
 
 
 @pytest.mark.parametrize("owned", [False, True])
@@ -417,9 +419,9 @@ def test_home_selected_modified_or_unowned_symlink_survives(tree, owned):
         write_state(tree, {destination: desired})
     proposal = plan(tree)
     assert next(op for op in proposal.operations if op.destination == destination).conflict
-    home_sync.apply_home_sync(proposal, confirmed=True)
+    sync_engine.apply_sync(proposal, confirmed=True)
     assert destination.readlink() == old
-    assert str(destination) not in sync.read_manifest(proposal.state_path)
+    assert str(destination) not in read_manifest(proposal.state_path)
 
 
 def test_owned_source_change_and_desired_noop(tree):
@@ -433,12 +435,12 @@ def test_owned_source_change_and_desired_noop(tree):
     assert (
         next(op for op in proposal.operations if op.destination == destination).action == "replace"
     )
-    home_sync.apply_home_sync(proposal, confirmed=True)
+    sync_engine.apply_sync(proposal, confirmed=True)
     assert destination.readlink() == desired
     again = plan(tree)
     assert next(op for op in again.operations if op.destination == destination).action == "keep"
-    home_sync.apply_home_sync(again, confirmed=True)
-    assert sync.read_manifest(again.state_path)[str(destination)] == str(desired)
+    sync_engine.apply_sync(again, confirmed=True)
+    assert read_manifest(again.state_path)[str(destination)] == str(desired)
 
 
 def test_selected_dangling_owned_link_is_conflict(tree):
@@ -449,7 +451,7 @@ def test_selected_dangling_owned_link_is_conflict(tree):
     write_state(tree, {home / "tool": old})
     proposal = plan(tree)
     assert next(op for op in proposal.operations if op.destination == home / "tool").conflict
-    home_sync.apply_home_sync(proposal, confirmed=True)
+    sync_engine.apply_sync(proposal, confirmed=True)
     assert (home / "tool").readlink() == old
 
 
@@ -472,12 +474,12 @@ def test_home_failure_second_link_records_progress_and_retains_unvisited(tree, m
     with monkeypatch.context() as patch:
         patch.setattr(sync_engine.os, "symlink", fail_second)
         with pytest.raises(OSError, match="second link"):
-            home_sync.apply_home_sync(proposal, confirmed=True)
-    manifest = sync.read_manifest(proposal.state_path)
+            sync_engine.apply_sync(proposal, confirmed=True)
+    manifest = read_manifest(proposal.state_path)
     assert manifest[str(home / "a")] == str(repo / "common-all/dotfiles/a")
     assert manifest[str(home / "c")] == str(old)
     assert str(home / "b") not in manifest
-    home_sync.apply_home_sync(plan(tree), confirmed=True)
+    sync_engine.apply_sync(plan(tree), confirmed=True)
     assert (home / "b").is_symlink()
     assert (home / "c").readlink() == repo / "common-all/dotfiles/c"
 
@@ -489,12 +491,12 @@ def test_changed_object_and_parent_after_plan_preserved(tree, tmp_path):
     outside = tmp_path / "outside"
     outside.mkdir()
     (home / ".config").symlink_to(outside)
-    home_sync.apply_home_sync(proposal, confirmed=True)
+    sync_engine.apply_sync(proposal, confirmed=True)
     assert snapshot(outside) == {}
     (home / ".config").unlink()
     proposal = plan(tree)
     put(home / ".config/tool", "user data")
-    result = home_sync.apply_home_sync(proposal, confirmed=True)
+    result = sync_engine.apply_sync(proposal, confirmed=True)
     assert (home / ".config/tool").read_text() == "user data"
     assert result.warnings
 
@@ -511,9 +513,9 @@ def test_empty_selected_set_still_removes_stale_and_saves_state(tree):
     write_state(tree, {home / "old": source})
     proposal = plan(tree)
     assert proposal.symlinks == []
-    home_sync.apply_home_sync(proposal, confirmed=True)
+    sync_engine.apply_sync(proposal, confirmed=True)
     assert not (home / "old").exists()
-    assert sync.read_manifest(proposal.state_path) == {}
+    assert read_manifest(proposal.state_path) == {}
 
 
 def test_first_sync_removes_old_cc_leaves_without_touching_agents_tree(tree):
@@ -526,15 +528,15 @@ def test_first_sync_removes_old_cc_leaves_without_touching_agents_tree(tree):
     write_state(tree, {old: old_source})
     proposal = plan(tree)
     assert proposal.operations[0].action == "remove"
-    home_sync.apply_home_sync(proposal, confirmed=True)
+    sync_engine.apply_sync(proposal, confirmed=True)
     assert (home / ".claude/skills").readlink() == home / ".agents/skills"
     assert (home / ".agents/skills/example").readlink() == source
     assert (source / "SKILL.md").read_text() == "fixture"
     # A poisonous old leaf beneath the new wiring cannot resolve into the repository.
-    state = sync.read_manifest(proposal.state_path)
+    state = read_manifest(proposal.state_path)
     state[str(old / "SKILL.md")] = str(source / "SKILL.md")
     write_state(tree, state)
-    home_sync.apply_home_sync(plan(tree), confirmed=True)
+    sync_engine.apply_sync(plan(tree), confirmed=True)
     assert (source / "SKILL.md").exists()
     assert (home / ".agents/skills/example").is_symlink()
 

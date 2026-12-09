@@ -17,10 +17,12 @@ from contextlib import nullcontext
 from dataclasses import dataclass, fields, is_dataclass
 from pathlib import Path
 
+from sync_engine import NAME_RE
+
 AGENTS_SKILLS_SUBPATH = Path(".agents/skills")
 CLAUDE_PLUGINS_SUBPATH = Path(".claude-plugins")
 WORK_COMPATIBLE_MARKER = ".work-compatible"
-_NAME_RE = re.compile(r"[a-z][a-z0-9-]*\Z")
+CONFIRM_PROMPT = "Are these changes OK? (y/n) "
 
 
 def _color_enabled() -> bool:
@@ -120,7 +122,7 @@ def _absolute_root(path):
 
 
 def _validate_layer(repo, name):
-    if not isinstance(name, str) or not _NAME_RE.fullmatch(name):
+    if not isinstance(name, str) or not NAME_RE.fullmatch(name):
         raise ValueError(f"Unsafe sync layer name: {name!r}")
     folder = repo / name
     if (
@@ -528,7 +530,7 @@ def describe_sync_plan(plan, *, footer=()) -> str:
     return "\n".join(lines).rstrip()
 
 
-def ask_confirmation(message="Are these changes OK? (y/n) ", *, input_fn=None) -> bool:
+def ask_confirmation(message=CONFIRM_PROMPT, *, input_fn=None) -> bool:
     """Read one key on a TTY, or one line from an injected/non-TTY reader."""
     if input_fn is not None or not sys.stdin.isatty():
         return (input_fn or input)(message).strip().lower() in {"y", "yes"}

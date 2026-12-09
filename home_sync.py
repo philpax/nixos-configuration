@@ -1,4 +1,4 @@
-"""Select home links for the shared sync planner and applier.
+"""Select home links for the shared sync planner.
 
 Target declarations supply ordered layers and excluded destinations. Link discovery,
 operation planning, ownership, mutation, state and presentation use the common sync
@@ -8,17 +8,12 @@ implementation. This module does not implement a separate home mutation path.
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
-from sync_engine import SyncPlan, _relative, plan_links
-from sync_engine import apply_sync as apply_home_sync
-from sync_engine import read_state as read_home_state
+from sync_engine import NAME_RE, SyncPlan, plan_links
 from sync_workflow import collect_links
 
-__all__ = ["apply_home_sync", "plan_home_sync", "read_home_state"]
-
-NAME_RE = re.compile(r"[a-z][a-z0-9-]*\Z")
+__all__ = ["plan_home_sync"]
 
 
 def _read_selection(repo: Path, target: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -56,7 +51,7 @@ def _read_selection(repo: Path, target: str) -> tuple[tuple[str, ...], tuple[str
             or not ((folder / "dotfiles").is_dir() or (folder / "configuration.nix").is_file())
         ):
             raise ValueError(f"Unknown home-only layer: {layer}")
-    exclusions = tuple(str(_relative(value)) for value in selection["exclusions"])
+    exclusions = tuple(selection["exclusions"])
     return tuple([*layers, target]), tuple(dict.fromkeys(exclusions))
 
 

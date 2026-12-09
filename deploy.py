@@ -30,7 +30,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from sync_workflow import bold, cyan, dim, green, red, yellow
+from sync_workflow import CONFIRM_PROMPT, bold, cyan, dim, green, red, yellow
 
 REPO_DIR = Path(__file__).resolve().parent
 REMOTE_REPO = "~/nixos-configuration"
@@ -153,7 +153,7 @@ def order_hosts(names: list[str] | None, local_name: str) -> list[Host]:
 
 SUDO_PROMPT = re.compile(rb"\[sudo\] password for [^\r\n]*:\s*\Z")
 SUDO_RETRY = b"Sorry, try again."
-SYNC_PROMPT = b"Are these changes OK? (y/n) "
+SYNC_PROMPT = CONFIRM_PROMPT.encode()
 DETACH_KEY = b"\x1d"  # Ctrl-]
 
 
@@ -654,7 +654,7 @@ def main(argv: list[str] | None = None) -> int:
         ask_password=ask_password,
     )
     if skipped_frame:
-        session.results["frame"] = {"channel": "skipped (system-manager unavailable)"}
+        session.results["frame"] = {"channel": f"skipped ({frame_error})"}
     try:
         for host in hosts:
             deploy_host(session, host)
