@@ -24,7 +24,13 @@ def launch(tmp_path):
     host_bus = socket.socket(socket.AF_UNIX)
     host_bus.bind(str(host_runtime / "bus"))
     helper = tmp_path / "zellij.fish"
-    helper.write_text(FUNCTION.read_text().replace("/run/user/(id -u)", '"$TEST_HOST_RUNTIME"'))
+    source = FUNCTION.read_text()
+    anchor = "/run/user/(id -u)"
+    assert source.count(anchor) == 1, (
+        "zellij.fish no longer derives the host runtime from /run/user/(id -u); "
+        "update the test fixture"
+    )
+    helper.write_text(source.replace(anchor, '"$TEST_HOST_RUNTIME"'))
     stub = (
         f"#!{sys.executable}\n"
         + """

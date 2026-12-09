@@ -431,8 +431,11 @@ def test_state_review_and_lock_are_enforced(tree, monkeypatch):
     original_symlink = os.symlink
     seen = []
 
+    state_path = proposal.state_path
+
     def link_while_locked(*args, **kwargs):
-        for lock in engine._control_paths(proposal.state_path)[1:3]:
+        for suffix in (".lock", ".worker-lock"):
+            lock = state_path.with_name(state_path.name + suffix)
             with lock.open("r+") as other:
                 with pytest.raises(BlockingIOError):
                     fcntl.flock(other.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -789,7 +792,8 @@ def test_worker_only_reads_user_created_control_files(tree, monkeypatch):
     with engine._mutation_lock(proposal), engine._worker_lease(proposal):
         engine._persist(proposal, {})
         engine._publish_request(proposal, request)
-    controls = engine._control_paths(proposal.state_path)
+    state_path = proposal.state_path
+    controls = engine._control_paths(state_path)
     before = {
         path: (path.stat().st_ino, path.stat().st_uid, path.stat().st_mode) for path in controls
     }
@@ -807,7 +811,7 @@ def test_worker_only_reads_user_created_control_files(tree, monkeypatch):
         for name in ("chmod", "chown", "fchmod", "fchown"):
             patch.setattr(engine.os, name, forbid)
         response = engine._process_worker(request, requester_uid=os.getuid())
-    assert response["ok"] and controls[2].name in reads
+    assert response["ok"] and state_path.name + ".worker-lock" in reads
     assert before == {
         path: (path.stat().st_ino, path.stat().st_uid, path.stat().st_mode) for path in controls
     }
@@ -818,6 +822,7 @@ def test_worker_authorization_refuses_stale_request(tree, change):
     repo, _, system = tree
     source = put(repo / "source")
     proposal = plan(tree, {system / "config": source}, roots=(system,))
+    state_path = proposal.state_path
     request = engine._worker_request(proposal, proposal.operations[0])
     with engine._mutation_lock(proposal), engine._worker_lease(proposal):
         engine._persist(proposal, {})
@@ -825,7 +830,7 @@ def test_worker_authorization_refuses_stale_request(tree, change):
         if change == "state":
             engine._persist(proposal, {"changed": "state"})
         elif change == "expired":
-            path = engine._control_paths(proposal.state_path)[3]
+            path = state_path.with_name(state_path.name + ".worker-request")
             record = json.loads(path.read_text())
             record["deadline"] = 0
             engine._request_record(proposal, record)
