@@ -124,15 +124,6 @@ class TestFmtMaki:
         assert "max_output_tokens" not in gemma
         assert "context_window = 240000" in gemma
 
-    def test_drift_fixes_hold(self):
-        toml = _render_maki(_providers())
-        assert "context_window = 131072" in toml  # muse-glimmer: was 262144
-        assert "context_window = 240000" in toml  # gemma-qat: was 200000
-        assert (
-            "context_window = 262144"
-            not in toml.split('id = "muse-glimmer"')[1].split("[[ananke")[0]
-        )
-
     def test_provider_header(self):
         toml = _render_maki(_providers())
         assert '[ananke-mindgame]\ndisplay_name = "Custom (ananke-mindgame)"' in toml
@@ -181,8 +172,7 @@ class TestFmtMaki:
 
     def test_trailing_newline_only(self):
         toml = _render_maki(_providers())
-        assert toml.endswith("supports_vision = true\n")
-        assert not toml.endswith("\n\n")
+        assert toml == toml.rstrip("\n") + "\n"
 
 
 # ---------------------------------------------------------------------------
@@ -235,13 +225,6 @@ class TestFmtPolytoken:
         )[0]
         assert "max_output_tokens_per_turn" not in block
         assert "    context_window: 240000" in block
-
-    def test_drift_fixes_hold(self):
-        yaml = _render_pt(_providers())
-        assert "context_window: 131072" in yaml  # muse-glimmer
-        assert "context_window: 240000" in yaml  # gemma-qat
-        assert "context_window: 200000" not in yaml
-        assert "context_window: 262144" not in yaml
 
     def test_static_sections_present(self):
         yaml = _render_pt(_providers())

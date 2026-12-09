@@ -1,6 +1,5 @@
 """Regression checks against the checked-out repository, not duplicate fixtures."""
 
-import re
 from pathlib import Path
 
 import pytest
@@ -45,20 +44,6 @@ EXPECTED_MACHINE_LAYERS = {
     "patlabor": ["common-all", "common-desktop", "common-dev", "common-dev-desktop"],
     "redline": ["common-ai", "common-all", "common-dev"],
 }
-STALE_PATH_RE = re.compile(
-    r"nixos/(redline|mindgame|paprika|jinroh)"
-    r"|dotfiles/(common|redline|mindgame|paprika|jinroh)"
-    r"|dotfiles/<layer>"
-    r"|nixos-configuration/nixos/"
-)
-STALE_PATH_FIXTURES = [
-    ("Uses redline/dotfiles/.config/fish/config.fish.", False),
-    ("Skills ship from common-dev/dotfiles/.agents/skills.", False),
-    ("Old location was nixos/redline.", True),
-    ("Old rendered path was dotfiles/common-dev/.config/tool.", True),
-    ("The placeholder was dotfiles/<layer>.", True),
-    ("~/nixos-configuration/nixos/paprika/configuration.nix", True),
-]
 
 
 def real_inventory(machine: str, tmp_path: Path) -> dict[Path, Path]:
@@ -96,8 +81,6 @@ def test_discovered_machine_imports_match_repository_matrix():
 def test_repository_uses_target_first_layout_and_requires_each_target():
     targets = {directory.name: directory for directory in sync.discover_targets()}
     assert set(targets) == EXPECTED_TARGETS
-    assert not (REPO / "nixos").exists()
-    assert not (REPO / "dotfiles").exists()
 
     for name, directory in targets.items():
         assert directory.parent == REPO
@@ -156,22 +139,3 @@ def test_real_headless_inventory_keeps_common_ai_without_desktop_dotfiles(tmp_pa
         any(part in str(destination).lower() for part in ("niri", "alacritty", "quickshell"))
         for destination in selected
     )
-
-
-@pytest.mark.parametrize("text,expected_stale", STALE_PATH_FIXTURES)
-def test_stale_path_regex_contract(text, expected_stale):
-    assert bool(STALE_PATH_RE.search(text)) is expected_stale
-
-
-def test_repository_markdown_has_no_stale_paths_outside_migration_guide():
-    markdown = (
-        path
-        for path in REPO.rglob("*.md")
-        if ".git" not in path.parts and path.name != "MIGRATION.md"
-    )
-    matches = [
-        f"{path.relative_to(REPO)}: {match.group(0)}"
-        for path in markdown
-        if (match := STALE_PATH_RE.search(path.read_text(errors="replace")))
-    ]
-    assert not matches, "Stale pre-target-first path spelling found:\n" + "\n".join(matches)

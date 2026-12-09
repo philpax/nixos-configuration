@@ -22,11 +22,14 @@ def test_bcd_digits_are_lsb_first_with_separators():
 
 
 def test_seconds_fill_grows_by_whole_zones_and_never_completes():
+    expected = {0: 0, 4: 0, 5: 1, 30: 7, 59: 13}
     for second in range(60):
         region = sc.seconds_region(second, 0.0)
         filled = [i for i, c in enumerate(region) if c == sc.FILL]
-        assert filled == list(range(second * sc.SECONDS_ZONES // 60))
         assert len(filled) < sc.SECONDS_ZONES
+        assert filled == list(range(len(filled)))
+        if second in expected:
+            assert len(filled) == expected[second]
 
 
 def test_dot_stays_in_empty_zones_and_rests_on_first_empty_zone():

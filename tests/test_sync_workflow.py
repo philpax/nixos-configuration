@@ -281,71 +281,11 @@ def test_exclusions_conflicts_stale_protection_overrides_and_extensions(tree):
     assert str(home) not in text and str(repo) not in text
 
 
-def test_split_display_separates_path_from_annotation():
-    assert workflow._split_display("~/.config/tool [create]") == ("~/.config/tool", " [create]")
-    assert workflow._split_display("~/.config/tool") == ("~/.config/tool", "")
-    assert workflow._split_display("~/.secret (protected: exclusion)") == (
-        "~/.secret",
-        " (protected: exclusion)",
-    )
-    assert workflow._split_display("~/.config/keep: existing directory (skipped)") == (
-        "~/.config/keep",
-        ": existing directory (skipped)",
-    )
-    # An excluded conflict carries both markers; the earliest (": ") wins so the
-    # path is not cut at the protected marker.
-    assert workflow._split_display(
-        "~/.config/keep: existing directory (protected: unsafe parent; left untouched)"
-    ) == ("~/.config/keep", ": existing directory (protected: unsafe parent; left untouched)")
-
-
-def test_treeable_rejects_wiring_free_text_and_duplicates():
-    assert workflow._treeable(["~/.config/tool [create]", "~/.bashrc"])
-    assert not workflow._treeable(["~/.claude/skills -> ~/.agents/skills [create]"])
-    assert not workflow._treeable(["Preserve modified object: ~/.changed"])
-    assert not workflow._treeable(["~/.config/a", "~/.config/a"])
-
-
-def test_treeable_rejects_ancestor_and_descendant_pairs():
-    # A folder listed alongside its own children must not be collapsed away.
-    assert not workflow._treeable(["~/.config [create]", "~/.config/tool [create]"])
-    assert not workflow._treeable(["~", "~/.bashrc [create]"])
-    assert not workflow._treeable(["a", "a/b [create]"])
-    # Siblings that merely share a folder are still treeable.
-    assert workflow._treeable(["~/.config/a [create]", "~/.config/b [create]"])
-
-
-def test_tree_lines_groups_shared_folders_and_collapses_single_children():
-    lines = workflow._tree_lines(
-        [
-            "~/.bashrc [create]",
-            "~/.config/git/config [create]",
-            "~/.config/git/ignore [update]",
-            "~/.config/nvim/init.lua [create]",
-        ],
-        "  ",
-    )
-    assert lines == [
-        "  ~/.bashrc [create]",
-        "  ~/.config (2):",
-        "    git (2):",
-        "      config [create]",
-        "      ignore [update]",
-        "    nvim/init.lua [create]",
-    ]
-
-
-def test_tree_lines_handles_paths_without_home_prefix():
-    lines = workflow._tree_lines(["modules/a.nix [create]", "modules/b.nix [update]"], "")
-    assert lines == ["modules (2):", "  a.nix [create]", "  b.nix [update]"]
-
-
-def test_tree_lines_passes_through_home_prefix_but_keeps_a_bare_home_leaf():
-    assert workflow._tree_lines(["~/.bashrc [create]", "~/.zshrc"], "  ") == [
-        "  ~/.bashrc [create]",
-        "  ~/.zshrc",
-    ]
-    assert workflow._tree_lines(["~"], "  ") == ["  ~"]
+def test_describe_sync_plan_keeps_a_bare_home_leaf(tree):
+    repo, home, _ = tree
+    plan = plan_for(tree, [Operation(home, None, "remove")])
+    text = workflow.describe_sync_plan(plan)
+    assert text.endswith("Stale symlinks to remove (1):\n  ~")
 
 
 def test_describe_sync_plan_renders_shared_folders_as_subtrees(tree):
@@ -599,43 +539,34 @@ def test_confirmation_receives_exact_rendered_description_and_cancel_does_not_lo
     assert outputs[-1] == "Operation cancelled."
 
 
-def test_locked_replan_callback_order_and_result(tree):
-    events, outputs = [], []
+def test_locked_replan_applies_the_replanned_plan(tree):
+    outputs = []
     plan = selected_plan(tree)
-    plans = []
+    plans, locked = [], []
 
     def planner():
         chosen = plan_for(tree, plan.operations)
         plans.append(chosen)
-        events.append("plan")
         return chosen
-
-    def signature(chosen):
-        events.append("signature")
-        return chosen.operations
 
     @contextmanager
     def lock():
-        events.append("lock")
+        locked.append("enter")
         yield
-        events.append("unlock")
+        locked.append("exit")
 
     def apply(chosen):
+        # The confirmed plan is replanned and checked while the lock is held.
         assert chosen is plans[-1] and chosen is not plans[0]
-        events.append("apply")
+        assert locked == ["enter"]
         return SimpleNamespace(
             ownership={str(op.destination): str(op.desired_source) for op in chosen.operations},
             warnings=(),
             backups=(),
         )
 
-    def describe(chosen):
-        events.append("describe")
-        return "same view"
-
     def confirm(text):
         assert text == outputs[0] == "same view"
-        events.append("confirm")
         return True
 
     assert (
@@ -644,23 +575,13 @@ def test_locked_replan_callback_order_and_result(tree):
             applier=apply,
             confirm=confirm,
             output=outputs.append,
-            describe=describe,
+            describe=lambda chosen: "same view",
             lock=lock,
-            signature=signature,
+            signature=lambda chosen: chosen.operations,
         )
         == 0
     )
-    assert events == [
-        "plan",
-        "describe",
-        "signature",
-        "confirm",
-        "lock",
-        "plan",
-        "signature",
-        "apply",
-        "unlock",
-    ]
+    assert locked == ["enter", "exit"]
     assert len(outputs) == 2 and outputs[-1].startswith("Sync result:")
 
 

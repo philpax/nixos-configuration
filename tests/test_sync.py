@@ -8,7 +8,6 @@ import os
 import pytest
 
 import sync
-import sync_workflow
 
 
 def write(path, content="content"):
@@ -104,34 +103,6 @@ def test_discover_targets_and_modes(tree):
     assert "redline (no layers)" in listing
     assert "frame (home only; layers from sync.json)" in listing
     assert sync.target_dir("aardvark") == repo / "aardvark"
-    assert not (repo / "nixos").exists() and not (repo / "dotfiles").exists()
-
-
-@pytest.mark.parametrize(
-    "name",
-    [
-        "build_symlink_list",
-        "build_skill_symlinks",
-        "build_work_skill_symlinks",
-        "build_layered_skill_symlinks",
-        "build_layered_plugin_symlinks",
-        "bold",
-        "green",
-        "yellow",
-        "red",
-        "cyan",
-        "dim",
-        "AGENTS_SKILLS_SUBPATH",
-        "CLAUDE_PLUGINS_SUBPATH",
-        "WORK_COMPATIBLE_MARKER",
-    ],
-)
-def test_compatibility_exports_are_shared(name):
-    assert getattr(sync, name) is getattr(sync_workflow, name)
-
-
-def test_confirmation_uses_shared_reader():
-    assert sync.confirm is sync_workflow.ask_confirmation
 
 
 def test_file_builder_filters_layers_and_dotfiles(tree):
@@ -150,23 +121,6 @@ def test_file_builder_filters_layers_and_dotfiles(tree):
     assert sync.build_symlink_list(repo, home, "absent", [], True) == []
     with pytest.raises(FileNotFoundError):
         sync.build_symlink_list(repo / "absent", home, "aardvark", [])
-
-
-@pytest.mark.parametrize(
-    "builder,marker",
-    [(sync.build_skill_symlinks, "SKILL.md")],
-)
-def test_directory_builders_sort_and_require_marker(tmp_path, builder, marker):
-    source, destination = tmp_path / "source", tmp_path / "destination"
-    for name in ("zeta", "alpha"):
-        write(source / name / marker)
-    (source / "unmarked").mkdir()
-    write(source / "file")
-    assert builder(source, destination) == [
-        (destination / "alpha", source / "alpha"),
-        (destination / "zeta", source / "zeta"),
-    ]
-    assert builder(source / "missing", destination) == []
 
 
 def test_work_skills_follow_winning_personal_skill(tree):

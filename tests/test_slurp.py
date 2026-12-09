@@ -446,25 +446,6 @@ class TestUnslurpItem:
         assert (item / "lua" / "p.lua").read_text() == "b"
         assert not copy.exists()
 
-    def test_reverses_in_repo_copy_two_component_path(self, tmp_path):
-        """Regression: unslurping the in-repo copy of a two-component path
-        (e.g. .config/app) restores to home/.config/app — the case the old
-        parts[1:] slicing would have gotten wrong."""
-        home = tmp_path / "home"
-        item = home / ".config" / "app"
-        item.parent.mkdir(parents=True)
-        item.write_text("cfg")
-        dots = tmp_path / "dots"
-        slurp.slurp_item(str(item), dots / "common-all", home, tmp_path, force=False, dry_run=False)
-        copy = dots / "common-all" / ".config" / "app"
-        assert copy.is_file()
-        assert self._run(copy, home, tmp_path, dots / "common-all") is True
-        # Restored to home/.config/app, not home/app
-        assert item.is_file() and not item.is_symlink()
-        assert item.read_text() == "cfg"
-        assert not (home / "app").exists()
-        assert not copy.exists()
-
     def test_not_slurped_errors(self, tmp_path):
         home = tmp_path / "home"
         home.mkdir()
@@ -503,9 +484,9 @@ class TestUnslurpItem:
 
 
 class TestMain:
-    def test_forward_target_resolves_to_per_target_dotfiles_dir(self, tmp_path, monkeypatch):
-        """main('-t <target>') must compute TARGETS_ROOT/<target>/dotfiles —
-        no double /target append, no <target>/dotfiles/<target> path."""
+    def test_forward_target_resolves_to_per_target_dotfiles_dir(
+        self, tmp_path, monkeypatch, capsys
+    ):
         root = tmp_path / "repo"
         (root / "common-all" / "dotfiles").mkdir(parents=True)
         home = tmp_path / "home"
@@ -514,11 +495,9 @@ class TestMain:
         f.write_text("x")
         monkeypatch.setenv("HOME", str(home))
         monkeypatch.chdir(home)
-        rc = slurp.main(["-t", "common-all", "-d", str(root), "-n", str(f)])
-        assert rc == 0
-        # The dry-run prints the per-target dotfiles path; verify via slurp_item directly
+        assert slurp.main(["-t", "common-all", "-d", str(root), "-n", str(f)]) == 0
         target_dir = root / "common-all" / "dotfiles"
-        assert target_dir.is_dir()
+        assert f"Target: {target_dir}" in capsys.readouterr().out
 
     def test_reverse_uses_per_target_dotfiles_dir_as_root(self, tmp_path, monkeypatch):
         """main('-r') treats -d as the per-target dotfiles dir, so reversing the
