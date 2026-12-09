@@ -1,6 +1,7 @@
 """Exercise the Fish worktree helpers against temporary Git repositories."""
 
 import os
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
@@ -8,7 +9,7 @@ from pathlib import Path
 import pytest
 
 FISH = shutil.which("fish")
-CONFIG = Path(__file__).resolve().parents[1] / "common-all/dotfiles/.config/fish/config.fish"
+FUNCTIONS = Path(__file__).resolve().parents[1] / "common-dev/dotfiles/.config/fish/functions"
 pytestmark = pytest.mark.skipif(FISH is None, reason="fish is not installed")
 
 
@@ -41,25 +42,24 @@ def repo(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def gwta(tmp_path, repo):
+def gwta(repo):
     # Load the real helper definitions without running unrelated shell initialization.
-    config = CONFIG.read_text()
-    start = config.index("function _gwt_root ")
-    end = config.index("\nfunction dlretry ", start)
-    helpers = tmp_path / "worktree-helpers.fish"
-    helpers.write_text(config[start:end])
+    sources = "\n".join(
+        f"source {shlex.quote(str(path))}" for path in sorted(FUNCTIONS.glob("*gwt*.fish"))
+    )
 
     def run(*args, cwd=None, setup=""):
         script = (
-            "source $argv[1]\n"
+            sources
+            + "\n"
             + setup
-            + "\ngwta $argv[2..]\n"
+            + "\ngwta $argv[1..]\n"
             + "set -l result $status\n"
             + "printf 'Final directory: %s\\n' $PWD\n"
             + "exit $result\n"
         )
         return subprocess.run(
-            [FISH, "--no-config", "--command", script, str(helpers), *args],
+            [FISH, "--no-config", "--command", script, *args],
             cwd=cwd or repo,
             capture_output=True,
             text=True,

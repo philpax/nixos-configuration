@@ -144,21 +144,22 @@ def test_stop_service_accepts_collected_or_inactive_unit(niri_launch, state):
 
 def test_stop_service_stops_active_unit_and_confirms_shutdown(niri_launch):
     args = SimpleNamespace(systemctl="/usr/bin/systemctl")
-    with patch.object(niri_launch.subprocess, "run") as run:
-        run.side_effect = [
-            SimpleNamespace(stdout="active"),
-            None,
-            SimpleNamespace(stdout="inactive"),
-        ]
+    stopped = []
+
+    def run(argv, **kwargs):
+        # Answer polls from the service state that results once stop has run.
+        if "stop" in argv:
+            stopped.append((argv, kwargs))
+            return None
+        return SimpleNamespace(stdout="inactive" if stopped else "active")
+
+    with patch.object(niri_launch.subprocess, "run", side_effect=run):
         niri_launch.stop_service(args, {})
-    assert run.call_count == 3
-    assert run.call_args_list[1].args[0] == [
-        "/usr/bin/systemctl",
-        "--user",
-        "stop",
-        niri_launch.UNIT,
+
+    assert [argv for argv, _ in stopped] == [
+        ["/usr/bin/systemctl", "--user", "stop", niri_launch.UNIT]
     ]
-    assert run.call_args_list[1].kwargs["check"] is True
+    assert stopped[0][1]["check"] is True
 
 
 def test_stop_service_rejects_unconfirmed_shutdown(niri_launch):
@@ -177,13 +178,18 @@ def test_main_confirms_shutdown_after_monitor_client_exits(niri_launch, tmp_path
     runtime.mkdir()
     monitor = Mock()
     monitor.wait.return_value = -15
+
+    def path_for(value):
+        # The host runtime is the only fixed path; everything else stays real.
+        return host if str(value).startswith("/run/user/") else Path(value)
+
     with (
         patch.object(
             sys,
             "argv",
             ["frame-niri", "--niri", "/niri", "--dbus-run-session", "/dbus", "--config", "/config"],
         ),
-        patch.object(niri_launch, "Path", side_effect=[host, runtime]),
+        patch.object(niri_launch, "Path", side_effect=path_for),
         patch.object(niri_launch.tempfile, "mkdtemp", return_value=str(runtime)),
         patch.object(niri_launch.subprocess, "Popen", return_value=monitor),
         patch.object(niri_launch, "service_stopped", return_value=True),

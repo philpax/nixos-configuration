@@ -2,14 +2,11 @@
 {
   imports = [ ./portable.nix ];
 
-  # Boot loader
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
 
-  # Networking
   networking.networkmanager.enable = true;
 
-  # Display manager
   services.displayManager.sddm.enable = true;
 
   # Audio with pipewire
@@ -22,9 +19,7 @@
     pulse.enable = true;
   };
 
-  # Printing
   services.printing.enable = true;
-  services.printing.package = pkgs.cups;
   services.avahi = {
     enable = true;
     nssmdns4 = true;  # for .local hostname resolution
@@ -35,6 +30,5 @@
 
   fonts.enableDefaultPackages = true;
 
-  # Firefox
   programs.firefox.enable = true;
 }

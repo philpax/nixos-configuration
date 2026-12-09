@@ -6,7 +6,6 @@ let
     .packages.${pkgs.stdenv.hostPlatform.system}.default;
 in
 with pkgs; [
-  # Programming languages and build tools
   rustup
   go
   gcc
@@ -20,14 +19,12 @@ with pkgs; [
   python3Packages.huggingface-hub
   python3Packages.hf-xet # Xet-accelerated `hf download` for large model pulls
 
-  # Development utilities
   gnumake
   cmake
   gh
   (pkgs.callPackage ./ttt.nix { })
   makima
 
-  # Build dependencies and toolchain
   openssl
   openssl.dev
   pkg-config

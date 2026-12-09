@@ -4,9 +4,6 @@ let
   folders = import ../folders.nix;
   resticSecrets = import ../secrets/restic.nix;
 
-  # Define backup mappings in order of execution
-  # Source of truth: primary SSD and ZFS pool
-  # Backup destinations: secondary SSD, ZFS pool, and external drive
   backupMappings = [
     # Primary SSD -> secondary SSD (local backup)
     { src = folders.music; dst = "${folders.backups.data}/music"; }
@@ -45,30 +42,24 @@ let
   serialiseMapping = m:
     "${m.src}|${m.dst}|${builtins.concatStringsSep "," (m.excludes or [])}";
 
-  # Create the backup script
   backupScript = pkgs.writeShellScript "backup-sync" ''
     set -euo pipefail
 
-    # Configuration
     LOCK_FILE="/var/run/backup-sync.lock"
     USER_TO_NOTIFY="${config.mainUser}"
 
-    # Error notification function
     notify_error() {
         local error_msg="$1"
         echo "ERROR: $error_msg"
 
-        # Try multiple notification methods
         if command -v wall >/dev/null; then
             echo "Backup sync failed: $error_msg" | wall
         fi
 
-        # Send to user if logged in
         if who | grep -q "$USER_TO_NOTIFY" && command -v write >/dev/null; then
             echo "Backup sync failed: $error_msg" | write "$USER_TO_NOTIFY" || true
         fi
 
-        # Log to systemd journal
         if command -v systemd-cat >/dev/null; then
             echo "Backup sync failed: $error_msg" | systemd-cat -t backup-sync -p err
         fi
@@ -76,23 +67,19 @@ let
         exit 1
     }
 
-    # Check for lock file to prevent concurrent runs
     if [ -f "$LOCK_FILE" ]; then
         notify_error "Another backup process is already running (lock file exists)"
     fi
 
-    # Create lock file
     echo $$ > "$LOCK_FILE"
     trap 'rm -f "$LOCK_FILE"' EXIT
 
     echo "Starting backup sync process"
 
-    # Check if external mount exists
     if [ ! -d "${folders.backups.external}" ]; then
         notify_error "External backup directory ${folders.backups.external} not found or not mounted"
     fi
 
-    # Backup mappings
     declare -a mappings=(
       ${builtins.concatStringsSep "\n      " (map (m: ''"${serialiseMapping m}"'') backupMappings)}
     )
@@ -105,7 +92,6 @@ let
         current_mapping=$((current_mapping + 1))
         IFS='|' read -r src dst excludes <<< "$mapping"
 
-        # Turn the comma-separated exclude list into rsync arguments
         declare -a exclude_args=()
         if [ -n "$excludes" ]; then
             IFS=',' read -r -a exclude_patterns <<< "$excludes"
@@ -116,20 +102,17 @@ let
 
         echo "[$current_mapping/$total_mappings] Syncing: $src -> $dst''${excludes:+ (excluding: $excludes)}"
 
-        # Check if source exists
         if [ ! -d "$src" ]; then
             echo "WARNING: Source directory $src does not exist, skipping"
             continue
         fi
 
-        # Create destination directory if it doesn't exist
         if ! mkdir -p "$dst"; then
             echo "ERROR: Failed to create destination directory $dst"
             failed_mappings+=("$src -> $dst (mkdir failed)")
             continue
         fi
 
-        # Get rough file count for progress tracking
         echo "  Counting files..."
         file_count=$(find "$src" -type f 2>/dev/null | wc -l)
         echo "  Found approximately $file_count files to sync"
@@ -170,11 +153,9 @@ let
         echo "[$current_mapping/$total_mappings] Completed: $src -> $dst"
     done
 
-    # Report results
     if [ ''${#failed_mappings[@]} -eq 0 ]; then
         echo "Backup sync completed successfully for all $total_mappings mappings"
 
-        # Optional: Send success notification to user
         if who | grep -q "$USER_TO_NOTIFY" && command -v write >/dev/null; then
             echo "Backup sync completed successfully at $(date)" | write "$USER_TO_NOTIFY" || true
         fi
@@ -190,7 +171,6 @@ let
   '';
 
 in {
-  # Create the systemd service
   systemd.services.backup-sync = {
     description = "Backup Sync Service";
     after = [ "multi-user.target" ];
@@ -224,7 +204,6 @@ in {
     };
   };
 
-  # Create the systemd timer for weekly execution
   systemd.timers.backup-sync = {
     description = "Weekly Backup Sync Timer";
     wantedBy = [ "timers.target" ];
@@ -239,7 +218,6 @@ in {
     };
   };
 
-  # Create a global command to run the backup manually
   environment.systemPackages = [
     pkgs.fuse  # For restic mount
     (pkgs.writeShellScriptBin "backup-sync" ''
@@ -258,7 +236,6 @@ in {
       echo "=== Backup Sync Status ==="
       echo
 
-      # Show if service is currently running
       if systemctl is-active --quiet backup-sync.service; then
           echo "🔄 Service is currently RUNNING"
       elif systemctl is-failed --quiet backup-sync.service; then
@@ -290,7 +267,6 @@ in {
     "d /var/run 0755 root root -"
   ];
 
-  # Enable the timer by default
   systemd.timers.backup-sync.enable = true;
 
   # Restic backup for storage/backup -> external drive

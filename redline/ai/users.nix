@@ -31,6 +31,10 @@
 
   users.groups.ai = {};
 
+  # The ai group exists only on this host, so mainUser's membership is
+  # declared next to the group itself.
+  users.users.${config.mainUser}.extraGroups = [ "ai" ];
+
   # Several rootless OCI units want this helper. Keep the successful
   # one-shot active so each container restart does not invoke loginctl again
   # and trip systemd's start-rate limiter.

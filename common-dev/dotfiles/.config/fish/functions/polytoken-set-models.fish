@@ -9,9 +9,10 @@ function polytoken-set-models --description 'Set polytoken full/mini/nano defaul
 import re, sys, pathlib
 p = pathlib.Path(sys.argv[1])
 t = p.read_text()
-t = re.sub(r"^  full: .*$", "  full: " + sys.argv[2], t, flags=re.M)
-t = re.sub(r"^  mini: .*$", "  mini: " + sys.argv[3], t, flags=re.M)
-t = re.sub(r"^  nano: .*$", "  nano: " + sys.argv[4], t, flags=re.M)
+for key, value in (("full", sys.argv[2]), ("mini", sys.argv[3]), ("nano", sys.argv[4])):
+    t, count = re.subn(r"^  " + key + r": .*$", lambda m: "  " + key + ": " + value, t, flags=re.M)
+    if count != 1:
+        sys.exit(f"no exactly-one \"{key}:\" defaults line in {p}; config format changed?")
 p.write_text(t)
 ' "$HOME/.config/polytoken/config.yaml" "$argv[1]" "$argv[2]" "$argv[3]"
     if test $status -ne 0
@@ -19,7 +20,6 @@ p.write_text(t)
         return 1
     end
 
-    # Reload all active daemons
     for line in (polytoken sessions 2>/dev/null | string replace -r '^\s*' '' | grep -v '^SESSION_ID')
         set parts (string split ' ' -- "$line")
         set port $parts[2]

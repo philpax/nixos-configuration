@@ -4,15 +4,13 @@
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 from dataclasses import replace
 from pathlib import Path
 
 import sync_engine
-from home_sync import apply_home_sync, plan_home_sync
-from sync_workflow import ask_confirmation as confirm
+from home_sync import plan_home_sync
 from sync_workflow import collect_links, describe_sync_plan, run_sync
 
 REPO_DIR = Path(__file__).resolve().parent
@@ -89,17 +87,6 @@ def list_available_targets() -> list[str]:
     return targets
 
 
-def read_manifest(path: Path | None = None) -> dict[str, str] | None:
-    """Return the symlink mapping from legacy or shared state for compatibility.
-
-    Planning uses the engine's validated state reader, not this display helper.
-    """
-    path = STATE_FILE if path is None else path
-    if not path.is_file():
-        return None
-    return json.loads(path.read_text()).get("symlinks", {})
-
-
 def _plan_nixos_sync(target: str, *, force=False, initialize=False):
     if not isinstance(target, str) or not sync_engine.NAME_RE.fullmatch(target):
         raise ValueError(f"Unsafe sync target: {target!r}")
@@ -137,11 +124,6 @@ def _plan_nixos_sync(target: str, *, force=False, initialize=False):
     return plan
 
 
-def _confirmation(description: str) -> bool:
-    """Adapt the description callback to shared interactive confirmation."""
-    return confirm("Are these changes OK? (y/n) ")
-
-
 def _init_state(target: str) -> int:
     """Record only validated existing links, without creating or removing links."""
     return run_sync(
@@ -154,7 +136,6 @@ def _init_state(target: str) -> int:
                 "Missing or conflicting paths are not recorded; no symlinks are changed.",
             ),
         ),
-        confirm=_confirmation,
         cancelled_status=0,
     )
 
@@ -193,28 +174,24 @@ def main():
     if args.init_state and args.machine and is_home_target(args.machine):
         parser.error("--init-state applies only to NixOS targets")
 
-    if args.machine and is_home_target(args.machine):
-        status = run_sync(
-            planner=lambda: plan_home_sync(
-                target=args.machine, home=DOTFILES_TARGET, repo=TARGETS_ROOT, force=args.force
-            ),
-            applier=lambda plan: apply_home_sync(plan, confirmed=True),
-            dry_run=args.dry_run,
-            describe=describe_sync_plan,
-            confirm=_confirmation,
-            cancelled_status=0,
-        )
-    elif args.init_state:
+    if args.init_state:
         if not args.machine:
             parser.error("--init-state requires a machine name")
         status = _init_state(args.machine)
     elif args.machine:
+
+        def planner():
+            if is_home_target(args.machine):
+                return plan_home_sync(
+                    target=args.machine, home=DOTFILES_TARGET, repo=TARGETS_ROOT, force=args.force
+                )
+            return _plan_nixos_sync(args.machine, force=args.force)
+
         status = run_sync(
-            planner=lambda: _plan_nixos_sync(args.machine, force=args.force),
+            planner=planner,
             applier=lambda plan: sync_engine.apply_sync(plan, confirmed=True),
             dry_run=args.dry_run,
             describe=describe_sync_plan,
-            confirm=_confirmation,
             cancelled_status=0,
         )
     else:

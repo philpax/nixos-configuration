@@ -1,11 +1,9 @@
 # Generates the Ananke metrics dashboard as a JSON derivation.
-# Called from grafana.nix: import ./grafana/ananke.nix { inherit lib pkgs; }
-{ lib, pkgs }:
+# Called from grafana.nix: import ./grafana/ananke.nix { inherit lib pkgs models; }
+{ lib, pkgs, models }:
 let
   h = import ./helpers.nix { inherit lib; };
   inherit (h) mkTarget tsPanel stateTimelinePanel;
-
-  models = "gemma-4-31b-it-qat-q4kxl-mtp2-f16kv-c4-240k|lfm2.5-embedding-350m-q8-c1-2k";
 
   # Service state as a state-timeline. last_over_time() carries the value
   # forward between scrapes so the band is continuous. Thresholds map

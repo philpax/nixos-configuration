@@ -6,8 +6,10 @@ import json
 import os
 
 import pytest
+from helpers import read_manifest
 
 import sync
+import sync_workflow
 
 
 def write(path, content="content"):
@@ -40,7 +42,7 @@ def tree(tmp_path, monkeypatch):
     monkeypatch.setattr(sync, "DOTFILES_TARGET", home)
     monkeypatch.setattr(sync, "NIXOS_TARGET", nixos)
     monkeypatch.setattr(sync, "STATE_FILE", repo / ".sync-state.json")
-    monkeypatch.setattr(sync, "confirm", lambda message: True)
+    monkeypatch.setattr(sync_workflow, "ask_confirmation", lambda input_fn=None: True)
     return repo, home, nixos
 
 
@@ -55,11 +57,6 @@ def main(monkeypatch, *arguments):
 
 def forbid(*args, **kwargs):
     pytest.fail("Forbidden mutation, runner, or prompt reached")
-
-
-def legacy_state(repo, links):
-    state = {"machine": "aardvark", "timestamp": "2026-01-01T00:00:00+00:00", "symlinks": links}
-    return write(repo / ".sync-state.json", json.dumps(state))
 
 
 @pytest.mark.parametrize(
@@ -134,7 +131,7 @@ def test_main_applies_shared_engine_without_sudo_on_writable_system_root(tree, m
     state = json.loads((repo / ".sync-state.json").read_text())
     assert state["schema_version"] == 2 and state["mode"] == "sync"
     assert state["roots"] == [str(nixos)] and state["target"] == "aardvark"
-    assert sync.read_manifest() == state["symlinks"]
+    assert read_manifest() == state["symlinks"]
     output = capsys.readouterr().out
     assert output.count("~/.tool [create]") == 1
     assert "Sync result:" in output
@@ -143,7 +140,7 @@ def test_main_applies_shared_engine_without_sudo_on_writable_system_root(tree, m
 
 def test_full_dry_run_never_writes_prompts_or_runs_commands(tree, monkeypatch, capsys):
     repo, home, nixos = tree
-    monkeypatch.setattr(sync, "confirm", forbid)
+    monkeypatch.setattr(sync_workflow, "ask_confirmation", forbid)
     monkeypatch.setattr(sync.sync_engine, "apply_sync", forbid)
     monkeypatch.setattr(sync.sync_engine.subprocess, "run", forbid)
     assert main(monkeypatch, "aardvark", "--dry-run") == 0
@@ -155,7 +152,7 @@ def test_full_dry_run_never_writes_prompts_or_runs_commands(tree, monkeypatch, c
 
 def test_cancelled_sync_is_success_and_read_only(tree, monkeypatch, capsys):
     repo, home, nixos = tree
-    monkeypatch.setattr(sync, "confirm", lambda message: False)
+    monkeypatch.setattr(sync_workflow, "ask_confirmation", lambda input_fn=None: False)
     monkeypatch.setattr(sync.sync_engine, "apply_sync", forbid)
     assert main(monkeypatch, "aardvark") == 0
     assert "Operation cancelled." in capsys.readouterr().out
@@ -190,7 +187,7 @@ def test_init_state_records_all_layers_but_only_matching_existing_links(tree, mo
     before = (desktop.lstat().st_ino, git.lstat().st_ino)
     monkeypatch.setattr(sync.sync_engine.subprocess, "run", forbid)
     assert main(monkeypatch, "redline", "--init-state") == 0
-    assert sync.read_manifest() == {
+    assert read_manifest() == {
         str(desktop): str(desktop_source),
         str(git): str(repo / "common-all/dotfiles/.gitconfig"),
     }
@@ -215,7 +212,7 @@ def test_init_state_records_skills_wiring_and_work_only_when_matching(tree, monk
     wiring.parent.mkdir()
     wiring.symlink_to(home / ".agents/skills", target_is_directory=True)
     assert main(monkeypatch, "redline", "--init-state") == 0
-    assert sync.read_manifest() == {
+    assert read_manifest() == {
         **{str(destination): str(source) for destination in paths},
         str(wiring): str(home / ".agents/skills"),
     }
@@ -225,7 +222,7 @@ def test_init_state_empty_home_writes_empty_ownership_only(tree, monkeypatch):
     repo, home, nixos = tree
     monkeypatch.setattr(sync.sync_engine.subprocess, "run", forbid)
     assert main(monkeypatch, "aardvark", "--init-state") == 0
-    assert sync.read_manifest() == {}
+    assert read_manifest() == {}
     assert list(home.iterdir()) == [] and list(nixos.iterdir()) == []
     assert (repo / ".sync-state.json").exists()
 
@@ -245,14 +242,6 @@ def test_unknown_or_unsafe_target_is_rejected_without_mutation(tree, monkeypatch
     assert main(monkeypatch, target) == 1
     assert not (repo / ".sync-state.json").exists()
     assert list(home.iterdir()) == [] and list(nixos.iterdir()) == []
-
-
-def test_read_manifest_missing_and_legacy_compatibility(tree):
-    repo, home, _ = tree
-    assert sync.read_manifest() is None
-    links = {str(home / ".tool"): str(repo / "aardvark/dotfiles/.tool")}
-    state = legacy_state(repo, links)
-    assert sync.read_manifest(state) == links
 
 
 def test_home_target_uses_shared_workflow_without_system_or_legacy_state(tree, monkeypatch, capsys):

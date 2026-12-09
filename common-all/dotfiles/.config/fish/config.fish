@@ -1,4 +1,3 @@
-# Custom greeting with useful system info
 function fish_greeting
     set_color bryellow
     echo -n (date "+%a %d %b %H:%M")
@@ -27,24 +26,19 @@ end
 
 set -x COLORTERM truecolor
 
-# Add cargo to PATH
 fish_add_path $HOME/.cargo/bin
 
-# Set default editor
 set -gx EDITOR hx
 
-# Initialize direnv
 direnv hook fish | source
 
-# Use fish in nix-shell
 any-nix-shell fish | source
 
-# Tailscale exit node configuration
-set -gx TAILSCALE_EXIT_NODE 'redline.tail2ec174.ts.net.'
+# Tailscale exit node configuration (the variable itself lives in
+# conf.d/tailscale-exit-node.fish, which the quickshell module also sources).
 alias ts-exit-on "sudo tailscale set --exit-node=$TAILSCALE_EXIT_NODE"
 alias ts-exit-off 'sudo tailscale set --exit-node='
 
-# Git aliases (oh-my-zsh style)
 alias ga 'git add'
 alias gaa 'git add --all'
 alias gap 'git add -p'
@@ -77,139 +71,12 @@ function gfp --description 'Force pull from origin (fetch + reset --hard)'
     git fetch origin && git reset --hard origin/(git branch --show-current)
 end
 
-# Git worktrees, kept in <repo root>/.worktrees/
-function _gwt_root --description 'Print the main worktree root, or fail'
-    set -l root (git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
-    or begin
-        echo "Not in a git repository" >&2
-        return 1
-    end
-    # .git dir of the main worktree; its parent is the main checkout
-    dirname $root
-end
-
-function gwti --description 'Initialise .worktrees/ (gitignored) in the current repo'
-    set -l root (_gwt_root); or return 1
-    mkdir -p $root/.worktrees
-    echo '*' >$root/.worktrees/.gitignore
-    echo "Initialised $root/.worktrees"
-end
-
-function _gwt_cd --argument-names path
-    cd $path; or return 1
-    if test -f .envrc
-        direnv allow; or return 1
-    end
-    return 0
-end
-
-function gwta --argument-names name ref --description 'Create or enter .worktrees/<name>, optionally starting a new branch at <ref>'
-    if test -z "$name"
-        echo "Usage: gwta <name> [ref]" >&2
-        return 1
-    end
-    set -l root (_gwt_root); or return 1
-    set -l path $root/.worktrees/$name
-    set -l action
-    if test -d $path
-        if test -n "$ref"
-            echo "Warning: worktree '$name' already exists; ignoring starting ref '$ref'." >&2
-        end
-        set action "Using existing worktree; no branch or worktree created."
-    else
-        if git show-ref --verify --quiet refs/heads/$name
-            if test -n "$ref"
-                echo "Warning: branch '$name' already exists; ignoring starting ref '$ref'." >&2
-            end
-            test -d $root/.worktrees; or gwti; or return 1
-            git worktree add $path $name; or return 1
-            set action "Created worktree for existing branch '$name'; no branch created."
-        else
-            if test -z "$ref"
-                set ref $name
-                if not git rev-parse --verify --quiet --end-of-options "$ref^{commit}" >/dev/null
-                    set ref HEAD
-                    echo "No starting ref supplied and '$name' does not resolve to a commit; using HEAD."
-                end
-            end
-            set -l start_commit (git rev-parse --verify --quiet --end-of-options "$ref^{commit}")
-            or begin
-                echo "Error: starting ref '$ref' does not resolve to a commit; no branch or worktree created." >&2
-                return 1
-            end
-            test -d $root/.worktrees; or gwti; or return 1
-            git worktree add -b $name $path $ref; or return 1
-            set action "Created branch '$name' from '$ref' ($start_commit) and created worktree."
-        end
-    end
-    echo $action
-    _gwt_cd $path; or return 1
-    set -l branch (git symbolic-ref --quiet HEAD | string replace -r '^refs/heads/' '')
-    or set branch '(detached HEAD)'
-    set -l commit (git rev-parse --short HEAD); or return 1
-    echo "Directory: $PWD"
-    echo "Branch: $branch ($commit)"
-end
-
-function gwtl --description 'List the worktrees of the current repo'
-    git worktree list $argv
-end
-
-function gwtc --argument-names name --description 'cd to .worktrees/<name>, or to the repo root if omitted'
-    set -l root (_gwt_root); or return 1
-    if test -z "$name"
-        _gwt_cd $root
-    else if test -d $root/.worktrees/$name
-        _gwt_cd $root/.worktrees/$name
-    else
-        echo "No worktree at $root/.worktrees/$name" >&2
-        return 1
-    end
-end
-
-function gwtr --argument-names name --description 'Remove the worktree at .worktrees/<name>'
-    if test -z "$name"
-        echo "Usage: gwtr <name> [git worktree remove options]" >&2
-        return 1
-    end
-    set -l root (_gwt_root); or return 1
-    set -l path $root/.worktrees/$name
-    # Can't remove the worktree we're standing in
-    string match -q "$path*" (pwd -P); and cd $root
-    git worktree remove $path $argv[2..]
-end
-
-function gwtp --description 'Prune worktree metadata for directories that are gone'
-    git worktree prune -v $argv
-end
-
-function __gwta_branches
-    git for-each-ref --format='%(refname:short)' refs/heads refs/remotes 2>/dev/null \
-        | string match -v '*/HEAD'
-end
-
-function __gwt_worktrees
-    git worktree list --porcelain 2>/dev/null \
-        | string match -r '^worktree .*/\.worktrees/[^/]+$' \
-        | string replace -r '^worktree .*/' ''
-end
-
-complete -c gwta -f -n 'test (count (commandline -opc)) -eq 1' \
-    -a '(__gwta_branches)' -d 'Branch / worktree name'
-complete -c gwta -f -n 'test (count (commandline -opc)) -eq 2' \
-    -a '(__gwta_branches)' -d 'Starting branch'
-complete -c gwtc -f -n 'test (count (commandline -opc)) -eq 1' \
-    -a '(__gwt_worktrees)' -d 'Worktree'
-complete -c gwtr -f -n 'test (count (commandline -opc)) -eq 1' \
-    -a '(__gwt_worktrees)' -d 'Worktree'
-
 function dlretry --argument-names url filename
     if test -z "$url"
         echo "Usage: dlretry <url> [filename]" >&2
         return 1
     end
 
-    # Default filename from URL if not provided
     if test -z "$filename"
         set filename (basename "$url" | string replace -r '\?.*' '')
     end
@@ -230,12 +97,10 @@ function dlretry --argument-names url filename
     end
 end
 
-# Other miscellaneous aliases
 alias clauded 'claude --dangerously-skip-permissions'
 alias claudeumansd 'ANTHROPIC_AUTH_TOKEN=(head -1 ~/.tokens/umans-token) ANTHROPIC_BASE_URL="https://api.code.umans.ai" claude --dangerously-skip-permissions'
 alias claudew 'CLAUDE_CONFIG_DIR=~/.claude-work claude'
 alias claudewd 'CLAUDE_CONFIG_DIR=~/.claude-work claude --dangerously-skip-permissions'
 
-# Initialize zoxide
 zoxide init fish | source
 export PATH="$HOME/.local/bin:$PATH"

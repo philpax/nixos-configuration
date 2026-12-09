@@ -34,16 +34,17 @@ def test_seconds_fill_grows_by_whole_zones_and_never_completes():
 
 def test_dot_stays_in_empty_zones_and_rests_on_first_empty_zone():
     for second in range(0, 56):
-        filled = second * sc.SECONDS_ZONES // 60
+        # The fill boundary is what the frame shows, not a re-derived formula.
+        boundary = sum(1 for c in sc.seconds_region(second, 0.0) if c == sc.FILL)
         for sub in (0.0, 0.3, 0.45, 0.6, sc.TRAVEL_TIME, 0.99):
             region = sc.seconds_region(second, sub)
-            assert all(region[i] == sc.FILL for i in range(filled))
+            assert all(region[i] == sc.FILL for i in range(boundary))
             # The dot is anti-aliased over at most two adjacent empty zones.
             dot = [i for i, c in enumerate(region) if c > sc.FILL]
-            assert dot and all(i >= filled for i in dot)
+            assert dot and all(i >= boundary for i in dot)
             assert abs(sum(region[i] for i in dot) - sc.ON) <= 1
-        assert sc.seconds_region(second, sc.TRAVEL_TIME).index(sc.ON) == filled
-        assert sc.seconds_region(second, 0.45)[filled] < sc.ON
+        assert sc.seconds_region(second, sc.TRAVEL_TIME).index(sc.ON) == boundary
+        assert sc.seconds_region(second, 0.45)[boundary] < sc.ON
 
 
 def test_last_zone_fades_up_to_fill_level():

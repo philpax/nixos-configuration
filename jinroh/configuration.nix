@@ -11,7 +11,6 @@
 
   networking.hostName = "jinroh";
 
-  # KDE Plasma Desktop Environment
   services.desktopManager.plasma6.enable = true;
 
   # Blackbird compilation
@@ -26,7 +25,6 @@
     kdePackages.kate
   ];
 
-  # Enable automatic login for the user.
   services.displayManager.autoLogin.enable = true;
   services.displayManager.autoLogin.user = config.mainUser;
 }

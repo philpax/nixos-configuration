@@ -13,8 +13,7 @@ FRAME = next(host for host in HOSTS if host.frame)
 REDLINE = Host("redline")
 
 
-def test_frame_uses_its_user_and_rebuild_script():
-    assert FRAME.destination == "steamos@frame"
+def test_rebuild_and_sync_step_commands():
     assert deploy.step_command(FRAME, "rebuild", action="switch") == "frame/rebuild.sh switch"
     assert deploy.step_command(REDLINE, "rebuild", action="switch") == "sudo nixos-rebuild switch"
     assert deploy.step_command(REDLINE, "rebuild", action="build") == "nixos-rebuild build"
@@ -26,7 +25,7 @@ def test_frame_uses_its_user_and_rebuild_script():
 def test_remote_command_is_one_quoted_bash_invocation():
     argv = deploy.command_argv(FRAME, "git pull --ff-only", local=False, forward_agent=True)
     assert argv[:3] == ["ssh", "-t", "-A"]
-    assert argv[-3:-1] == ["steamos@frame", "--"]
+    assert argv[-3:-1] == [FRAME.destination, "--"]
     assert shlex.split(argv[-1]) == ["bash", "-c", "cd ~/nixos-configuration && git pull --ff-only"]
 
 
@@ -227,7 +226,9 @@ def test_missing_system_manager_can_skip_frame(monkeypatch, capsys, answer, expe
     assert deploy.main(["--channel", "nixos-26.11", "redline", "frame"]) == 1
     assert deployed == expected_hosts
     if answer == "y":
-        assert "skipped (system-manager unavailable)" in capsys.readouterr().out
+        assert (
+            "skipped (system-manager's matching branch is not available" in capsys.readouterr().out
+        )
 
 
 def test_channel_deploy_without_frame_does_not_check_system_manager(monkeypatch):

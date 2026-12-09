@@ -31,7 +31,7 @@ def is_kwin_window(window, utf8_string, net_wm_name, net_wm_pid):
         return False
 
 
-def hide_cursor(connection, *, wait=True):
+def hide_cursor(connection):
     root = connection.screen().root
     utf8_string = connection.intern_atom("UTF8_STRING")
     net_wm_name = connection.intern_atom("_NET_WM_NAME")
@@ -55,7 +55,7 @@ def hide_cursor(connection, *, wait=True):
         count = len(windows)
         print(f"Set a transparent host cursor on {count} nested KWin output window(s).", flush=True)
         # Keep the resource ID valid so gamescope can read the cursor through XFixes.
-        while wait and windows:
+        while windows:
             event = connection.next_event()
             if event.type == X.DestroyNotify:
                 windows.discard(event.window.id)

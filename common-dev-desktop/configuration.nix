@@ -10,7 +10,6 @@ in
 
   nixpkgs.overlays = [ (import ./xdg-desktop-portal/overlay.nix) ];
 
-  # Desktop services
   programs.dconf.enable = true;
   environment.pathsToLink = [ "/share/gsettings-schemas" ];
   services.gvfs.enable = true;
@@ -25,7 +24,6 @@ in
   # Enable 32-bit graphics support for Wine etc.
   hardware.graphics.enable32Bit = true;
 
-  # Steam
   programs.steam.enable = true;
 
   # gpu-screen-recorder (sets cap_sys_admin on gsr-kms-server to avoid root prompts)
@@ -34,7 +32,6 @@ in
   security.polkit.enable = true;
 
   environment.systemPackages = with pkgs; [
-    # Desktop environment
     glib  # provides gsettings
     gsettings-desktop-schemas  # provides org.gnome.desktop.interface schema
     nwg-look  # GTK theme/icon/cursor/font configuration
@@ -69,11 +66,9 @@ in
     wineWow64Packages.stableFull
     winetricks
 
-    # VM stuff
     quickemu
     quickgui
 
-    # AppImage support
     appimage-run
   ];
 
@@ -115,9 +110,6 @@ in
     RuntimeMaxSec = "1h";
     Restart = "always";
   };
-
-  # React dev server (Vite)
-  networking.firewall.allowedTCPPorts = [ 5173 ];
 
   services.gnome.gcr-ssh-agent.enable = false;
 }

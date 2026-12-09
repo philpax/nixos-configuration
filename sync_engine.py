@@ -19,7 +19,7 @@ import time
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 NAME_RE = re.compile(r"[a-z][a-z0-9-]*\Z")
@@ -692,7 +692,7 @@ def _persist(plan: SyncPlan, ownership: dict[str, str]) -> None:
         "repo": str(plan.repo),
         "roots": [str(root) for root in plan.roots],
         "target": plan.target,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
         "symlinks": ownership,
     }
     root = _control_root(plan.state_path, plan.home, plan.repo)

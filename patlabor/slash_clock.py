@@ -126,8 +126,6 @@ class Slash:
         buf[1 : 1 + len(cmd)] = bytes(cmd)
         fcntl.ioctl(self.fd, self.HIDIOCSFEATURE, buf)
 
-    # Building blocks.
-
     def select(self, record: int) -> None:
         self.send(self.CMD_SELECT, 0x02, 0x01, 0x08, record)
 
@@ -139,8 +137,6 @@ class Slash:
 
     def set_flag(self, flag: int, on: bool) -> None:
         self.send(self.CMD_FLAG, flag, 0x00, 0x01, 0x00 if on else 0x80)
-
-    # Operations.
 
     def enable(self, on: bool) -> None:
         self.set_flag(self.FLAG_ENABLED, on)
@@ -156,11 +152,12 @@ class Slash:
     def frame(self, zones: list[int]) -> None:
         self.send(self.CMD_WRITE, 0x00, 0x00, ZONES, *zones)
 
-    def firmware(self, mode: int = MODE_BOUNCE, brightness: int = 0xFF, interval: int = 0) -> None:
+    def firmware(self) -> None:
         """Back to a built-in animation, saved so it survives a reboot."""
         self.send(self.CMD_RESET, 0x00, 0x00, 0x01, self.RECORD_CUSTOM)
         self.select(self.RECORD_ANIMATION)
         # Key/value pairs; key 1 is the animation, the rest are G-Helper's defaults.
+        mode, brightness, interval = self.MODE_BOUNCE, 0xFF, 0
         self.send(
             self.CMD_WRITE, 0x04, 0x00, 0x0C, 1, mode, 2, 0x42, 3, 0x13, 4, 0x11, 5, 0x12, 6, 0x13
         )

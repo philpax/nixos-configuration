@@ -600,6 +600,12 @@ in
       readOnly = true;
       description = "Name of the model carrying metadata.resident = true — the default LLM for services that don't pick one explicitly.";
     };
+    embeddingModel = lib.mkOption {
+      type = lib.types.str;
+      default = lfmModel.name;
+      readOnly = true;
+      description = "Service name of the shared embedding model other services depend on.";
+    };
     clientModels = lib.mkOption {
       type = lib.types.listOf lib.types.attrs;
       readOnly = true;

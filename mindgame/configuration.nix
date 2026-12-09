@@ -77,21 +77,11 @@
   hardware.graphics.enable = true;
   hardware.nvidia.modesetting.enable = true;
 
-  # Podman is the native engine. Docker remains installed for explicit
-  # compatibility workflows: the root-only Unix socket is retained, while
-  # enableOnBoot prevents a boot start (the socket may still start it on demand).
+  # Podman is the native engine here; Docker comes from the shared dev module.
   virtualisation.podman = {
     enable = true;
     defaultNetwork.settings.dns_enabled = true;
   };
-  virtualisation.docker = {
-    enable = true;
-    enableOnBoot = false;
-    # Keep compatibility access local and privileged; do not expose TCP.
-    listenOptions = [ "/run/docker.sock" ];
-    daemon.settings.live-restore = true;
-  };
-  hardware.nvidia-container-toolkit.enable = true;
 
   # RTX 5090 (Blackwell, sm_120).
   ai.cudaCapabilities = [ "12.0" ];
@@ -106,7 +96,6 @@
     bs-manager
   ];
 
-  # OBS Studio
   programs.obs-studio = {
     enable = true;
     package = pkgs.obs-studio.override {

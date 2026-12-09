@@ -182,7 +182,6 @@ let
         ln -s "$IDADIR/bindiff/bin/$b" "$out/bin/$b"
       done
 
-      # Link the exported libraries to the output.
       for lib in $IDADIR/*.so $IDADIR/*.so.6; do
         ln -s $lib $out/lib/$(basename $lib)
       done
@@ -221,8 +220,6 @@ let
     };
   };
 
-  # --- Headless idalib-mcp helpers -------------------------------------------
-  #
   # idalib's libidalib.so is linked against IDA's bundled Python (pythonForIDA),
   # so the ida-pro-mcp project venv must be built from that exact interpreter or
   # init_library() segfaults. `ida-mcp-setup` (re)creates that venv and refreshes

@@ -1,4 +1,5 @@
-# Shared NVIDIA driver package for machines that set videoDrivers = ["nvidia"].
+# Shared NVIDIA defaults for machines that set videoDrivers = ["nvidia"]:
+# the driver package with kernel-compat patches, and the container toolkit.
 # Machines add open-module patches via philpax.nvidia.extraOpenPatches rather
 # than overriding hardware.nvidia.package themselves.
 { config, lib, ... }:
@@ -36,9 +37,12 @@ in
     };
   };
 
-  config.hardware.nvidia.package = base // {
-    open = base.open.overrideAttrs (old: {
-      patches = (old.patches or [ ]) ++ kernel7_2Patch ++ kernel7_2StrncpyPatch ++ cfg.extraOpenPatches;
-    });
+  config = {
+    hardware.nvidia-container-toolkit.enable = true;
+    hardware.nvidia.package = base // {
+      open = base.open.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ kernel7_2Patch ++ kernel7_2StrncpyPatch ++ cfg.extraOpenPatches;
+      });
+    };
   };
 }

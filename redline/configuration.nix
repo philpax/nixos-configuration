@@ -7,6 +7,8 @@ in {
     [
       ../common-all/configuration.nix
       ../common-ai/configuration.nix
+      ../common-desktop/nvidia.nix
+      ../common-dev/programs/development.nix
       ./ssd0.nix
       (import ./ai { inherit config pkgs; })
       (import ./services { inherit config lib pkgs; })
@@ -76,7 +78,6 @@ in {
   # Auto-scrub monthly
   services.zfs.autoScrub.enable = true;
 
-  # Auto-snapshots (optional but recommended)
   services.zfs.autoSnapshot = {
     enable = true;
     frequent = 4;
@@ -108,30 +109,17 @@ in {
 
   hardware.graphics.enable = true;
   hardware.graphics.enable32Bit = true;
-  hardware.nvidia.package = config.boot.kernelPackages.nvidiaPackages.latest;
   hardware.nvidia.open = true;
   hardware.nvidia.modesetting.enable = false;
-  hardware.nvidia-container-toolkit.enable = true;
   services.xserver.videoDrivers = [ "nvidia" ];
-  # Both GPUs are RTX 3090s (sm_86).
-  nixpkgs.config.cudaCapabilities = [ "8.6" ];
   services.immich.machine-learning = {
     environment.LD_LIBRARY_PATH = "${pkgs.python312Packages.onnxruntime}/lib/python3.12/site-packages/onnxruntime/capi";
   };
 
-  # Podman owns the declarative workloads. Docker remains available for
-  # explicit compatibility use: its root-only Unix socket is retained, while
-  # enableOnBoot prevents a boot start (the socket may still start it on demand)
-  # and no TCP listener is configured.
+  # Podman owns the declarative workloads on this host.
   virtualisation.podman = {
     enable = true;
     defaultNetwork.settings.dns_enabled = true;
-  };
-  virtualisation.docker = {
-    enable = true;
-    enableOnBoot = false;
-    listenOptions = [ "/run/docker.sock" ];
-    daemon.settings.live-restore = true;
   };
   virtualisation.libvirtd = {
     enable = true;
@@ -148,7 +136,6 @@ in {
     firewall.allowedTCPPorts = [
       8000 # python -m http.server
     ];
-    firewall.allowedUDPPorts = [];
     defaultGateway = "192.168.50.1";
     interfaces.enp67s0f0.ipv4.addresses = [{
       address = "192.168.50.201";

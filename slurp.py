@@ -33,54 +33,12 @@ import termios
 import tty
 from pathlib import Path
 
+from sync_workflow import bold, cyan, dim, green, red, yellow
+
 REPO_DIR = Path(__file__).resolve().parent
 # Target-first layout: each target lives at the repo root, with its dotfiles
 # under <target>/dotfiles/. There is no top-level dotfiles/ grouping dir.
 TARGETS_ROOT = REPO_DIR
-
-
-# ---------------------------------------------------------------------------
-# Terminal colors (auto-disabled when not a TTY or NO_COLOR is set)
-# ---------------------------------------------------------------------------
-
-
-def _color_enabled() -> bool:
-    return sys.stdout.isatty() and "NO_COLOR" not in os.environ
-
-
-def _wrap(code: str, text: str) -> str:
-    if not _color_enabled():
-        return text
-    return f"\033[{code}m{text}\033[0m"
-
-
-def bold(text: str) -> str:
-    return _wrap("1", text)
-
-
-def green(text: str) -> str:
-    return _wrap("32", text)
-
-
-def yellow(text: str) -> str:
-    return _wrap("33", text)
-
-
-def red(text: str) -> str:
-    return _wrap("31", text)
-
-
-def cyan(text: str) -> str:
-    return _wrap("36", text)
-
-
-def dim(text: str) -> str:
-    return _wrap("2", text)
-
-
-# ---------------------------------------------------------------------------
-# Pure logic (no I/O — trivially testable)
-# ---------------------------------------------------------------------------
 
 
 def shorten_path(path: str | Path, home: Path | None = None) -> str:
@@ -130,11 +88,6 @@ def points_at(link: Path, dest: Path) -> bool:
     raw = Path(os.readlink(link))
     resolved = raw if raw.is_absolute() else (link.parent / raw)
     return os.path.normpath(resolved) == os.path.normpath(dest)
-
-
-# ---------------------------------------------------------------------------
-# Filesystem helpers
-# ---------------------------------------------------------------------------
 
 
 def _remove_path(path: Path) -> None:
@@ -193,11 +146,6 @@ def show_diff(existing: Path, incoming: Path) -> None:
             print(dim(line))
 
 
-# ---------------------------------------------------------------------------
-# Interactive prompts (single-keystroke on a TTY, line-based otherwise)
-# ---------------------------------------------------------------------------
-
-
 def _read_key() -> str:
     if not sys.stdin.isatty():
         return sys.stdin.readline().strip()[:1]
@@ -254,11 +202,6 @@ def choose_target(dotfiles_root: Path) -> str:
         if raw.isdigit() and 1 <= int(raw) <= len(candidates):
             return candidates[int(raw) - 1].name
         print(f"  {red('Invalid selection.')}")
-
-
-# ---------------------------------------------------------------------------
-# The transactional move
-# ---------------------------------------------------------------------------
 
 
 def create_links(dest: Path, link_root: Path, under_home: bool) -> int:
@@ -341,11 +284,6 @@ def already_linked(absolute: Path, dest: Path) -> bool:
     return points_at(absolute, dest)
 
 
-# ---------------------------------------------------------------------------
-# The transactional reverse (unslurp)
-# ---------------------------------------------------------------------------
-
-
 def _count_leaves(path: Path) -> int:
     """Number of non-directory entries in ``path`` (1 for a plain file)."""
     if path.is_dir() and not path.is_symlink():
@@ -399,11 +337,6 @@ def perform_unslurp(absolute: Path, dest: Path, under_home: bool) -> int:
             create_links(dest, absolute, under_home)
         raise
     return count
-
-
-# ---------------------------------------------------------------------------
-# Per-item orchestration
-# ---------------------------------------------------------------------------
 
 
 def resolve_input(input_path: str, home: Path, cwd: Path) -> Path:
@@ -617,11 +550,6 @@ def unslurp_item(
     suffix = f" ({count} files)" if is_dir else ""
     print(f"{green('restored')} {display} <- {shorten_path(dest, home)}{suffix}")
     return True
-
-
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
 
 
 def build_parser() -> argparse.ArgumentParser:

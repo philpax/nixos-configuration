@@ -1,22 +1,18 @@
 { pkgs }:
 with pkgs; [
-  # Basic system tools
   wget
   fastfetch
   screen
   jq
   parallel
 
-  # File system tools
   parted
   ntfs3g
   p7zip
   btrfs-progs
 
-  # System monitoring
   lm_sensors
 
-  # Diagnostics
   lsof
   psmisc
   usbutils
@@ -25,7 +21,6 @@ with pkgs; [
   bind.dnsutils
   libva-utils
 
-  # Better utilities
   fd
   bat
   eza
@@ -42,9 +37,7 @@ with pkgs; [
   zellij
   broot
 
-  # Misc
   xdg-utils
 
-  # Shell integration
   any-nix-shell
 ]

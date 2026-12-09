@@ -3,7 +3,6 @@ let
     port = 2283;
     immichSecrets = import ../secrets/immich.nix;
 
-    # Download and store immich-stacker binary
     immichStackerBinary = pkgs.stdenv.mkDerivation {
         name = "immich-stacker";
         # v1.6.0 predates Immich's v3 API: it decodes AssetResponseDto.duration as a
@@ -28,13 +27,11 @@ let
         '';
     };
 
-    # Create the immich-stacker script
     immichStackerScript = pkgs.writeShellScript "immich-stacker" ''
         set -euo pipefail
 
         echo "Starting immich-stacker process"
 
-        # Set environment variables
         export IMMICH_API_KEY="${immichSecrets.apiKey}"
         export IMMICH_ENDPOINT="http://localhost:${toString port}/api"
         export IMMICH_MATCH="(?i)\.(JP[E]?G|RW2|RAF|NEF|DNG)$"
@@ -45,7 +42,7 @@ let
         # bootstrapping before it binds the port. Without this the stacker dies with
         # `connection refused` whenever the two start together — which is exactly what
         # happened on the 2026-08-01 rebuild, when the Persistent= catch-up run fired
-        # during the switch instead of at the usual 3 AM.
+        # during the switch instead of at the usual midnight run.
         echo "Waiting for immich at $IMMICH_ENDPOINT ..."
         i=0
         until ${pkgs.curl}/bin/curl -fsS --max-time 5 \
@@ -59,7 +56,6 @@ let
         done
         echo "immich is up (waited ''${i}s)"
 
-        # Run immich-stacker
         echo "Running immich-stacker with endpoint: $IMMICH_ENDPOINT"
         if ! ${immichStackerBinary}/bin/immich-stacker; then
             echo "ERROR: immich-stacker failed"
@@ -86,7 +82,6 @@ in
   };
   networking.firewall.allowedTCPPorts = [ port ];
 
-  # Create the systemd service for immich-stacker
   systemd.services.immich-stacker = {
     description = "Immich Stacker Service";
     # The NixOS immich module produces `immich-server.service` — there is no unit named
@@ -103,29 +98,25 @@ in
       User = "immich";
       Group = "immich";
 
-      # Security settings
       PrivateTmp = true;
       ProtectSystem = "strict";
       ReadWritePaths = [ ];
       ProtectHome = true;
       NoNewPrivileges = true;
 
-      # Timeout after 1 hour
       TimeoutStartSec = "1h";
 
-      # Logging
       StandardOutput = "journal";
       StandardError = "journal";
     };
   };
 
-  # Create the systemd timer for daily execution
   systemd.timers.immich-stacker = {
     description = "Daily Immich Stacker Timer";
     wantedBy = [ "timers.target" ];
 
     timerConfig = {
-      # Run every day at 3 AM (after immich has had time to process)
+      # Run every day at midnight (after immich has had time to process)
       OnCalendar = "daily";
       # If the system was off, run as soon as possible
       Persistent = true;
@@ -133,13 +124,11 @@ in
       RandomizedDelaySec = "30m";
     };
 
-    # This links the timer to the service
     unitConfig = {
       Requires = "immich-stacker.service";
     };
   };
 
-  # Create global commands to run immich-stacker manually
   environment.systemPackages = [
     (pkgs.writeShellScriptBin "immich-stacker" ''
       if [ "$(id -u)" -ne 0 ]; then
@@ -157,7 +146,6 @@ in
       echo "=== Immich Stacker Status ==="
       echo
 
-      # Show if service is currently running
       if systemctl is-active --quiet immich-stacker.service; then
           echo "🔄 Service is currently RUNNING"
       elif systemctl is-failed --quiet immich-stacker.service; then
@@ -184,6 +172,5 @@ in
     '')
   ];
 
-  # Enable the timer by default
   systemd.timers.immich-stacker.enable = true;
 }
