@@ -1,0 +1,13 @@
+# Noctalia shell configuration (paprika).
+#
+# SKELETON: wallpaper only for now. Bar widget parity (workspaces, active
+# window, caffeine, volume, network, power profile, sysmon cpu/mem/disk,
+# brightness, battery, tray, clock + the custom tailscale/AI-usage pills),
+# idle/lock timings (900s lock / 1800s suspend), palette and app theming land
+# in the parity phase. Check with `noctalia config validate`.
+
+[wallpaper]
+enabled = true
+
+[wallpaper.default]
+path = "/home/philpax/wallpapers/16x9/Half_Life_2_Episode_Three_concept_2.jpg"
