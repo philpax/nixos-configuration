@@ -8,6 +8,7 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - "sync.sh"
+      - "nixos-version"
       - "frame/**"
       - "tests/**"
       - ".github/workflows/ci.yml"
@@ -28,6 +29,7 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - "sync.sh"
+      - "nixos-version"
       - "frame/**"
       - "tests/**"
       - ".github/workflows/ci.yml"
@@ -77,8 +79,10 @@ jobs:
             sandbox = true
             require-sigs = true
       - name: Evaluate Frame's system-manager configuration
-        # Keep these in step with the release the machines' channels track.
+        # The machines' channel release is recorded in nixos-version at the
+        # repository root.
         run: >-
+          version=$(cat nixos-version);
           nix-instantiate frame
-          -I nixos=channel:nixos-26.05
-          -I system-manager=https://github.com/numtide/system-manager/archive/release-26.05.tar.gz
+          -I nixos=channel:nixos-$version
+          -I system-manager=https://github.com/numtide/system-manager/archive/release-$version.tar.gz

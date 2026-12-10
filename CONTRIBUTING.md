@@ -80,7 +80,7 @@ uv run ruff format --check
 uv run pytest -v
 ```
 
-Use `uv run ruff format` to format changes. CI runs lint and tests, and evaluates Frame's configuration on arm64 with `nix-instantiate frame` against the release named in `.github/workflows/ci.yml`; update it when switching channels. Do not stage, commit, or deploy without operator consent.
+Use `uv run ruff format` to format changes. CI runs lint and tests, and evaluates Frame's configuration on arm64 with `nix-instantiate frame` against the release recorded in `nixos-version` at the repository root; update that file when switching channels, and both the CI frame job and Frame's bootstrap commands follow it. Do not stage, commit, or deploy without operator consent.
 
 `uv run update-ai.py` regenerates provider configs from the Ananke definitions in `mindgame/services/ananke.nix` and `redline/ai/ananke.nix`. Run it before syncing model changes; `--check` detects drift.
 
