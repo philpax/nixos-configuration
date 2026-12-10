@@ -7,6 +7,8 @@
 let
   driver = "/sys/bus/pci/drivers/btintel_pcie";
   saved = "/run/btintel-pcie-sleep";
+  pciVendor = "0x8086";
+  pciDevice = "0xe376";
 in
 {
   systemd.services.btintel-pcie-sleep = {
@@ -20,10 +22,14 @@ in
     };
     script = ''
       : > ${saved}
-      for dev in ${driver}/0000:*; do
+      for dev in /sys/bus/pci/devices/*; do
         [ -e "$dev" ] || continue
+        [ "$(cat "$dev/vendor")" = "${pciVendor}" ] || continue
+        [ "$(cat "$dev/device")" = "${pciDevice}" ] || continue
         addr=$(basename "$dev")
-        echo "$addr" > ${driver}/unbind
+        if [ -e "${driver}/$addr" ]; then
+          echo "$addr" > ${driver}/unbind
+        fi
         echo "$addr" >> ${saved}
       done
     '';
@@ -31,7 +37,20 @@ in
       [ -f ${saved} ] || exit 0
       while read -r addr; do
         [ -n "$addr" ] || continue
-        echo "$addr" > ${driver}/bind || echo "failed to rebind $addr" >&2
+        if [ -e "/sys/bus/pci/devices/$addr/driver" ]; then
+          continue
+        fi
+        for attempt in 1 2 3; do
+          if echo "$addr" > ${driver}/bind; then
+            break
+          fi
+          if [ "$attempt" -lt 3 ]; then
+            sleep 2
+          fi
+        done
+        if [ ! -e "${driver}/$addr" ]; then
+          echo "failed to rebind $addr" >&2
+        fi
       done < ${saved}
       rm -f ${saved}
     '';
