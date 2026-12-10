@@ -1,3 +1,6 @@
+# Dev desktop layer: niri compositor + quickshell bar. The machine-agnostic
+# plumbing (services, polkit, portals, shared packages) lives in ./base.nix,
+# shared with common-noctalia-desktop.
 { config, pkgs, ... }:
 
 let
@@ -6,86 +9,19 @@ let
   xwayland-satellite = (builtins.getFlake "git+https://github.com/Supreeeme/xwayland-satellite?rev=ae88928f7334556d298b8d9552abdf395931931b").packages.${pkgs.stdenv.hostPlatform.system}.default;
 in
 {
-  imports = [ ./portable.nix ./quickshell.nix ./niri.nix ];
-
-  nixpkgs.overlays = [ (import ./xdg-desktop-portal/overlay.nix) ];
-
-  programs.dconf.enable = true;
-  environment.pathsToLink = [ "/share/gsettings-schemas" ];
-  services.gvfs.enable = true;
-  services.udisks2.enable = true;
-  services.upower.enable = true;
-  hardware.bluetooth.enable = true;
-  services.blueman.enable = true;
-  services.udev.packages = [ pkgs.libgphoto2 ];
+  imports = [ ./base.nix ./quickshell.nix ./niri.nix ];
 
   # Niri compositor + fork/config selection: see ./niri.nix.
 
-  # Enable 32-bit graphics support for Wine etc.
-  hardware.graphics.enable32Bit = true;
-
-  programs.steam.enable = true;
-
-  # gpu-screen-recorder (sets cap_sys_admin on gsr-kms-server to avoid root prompts)
-  programs.gpu-screen-recorder.enable = true;
-
-  security.polkit.enable = true;
-
   environment.systemPackages = with pkgs; [
-    glib  # provides gsettings
-    gsettings-desktop-schemas  # provides org.gnome.desktop.interface schema
-    nwg-look  # GTK theme/icon/cursor/font configuration
     mako
-    fuzzel  # dmenu backend for audio-action.sh / window-action.sh
     anyrun  # Mod+D launcher; rink plugin gives live arithmetic and unit conversion
-    polkit_gnome
     swaylock
     swayidle
-    pavucontrol
-    brightnessctl
-    playerctl
-    nautilus
-    ffmpegthumbnailer  # video thumbnails/previews in nautilus
-    file-roller
-    networkmanagerapplet
-    xwayland-satellite
-    volantes-cursors
     swaybg
     sunsetr
-    gvfs
-    samba
-    wsdd
-    wl-clipboard
-    wf-recorder
-    gpu-screen-recorder
-    slurp
-    libnotify
-    art
-
-    # Wine (Full variant includes wine-mono)
-    wineWow64Packages.stableFull
-    winetricks
-    umu-launcher  # run arbitrary Windows apps/installers under Proton (umu-run)
-
-    quickemu
-    quickgui
-
-    appimage-run
+    xwayland-satellite
   ];
-
-  systemd.user.services.polkit-gnome-authentication-agent-1 = {
-    description = "polkit-gnome-authentication-agent-1";
-    wantedBy = [ "graphical-session.target" ];
-    wants = [ "graphical-session.target" ];
-    after = [ "graphical-session.target" ];
-    serviceConfig = {
-      Type = "simple";
-      ExecStart = "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
-      Restart = "on-failure";
-      RestartSec = 1;
-      TimeoutStopSec = 10;
-    };
-  };
 
   # Route portal requests away from xdg-desktop-portal-gnome, which leaks
   # memory unboundedly waiting for gnome-shell on non-GNOME sessions
@@ -94,23 +30,9 @@ in
   # config keeps it installed but idle by sending real traffic to gtk/wlr.
   xdg.portal = {
     config.common = {
-      default = [ "gtk" ];
       "org.freedesktop.impl.portal.ScreenCast" = [ "wlr" ];
       "org.freedesktop.impl.portal.Screenshot" = [ "wlr" ];
     };
     extraPortals = [ pkgs.xdg-desktop-portal-wlr ];
   };
-
-  # Belt-and-braces against the Realtime-portal leak (flatpak/xdg-desktop-portal#1416).
-  # The 1.21.1 override above should fix the leak itself; these caps just ensure
-  # that if it ever recurs, the portal gets killed quickly instead of burning
-  # tens of GB of swap.
-  systemd.user.services.xdg-desktop-portal.serviceConfig = {
-    MemoryMax = "512M";
-    MemorySwapMax = "0";
-    RuntimeMaxSec = "1h";
-    Restart = "always";
-  };
-
-  services.gnome.gcr-ssh-agent.enable = false;
 }
