@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 {
   imports = [ ./portable.nix ];
 
@@ -7,7 +7,9 @@
 
   networking.networkmanager.enable = true;
 
-  services.displayManager.sddm.enable = true;
+  # Default display manager; machines that pick another one (e.g. the
+  # Noctalia greeter in common-noctalia-desktop) override this.
+  services.displayManager.sddm.enable = lib.mkDefault true;
 
   # Audio with pipewire
   services.pulseaudio.enable = false;
