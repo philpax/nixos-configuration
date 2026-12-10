@@ -1,0 +1,137 @@
+# Umbriel session configuration (paprika).
+#
+# SKELETON: the bind set below starts from the packaged example's defaults
+# with the paprika/niri-parity adjustments marked. The full niri-parity port
+# (monitor focus/move, workspace navigation, hotkey overlay, center column,
+# window rules, named workspaces) lands in the parity phase — TODOs marked.
+# Check edits with `umbriel config validate`.
+
+[general]
+autostart = [ "noctalia" ]
+
+[layout]
+mode = "scrolling"
+gap = 4                                    # matches the niri layer's gaps 4
+extent_presets = [ 0.25, 0.333, 0.5, 0.667 ]  # matches niri preset-column-widths
+
+[output.eDP-1]
+mode = "1920x1080@120.030"
+scale = 1
+
+[input.focus]
+follows_mouse = "sloppy"                   # niri: focus-follows-mouse
+
+[input.keyboard]
+numlock_toggle = true
+
+# TODO(parity): touchpad tap + natural-scroll (niri had both); confirm keys
+# against docs.noctalia.dev/umbriel/input/.
+
+[keybinds]
+# Defining this table replaces the built-in bind set, so every active bind
+# that should remain available is listed here.
+
+# Applications and session
+"Mod+Return" = { action = "spawn ghostty", repeat = false }
+"Mod" = "spawn noctalia msg panel-toggle launcher"
+"Mod+D" = "spawn noctalia msg panel-toggle launcher"   # niri: Mod+D opened anyrun
+"Mod+Q" = { action = "window-close", repeat = false }
+"Mod+Shift+E" = "session-quit"                         # niri: Mod+Shift+E quit
+"Super+Alt+L" = { action = "spawn noctalia msg session lock", repeat = false }
+"Mod+Escape" = { action = "shortcuts-inhibit-toggle", allow_when_inhibited = true, repeat = false }
+
+# Media, volume and brightness keys routed through Noctalia so its OSDs show.
+"XF86AudioRaiseVolume" = { action = "spawn noctalia msg volume-up", allow_when_locked = true }
+"XF86AudioLowerVolume" = { action = "spawn noctalia msg volume-down", allow_when_locked = true }
+"XF86AudioMute" = { action = "spawn noctalia msg volume-mute", allow_when_locked = true, repeat = false }
+"XF86AudioPlay" = { action = "spawn noctalia msg media toggle", allow_when_locked = true, repeat = false }
+"XF86AudioPause" = { action = "spawn noctalia msg media toggle", allow_when_locked = true, repeat = false }
+"XF86AudioNext" = { action = "spawn noctalia msg media next", allow_when_locked = true }
+"XF86AudioPrev" = { action = "spawn noctalia msg media previous", allow_when_locked = true }
+"XF86MonBrightnessUp" = { action = "spawn noctalia msg brightness-up", allow_when_locked = true }
+"XF86MonBrightnessDown" = { action = "spawn noctalia msg brightness-down", allow_when_locked = true }
+
+# Focus and movement (niri: arrows + hjkl, same geometry)
+"Mod+Left" = "window-focus-left"
+"Mod+Down" = "window-focus-down"
+"Mod+Up" = "window-focus-up"
+"Mod+Right" = "window-focus-right"
+"Mod+H" = "window-focus-left"
+"Mod+J" = "window-focus-down"
+"Mod+K" = "window-focus-up"
+"Mod+L" = "window-focus-right"
+
+# Moves: niri uses Mod+Ctrl+<key> (umbriel's default uses Mod+Shift+, which
+# niri reserves for monitor focus — kept unbound until the monitor binds land).
+"Mod+Ctrl+Left" = "column-move-left"
+"Mod+Ctrl+Right" = "column-move-right"
+"Mod+Ctrl+Down" = "window-move-down"
+"Mod+Ctrl+Up" = "window-move-up"
+"Mod+Ctrl+H" = "column-move-left"
+"Mod+Ctrl+J" = "window-move-down"
+"Mod+Ctrl+K" = "window-move-up"
+"Mod+Ctrl+L" = "column-move-right"
+# TODO(parity): monitor focus/move (niri: Mod+Shift+arrows, Mod+Shift+Ctrl+arrows)
+# TODO(parity): workspace up/down (niri: Mod+Page_Up/Down, Mod+I/U)
+# TODO(parity): Mod+Home/End column first/last
+# TODO(parity): Mod+N workspace-name prompt, Mod+M workspace-move prompt
+
+# Window state and layout
+"Mod+V" = { action = "window-toggle-floating", repeat = false }        # niri: Mod+V
+"Mod+Shift+V" = { action = "window-focus-switch-floating", repeat = false }
+"Mod+F" = { action = "window-toggle-maximize", repeat = false }        # niri: maximize-column
+"Mod+Shift+F" = { action = "window-toggle-fullscreen", repeat = false }
+"Mod+Ctrl+F" = { action = "window-toggle-maximize-to-edges", repeat = false }  # ~ niri expand-column
+"Mod+R" = "window-cycle-primary-extent"                                # niri: preset widths
+"Mod+Shift+R" = { action = "spawn ~/.local/bin/record-screen.sh area", repeat = false }
+"Mod+Minus" = "window-modify-primary-extent -0.1"
+"Mod+Equal" = "window-modify-primary-extent +0.1"
+"Mod+Shift+Minus" = "window-modify-secondary-extent -0.1"
+"Mod+Shift+Equal" = "window-modify-secondary-extent +0.1"
+"Mod+Comma" = "window-consume-left"
+"Mod+Period" = "window-consume-right"
+"Mod+Ctrl+Comma" = "window-consume-from-left"
+"Mod+Ctrl+Period" = "window-consume-from-right"
+"Mod+W" = { action = "column-toggle-tabbed", repeat = false }          # niri: Mod+W tabbed
+"Mod+Alt+Right" = "column-focus-tab-next"
+"Mod+Alt+Left" = "column-focus-tab-previous"
+"Mod+WheelUp" = "window-focus-left"
+"Mod+WheelDown" = "window-focus-right"
+"Mod+Ctrl+WheelUp" = "zoom-in"
+"Mod+Ctrl+WheelDown" = "zoom-out"
+"Mod+O" = { action = "overview-toggle", repeat = false }
+# TODO(parity): Mod+BracketLeft/Right consume-or-expel (umbriel splits these)
+# TODO(parity): Mod+Shift+Ctrl+R window recording (record-screen.sh window
+# mode still calls niri msg), Mod+Ctrl+R reset window height, Mod+C center
+
+# Workspaces (positional --index slots on the current output; niri parity)
+"Mod+1" = "workspace-switch --index 1"
+"Mod+2" = "workspace-switch --index 2"
+"Mod+3" = "workspace-switch --index 3"
+"Mod+4" = "workspace-switch --index 4"
+"Mod+5" = "workspace-switch --index 5"
+"Mod+6" = "workspace-switch --index 6"
+"Mod+7" = "workspace-switch --index 7"
+"Mod+8" = "workspace-switch --index 8"
+"Mod+9" = "workspace-switch --index 9"
+"Mod+Ctrl+1" = "window-move-to-workspace --index 1"
+"Mod+Ctrl+2" = "window-move-to-workspace --index 2"
+"Mod+Ctrl+3" = "window-move-to-workspace --index 3"
+"Mod+Ctrl+4" = "window-move-to-workspace --index 4"
+"Mod+Ctrl+5" = "window-move-to-workspace --index 5"
+"Mod+Ctrl+6" = "window-move-to-workspace --index 6"
+"Mod+Ctrl+7" = "window-move-to-workspace --index 7"
+"Mod+Ctrl+8" = "window-move-to-workspace --index 8"
+"Mod+Ctrl+9" = "window-move-to-workspace --index 9"
+
+# Scratchpads (new vs the niri setup; kept from the packaged defaults)
+"Mod+Shift+Space" = { action = "window-move-to-scratchpad", repeat = false }
+"Mod+Space" = "scratchpad-toggle"
+"Mod+Ctrl+Space" = { action = "window-restore-from-scratchpad", repeat = false }
+"Mod+Tab" = "scratchpad-focus-next"
+
+# Screenshots
+"Print" = { action = "spawn noctalia msg screenshot-region", repeat = false }
+# TODO(parity): niri's other screenshot binds via noctalia msg screenshot-*
+
+# TODO(parity): Mod+Shift+Slash hotkey overlay; Mod+Shift+P power-off monitors
