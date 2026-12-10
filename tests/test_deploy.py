@@ -152,6 +152,27 @@ def test_channel_step_switches_and_updates_root_nixos_channel():
             deploy.channel_url(bad)
 
 
+def test_channel_release_mismatch_compares_against_nixos_version(tmp_path, monkeypatch):
+    version_file = tmp_path / "nixos-version"
+    version_file.write_text("26.11\n")
+    monkeypatch.setattr(deploy, "NIXOS_VERSION_FILE", version_file)
+    assert deploy.channel_release_mismatch("nixos-26.11") is None
+    assert deploy.channel_release_mismatch("nixos-26.11-small") is None
+    assert deploy.channel_release_mismatch("nixos-unstable") is None
+    mismatch = deploy.channel_release_mismatch("nixos-26.05")
+    assert mismatch is not None
+    assert "26.05" in mismatch and "26.11" in mismatch
+
+
+def test_channel_release_mismatch_handles_unreadable_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(deploy, "NIXOS_VERSION_FILE", tmp_path / "missing")
+    assert deploy.channel_release_mismatch("nixos-26.05") is not None
+    malformed = tmp_path / "nixos-version"
+    malformed.write_text("not-a-release\n")
+    monkeypatch.setattr(deploy, "NIXOS_VERSION_FILE", malformed)
+    assert deploy.channel_release_mismatch("nixos-26.05") is not None
+
+
 def test_channel_runs_before_rebuild_only_when_requested():
     ok = Outcome(True)
     session, calls, _ = make_session([ok] * 5, [], channel="nixos-26.11")

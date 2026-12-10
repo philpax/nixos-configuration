@@ -64,6 +64,8 @@ CHANNEL_BASE = "https://nixos.org/channels/"
 SYSTEM_MANAGER_BASE = "https://github.com/numtide/system-manager/archive/"
 # bootstrap.sh installs Nix here, outside sudo's PATH on SteamOS.
 FRAME_NIX_CHANNEL = "/nix/var/nix/profiles/default/bin/nix-channel"
+# The release the fleet tracks; the deploy preflight confirms a --channel that differs.
+NIXOS_VERSION_FILE = REPO_DIR / "nixos-version"
 
 
 def channel_url(channel: str) -> str:
@@ -399,6 +401,23 @@ def check_channel(channel: str, *, frame: bool) -> str | None:
     return None
 
 
+def channel_release_mismatch(channel: str) -> str | None:
+    """Return a reason to confirm when --channel deploys another release."""
+    try:
+        declared = NIXOS_VERSION_FILE.read_text().strip()
+    except OSError:
+        return f"cannot read {NIXOS_VERSION_FILE.name}; the recorded release is unknown"
+    if not re.fullmatch(r"\d\d\.\d\d", declared):
+        return f"{NIXOS_VERSION_FILE.name} does not record a release ({declared!r})"
+    match = re.fullmatch(r"nixos-(\d\d\.\d\d)(-small)?", channel)
+    if match is None or match.group(1) == declared:
+        return None
+    return (
+        f"--channel {channel} deploys release {match.group(1)}; "
+        f"{NIXOS_VERSION_FILE.name} records {declared}"
+    )
+
+
 def ask_password() -> str:
     return getpass.getpass("Shared sudo password: ")
 
@@ -580,7 +599,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--channel",
         metavar="NAME",
-        help="switch every machine to this channel (e.g. nixos-26.05) and update it first",
+        help="switch every machine to this channel (e.g. nixos-26.11) and update it first",
     )
     parser.add_argument(
         "--status",
@@ -613,6 +632,10 @@ def main(argv: list[str] | None = None) -> int:
             frame_error = check_channel(args.channel, frame=any(host.frame for host in hosts))
         except ValueError as exc:
             parser.error(str(exc))
+        if reason := channel_release_mismatch(args.channel):
+            print(yellow(f"Warning: {reason}"))
+            if input("Deploy anyway? (y/n) ").strip().lower() != "y":
+                return 1
         if frame_error:
             print(yellow(f"Warning: {frame_error}"))
             if not any(not host.frame for host in hosts):
