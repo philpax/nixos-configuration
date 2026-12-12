@@ -47,7 +47,7 @@ One or two sentences describing what's wrong or what's needed. Lead with the use
 Any context the user provided — file paths, error messages, when it started, what was ruled out. Skip this section if there is nothing to add.
 ```
 
-Keep the title to a single clause. A defect names the component and the symptom; work names the change as a verb phrase rather than the end state it produces.
+Keep the title to a single clause. An addition is a noun phrase that names what is added, an action on something that exists is a verb phrase, and a defect is a sentence that states the component and the symptom.
 
 A short issue still has to be actionable later by someone holding part of the context, so a term the description depends on is defined even in two sentences.
 

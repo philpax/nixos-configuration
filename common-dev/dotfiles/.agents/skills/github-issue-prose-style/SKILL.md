@@ -14,11 +14,15 @@ A term is defined inside the issue rather than by reference to a conversation or
 
 ## Titles
 
-A title for work names the change, as a verb phrase: "Cache materialised state with a high-water mark".
+The form of a title depends on what the issue does.
 
-A title for a defect names the symptom: "Login form ignores submit on the second click".
+An issue that adds something names the addition, as a noun phrase: "Plugin-defined agent delegates", not "Let plugins register agent delegates".
 
-A title of either form avoids stating the end state as a property. "Materialisation is a disposable cache" describes a system that already behaves that way, which a specification records and an issue does not ask for.
+An issue that acts on something that exists, such as a rename, a removal, or a move, names the action, as a verb phrase: "Rename tasks to agents", not "Agent naming for tasks".
+
+An issue for a defect states the symptom, as a plain sentence: "Completed tasks exhaust the child agent limit", not "Exhaustion of the child agent limit by completed tasks".
+
+A title for work avoids stating the end state as a property of the system. "Materialisation is a disposable cache" describes a system that already behaves that way, which a specification records and an issue does not ask for.
 
 A title is one clause, with nothing appended after a dash, a colon, or a comma.
 
@@ -42,4 +46,4 @@ Record the ordering in the tracker as well. A query can read issue links, sub-is
 
 ## Verification
 
-Check a draft for a title stating an end state rather than a change, a term used and never defined, a sentence positioned against a document or a list the reader does not have, and a "Done when" that only the author could check. The register checks in `plain-technical-prose` apply in addition.
+Check a draft for a title whose form does not match what the issue does, a title for work that states an end state, a term used and never defined, a sentence positioned against a document or a list the reader does not have, and a "Done when" that only the author could check. The register checks in `plain-technical-prose` apply in addition.
