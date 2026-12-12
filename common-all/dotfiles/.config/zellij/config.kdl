@@ -536,3 +536,6 @@ show_startup_tips false
 // post_command_discovery_hook "echo $RESURRECT_COMMAND | sed <your_regex_here>"
 
 scroll_mode_sync false
+
+// Focus panes when hovering the mouse over them (mouse_mode is on by default)
+focus_follows_mouse true
