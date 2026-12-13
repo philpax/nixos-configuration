@@ -265,10 +265,10 @@ makima.api.register_command({
   name = "/code-review",
   description = "Start a code reviewer that can inspect and run checks without editing project files",
   tui_only = true,
-  argument_hint = '[change-review|codebase-audit] ["scope"] [context...]',
   arguments = {
     { name = "mode", type = "enum", choices = { "change-review", "codebase-audit" }, optional = true },
     { name = "scope", type = "string", optional = true },
+    { name = "model", type = "model", optional = true },
     { name = "context", type = "string", optional = true, variadic = true },
   },
   handler = function(opts, ctx)
@@ -282,13 +282,19 @@ makima.api.register_command({
       local input = opts.values
       local mode = input.mode or "change-review"
       local scope = input.scope or DEFAULT_SCOPE
+      local show = mode .. " of " .. scope
+      local model = input.model and makima.model.format(input.model)
+      if model then
+        show = show .. " with " .. model
+      end
       local reviewer, spawn_err = makima.agent.spawn(ctx, {
         system = REVIEWER_SYSTEM,
         output_schema = EXIT_SCHEMA,
         audience = "research_sub",
         name = "code-reviewer",
         auto_deliver = true,
-        show = mode .. " of " .. scope,
+        model = input.model,
+        show = show,
       })
       if not reviewer then
         report(ctx, "Code review failed to start: " .. tostring(spawn_err), "error")
