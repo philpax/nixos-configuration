@@ -19,6 +19,7 @@ This skill was written for one deployment. Everything below is a local value; su
 | ananke source (and `dump-gguf`/`estimate` examples) | `/mnt/ssd0/ai/ananke` |
 | model files (GGUFs, `bench/` dirs) | `/mnt/ssd0/ai/llm` |
 | the model list config | `~/nixos-configuration/redline/ai/ananke.nix` |
+| ananke flake pin | `~/nixos-configuration/common-ai/ananke.nix` |
 | llama.cpp flake pin | `~/nixos-configuration/common-ai/llama-flake/flake.nix` |
 | llama.cpp source checkout | `~/programming/llama.cpp` |
 | ik_llama.cpp flake pin | `~/nixos-configuration/common-ai/ik-llama-flake/flake.nix` |
@@ -28,7 +29,7 @@ Both llama-server binaries are on `PATH`: mainline as `llama-server`, the fork (
 
 **Ports.** OpenAI-compatible API on **7070**; management API + dashboard on **7071**; each service also gets a raw llama-server reverse proxy on **8200 + its index** in the model list.
 
-**Deploy (NixOS-specific).** Build ananke with `cargo build` in its source dir — a *debug* build, because the systemd unit runs `target/debug/ananke` and `--release` would do nothing. Apply config with `sudo nixos-rebuild switch`, restart with `sudo systemctl restart ananke`, drive with the `anankectl` CLI. A non-Nix deployment substitutes its own build/deploy/restart path here.
+**Deploy (NixOS-specific).** The systemd unit runs the ananke that `common-ai/ananke.nix` pins, not the source checkout: to deploy a change to ananke itself, push it and bump `rev` there. Apply config with `sudo nixos-rebuild switch`, restart with `sudo systemctl restart ananke`, drive with the `anankectl` CLI. A non-Nix deployment substitutes its own build/deploy/restart path here.
 
 **Integrations.** `discordVisible` is a bespoke helper (yours may differ or be absent) — see *Vocabulary*.
 
@@ -92,10 +93,9 @@ Add an entry to `models`, in its family group — the `# <Name> family.` comment
 
 Set `context` to what the use case needs. Its native maximum is ideal if that fits — re-run `estimate` at that context to confirm — but most existing entries sit at 8192, well below native, because that's what they need. If your target context doesn't fit, see *Making it fit*. Follow the model author's published sampling recommendation rather than habit.
 
-Deploy it — the build and apply commands are in *Parameters* (note: debug build, because the systemd unit runs `target/debug/ananke`):
+Deploy it:
 
 ```
-cd /mnt/ssd0/ai/ananke && cargo build
 sudo nixos-rebuild switch
 sudo systemctl restart ananke
 anankectl start <name>     # or just send it a request via 7070; services are on-demand
@@ -275,4 +275,4 @@ Fit *above* the measured points. Over-reserving costs a little capacity; under-r
 
 Don't assume KV caps context. For compressed-attention architectures it can be an order of magnitude below the naive `n_layers × n_kv_heads × (k_len + v_len)` estimate, while the prefill compute buffer becomes the real limit — for sparse attention it can scale with `ubatch × context` and dwarf the weights.
 
-Finally: `cargo build`, restart the daemon, and load the model. A green test suite proves the plan; only a live load proves the model runs.
+Finally: deploy the ananke change (see *Parameters*) and load the model. A green test suite proves the plan; only a live load proves the model runs.

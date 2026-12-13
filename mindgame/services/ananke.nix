@@ -15,7 +15,6 @@ let
     mkSourceImage mkImageService;
 
   home = config.users.users.${config.mainUser}.home;
-  anankeDir = "${home}/programming/ananke";
 
   ggufDir = "${home}/ai/gguf";
 
@@ -70,8 +69,7 @@ let
 
   basaltIn = "/models";
 
-  # The model roster, hoisted so both `mkAnankeConfig` (below) and
-  # `clientModels` (further below) can reference it.
+  # The model roster, which both `services` and `clientModels` (below) use.
   mkNinfer =
     { model, quant, context, c, kv ? "int8", artifact, upstreamModel
     , spec ? "none", draftTokens ? 3, vision ? false
@@ -252,119 +250,86 @@ let
 
   models = ninferModels ++ basaltModels ++ llamaModels;
 
-
-  inherit (anankeLib.mkAnankeConfig {
-    inherit pkgs anankeDir;
-    openaiPort = anankeLib.ports.openai;
-    managementPort = anankeLib.ports.management;
-    services = anankeLib.mkIndexedServices {
-      basePort = 8200;
-      builders = {
-        llama-cpp = port: m: anankeLib.mkLlmService {
-          inherit (m) name;
-          inherit port;
-          model = "${ggufDir}/${m.file}";
-          mmproj = if m ? mmproj then "${ggufDir}/${m.mmproj}" else null;
-          extra = { jinja = true; } // m.extras;
-        };
-        ninfer = port: m: anankeLib.mkContainerCommandService {
-          inherit (m) name vramGb perGpuMib description upstreamModel;
-          inherit port;
-          image = images.ninferAll.tag;
-          # Podman is the default; a model can still opt into another runtime
-          # when an external compatibility workflow requires it.
-          runtime = m.runtime or "podman";
-          # Replaces the image's CMD, so the executable leads.
-          # `--kv-capacity` defaults to `maxContext` (the per-session ceiling)
-          # so the static reservation stays honest, but a model may raise it to
-          # share a larger pool across concurrent lanes — ninfer's KV cache is a
-          # single paged pool sized by `--kv-capacity`, independent of
-          # `--max-concurrency` (which only sets the lane count).
-          command = images.ninferAll.serveCommand
-            ++ [ "${artifactsIn}/${m.artifact}" ] ++ flagArgs ({
-            "--host" = "\${listen_host}";
-            "--port" = "\${listen_port}";
-            "--max-context" = m.maxContext;
-            "--kv-capacity" = m.kvCapacity or m.maxContext;
-            "--kv-dtype" = m.kvDtype or "int8";
-            "--max-concurrency" = m.maxConcurrency or 1;
-            "--vision" = m.vision;
-            "--model-id" = m.modelId or null;
-          } // lib.optionalAttrs (m.spec != "none") {
-            # Upstream ninfer now rejects draft flags without an explicit
-            # --spec (master as of 2026-12-09: "--draft-tokens ... require
-            # --spec mtp|dflash|...").
-            "--spec" = m.spec;
-            "--draft-tokens" = m.draftTokens;
-            "--lm-head-draft" = true;
-          } // (m.extraFlags or { }));
-          network = "host";
-          mounts = [ (roMount "${home}/ai/ninfer" artifactsIn) ];
-        };
-        # `basalt serve` takes the server's options and passes every other
-        # flag through to the engine.
-        #
-        # Basalt refuses a /v1 request from another page's origin unless the
-        # Host or origin is allowed. ananke's UI runs on the management port
-        # and the service itself binds loopback, so without these the panel
-        # works locally but answers 403 from another machine.
-        basalt = port: m: anankeLib.mkContainerCommandService {
-          inherit (m) name vramGb perGpuMib description upstreamModel;
-          inherit port;
-          image = images.basalt.tag;
-          # Podman is the native runtime; containers sharing the host network
-          # must bind to the allocated loopback address and port.
-          runtime = m.runtime or "podman";
-          # FFmpeg is included in the Basalt image for Qwen4 video requests.
-          command = [ "serve" ] ++ flagArgs {
-            "--model" = "${basaltIn}/${m.pack}";
-            "--alias" = m.upstreamModel;
-            "--host" = "\${listen_host}";
-            "--port" = "\${listen_port}";
-            "--max-running" = m.maxRunning;
-            "--max-context" = m.maxContext;
-            "--kv" = m.kv;
-            "--vision" = m.vision or false;
-            "--vram-reserve-mib" = m.vramReserveMib;
-            "--allowed-host" = config.networking.hostName;
-            "--cors-origin" = "http://${config.networking.hostName}:${toString anankeLib.ports.management}";
-          };
-          network = "host";
-          mounts = [ (roMount "${home}/ai/basalt" basaltIn) ];
-        };
+  services = anankeLib.mkIndexedServices {
+    basePort = 8200;
+    builders = {
+      llama-cpp = port: m: anankeLib.mkLlmService {
+        inherit (m) name;
+        inherit port;
+        model = "${ggufDir}/${m.file}";
+        mmproj = if m ? mmproj then "${ggufDir}/${m.mmproj}" else null;
+        extra = { jinja = true; } // m.extras;
       };
-      inherit models;
+      ninfer = port: m: anankeLib.mkContainerCommandService {
+        inherit (m) name vramGb perGpuMib description upstreamModel;
+        inherit port;
+        image = images.ninferAll.tag;
+        # Podman is the default; a model can still opt into another runtime
+        # when an external compatibility workflow requires it.
+        runtime = m.runtime or "podman";
+        # Replaces the image's CMD, so the executable leads.
+        # `--kv-capacity` defaults to `maxContext` (the per-session ceiling)
+        # so the static reservation stays honest, but a model may raise it to
+        # share a larger pool across concurrent lanes — ninfer's KV cache is a
+        # single paged pool sized by `--kv-capacity`, independent of
+        # `--max-concurrency` (which only sets the lane count).
+        command = images.ninferAll.serveCommand
+          ++ [ "${artifactsIn}/${m.artifact}" ] ++ flagArgs ({
+          "--host" = "\${listen_host}";
+          "--port" = "\${listen_port}";
+          "--max-context" = m.maxContext;
+          "--kv-capacity" = m.kvCapacity or m.maxContext;
+          "--kv-dtype" = m.kvDtype or "int8";
+          "--max-concurrency" = m.maxConcurrency or 1;
+          "--vision" = m.vision;
+          "--model-id" = m.modelId or null;
+        } // lib.optionalAttrs (m.spec != "none") {
+          # Upstream ninfer now rejects draft flags without an explicit
+          # --spec (master as of 2026-12-09: "--draft-tokens ... require
+          # --spec mtp|dflash|...").
+          "--spec" = m.spec;
+          "--draft-tokens" = m.draftTokens;
+          "--lm-head-draft" = true;
+        } // (m.extraFlags or { }));
+        network = "host";
+        mounts = [ (roMount "${home}/ai/ninfer" artifactsIn) ];
+      };
+      # `basalt serve` takes the server's options and passes every other
+      # flag through to the engine.
+      #
+      # Basalt refuses a /v1 request from another page's origin unless the
+      # Host or origin is allowed. ananke's UI runs on the management port
+      # and the service itself binds loopback, so without these the panel
+      # works locally but answers 403 from another machine.
+      basalt = port: m: anankeLib.mkContainerCommandService {
+        inherit (m) name vramGb perGpuMib description upstreamModel;
+        inherit port;
+        image = images.basalt.tag;
+        # Podman is the native runtime; containers sharing the host network
+        # must bind to the allocated loopback address and port.
+        runtime = m.runtime or "podman";
+        # FFmpeg is included in the Basalt image for Qwen4 video requests.
+        command = [ "serve" ] ++ flagArgs {
+          "--model" = "${basaltIn}/${m.pack}";
+          "--alias" = m.upstreamModel;
+          "--host" = "\${listen_host}";
+          "--port" = "\${listen_port}";
+          "--max-running" = m.maxRunning;
+          "--max-context" = m.maxContext;
+          "--kv" = m.kv;
+          "--vision" = m.vision or false;
+          "--vram-reserve-mib" = m.vramReserveMib;
+          "--allowed-host" = config.networking.hostName;
+          "--cors-origin" = "http://${config.networking.hostName}:${toString config.ai.ananke.managementPort}";
+        };
+        network = "host";
+        mounts = [ (roMount "${home}/ai/basalt" basaltIn) ];
+      };
     };
-  }) configFile;
-
-  # The subset of `models` exposed to makima/Polytoken clients, projected into
-  # the client-facing shape by `anankeLib.mkClientModel` (which derives
-  # `context_window` and `supports_vision` from the runtime fields). Consumed
-  # by `update-ai.py` via `nix eval`.
-  clientModels = builtins.map anankeLib.mkClientModel (builtins.filter (m: m ? client) models);
+    inherit models;
+  };
 in
 {
-  options.ai.ananke = {
-    openaiPort = lib.mkOption {
-      type = lib.types.port;
-      default = anankeLib.ports.openai;
-      readOnly = true;
-      description = "Port ananke's OpenAI-compatible API listens on.";
-    };
-    managementPort = lib.mkOption {
-      type = lib.types.port;
-      default = anankeLib.ports.management;
-      readOnly = true;
-      description = "Port ananke's management API (including /metrics) listens on.";
-    };
-    clientModels = lib.mkOption {
-      type = lib.types.listOf lib.types.attrs;
-      readOnly = true;
-      default = clientModels;
-      description = "Models exposed to makima/Polytoken clients, with context_window and supports_vision derived from the runtime config. Consumed by update-ai.py.";
-    };
-  };
-
   config = {
     # Runs as the interactive user: Podman's store here is that user's
     # rootless one, and the canary's image has to land in it.
@@ -377,24 +342,12 @@ in
       wants = [ "network-online.target" ];
     };
 
-    systemd.services.ananke = anankeLib.mkAnankeSystemdService {
-      inherit pkgs anankeDir configFile;
+    # Per-service ports are loopback-only; everything goes through the
+    # OpenAI-compatible port instead.
+    services.ananke = {
       user = config.mainUser;
-      group = "users";
-      after = [ "network-online.target" ];
-      wants = [ "network-online.target" ];
-      # ananke invokes Podman directly; no daemon is required.
-      # The generated start wrapper derives XDG_RUNTIME_DIR from the service
-      # process UID; the system-manager `%U` specifier would incorrectly be 0.
-      environment = {
-        HOME = config.users.users.${config.mainUser}.home;
-        LD_LIBRARY_PATH = "/run/opengl-driver/lib";
-      };
-      path = [ config.ai.llamaCppCuda pkgs.podman pkgs.curl pkgs.bash ];
+      settings.service = services;
     };
-
-    # Per-service ports are loopback-only (allowExternalServices defaults to
-    # false); everything goes through openaiPort instead.
-    networking.firewall.allowedTCPPorts = [ anankeLib.ports.openai anankeLib.ports.management ];
+    ai.ananke.clientModels = map anankeLib.mkClientModel (builtins.filter (m: m ? client) models);
   };
 }

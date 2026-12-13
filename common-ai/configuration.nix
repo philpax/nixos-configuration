@@ -1,7 +1,8 @@
-# Shared llama.cpp/ik_llama.cpp CUDA packages. `ai.cudaCapabilities` has no
-# default: every consumer must state which GPU architecture(s) to build for,
-# since building every arch upstream supports drastically inflates compile
-# time and there is no sane machine-independent default.
+# ananke, and the llama.cpp/ik_llama.cpp CUDA packages it serves with.
+# `ai.cudaCapabilities` has no default: every consumer must state which GPU
+# architecture(s) to build for, since building every arch upstream supports
+# drastically inflates compile time and there is no sane machine-independent
+# default.
 { config, lib, pkgs, ... }:
 
 let
@@ -17,6 +18,8 @@ let
   cudaCapabilities = config.ai.cudaCapabilities;
 in
 {
+  imports = [ ./ananke.nix ];
+
   options.ai = {
     cudaCapabilities = lib.mkOption {
       type = lib.types.listOf lib.types.str;

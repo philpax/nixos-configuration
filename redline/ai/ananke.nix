@@ -11,7 +11,6 @@ let
     mkPulledImage mkImageService;
 
   llmDir = folders.ai.llm;
-  anankeDir = folders.ai.ananke;
   aiRuntimeUid = config.users.users.ai.uid;
   aiRuntimeDir = "${folders.ai.base}/ananke-runtime";
   strataDir = "${folders.ai.base}/strata-src";
@@ -167,8 +166,6 @@ let
     digest = ninferAll.images.cuda12_9.digest;
   };
 
-  openaiPort = anankeLib.ports.openai;
-  managementPort = anankeLib.ports.management;
   comfyuiPort = 8188;
   llmBasePort = 8200;
 
@@ -464,139 +461,132 @@ let
     ++ ninferSingleModels
     ++ ninferTpModels;
 
-  # Bind per-service reverse proxies on 0.0.0.0 too, so clients can reach
-  # a model directly via `<host>:<port>` instead of just the multiplexer.
-  inherit (anankeLib.mkAnankeConfig {
-    inherit pkgs openaiPort managementPort anankeDir;
-    allowExternalServices = true;
-    services = anankeLib.mkIndexedServices {
-      basePort = llmBasePort;
-      inherit models;
-      builders.llama-cpp = port: m: anankeLib.mkLlmService {
-        inherit (m) name;
-        inherit port;
-        model = "${llmDir}/${m.file}";
-        mmproj = if m ? mmproj then "${llmDir}/${m.mmproj}" else null;
-        extra = { jinja = true; } // m.extras;
-      };
-      # ananke drives the container itself, so the lifecycle, logs,
-      # cleanup, and crash recovery are its rather than a shell script's.
-      #
-      # Bridge networking with a fixed container port: every vLLM image's
-      # entrypoint binds `${listen_host}:${listen_port}`, which resolves to
-      # `0.0.0.0:8000` inside, and ananke publishes the allocated loopback
-      # port onto it.
-      builders.strata = port: m: mkEngineService {
-        inherit (m) name;
-        inherit port;
-        description = "Qwen3.8 Flash Next Coder on two Strata replicas.";
-        command = [ (mkStrataStart m) "\${port}" ];
-        upstreamModel = engineModelNames.strata;
-        placement = {
-          placement = "gpu-only";
-          placement_override = {
-            "gpu:0" = builtins.elemAt m.vramMib 0;
-            "gpu:1" = builtins.elemAt m.vramMib 1;
-          };
+  services = anankeLib.mkIndexedServices {
+    basePort = llmBasePort;
+    inherit models;
+    builders.llama-cpp = port: m: anankeLib.mkLlmService {
+      inherit (m) name;
+      inherit port;
+      model = "${llmDir}/${m.file}";
+      mmproj = if m ? mmproj then "${llmDir}/${m.mmproj}" else null;
+      extra = { jinja = true; } // m.extras;
+    };
+    # ananke drives the container itself, so the lifecycle, logs,
+    # cleanup, and crash recovery are its rather than a shell script's.
+    #
+    # Bridge networking with a fixed container port: every vLLM image's
+    # entrypoint binds `${listen_host}:${listen_port}`, which resolves to
+    # `0.0.0.0:8000` inside, and ananke publishes the allocated loopback
+    # port onto it.
+    builders.strata = port: m: mkEngineService {
+      inherit (m) name;
+      inherit port;
+      description = "Qwen3.8 Flash Next Coder on two Strata replicas.";
+      command = [ (mkStrataStart m) "\${port}" ];
+      upstreamModel = engineModelNames.strata;
+      placement = {
+        placement = "gpu-only";
+        placement_override = {
+          "gpu:0" = builtins.elemAt m.vramMib 0;
+          "gpu:1" = builtins.elemAt m.vramMib 1;
         };
       };
-      builders.maya = port: m: mkEngineService {
-        inherit (m) name;
-        inherit port;
-        description = "GLM-5.3 Flash Maya-M on two GPUs (experimental).";
-        command = [ (mkMayaStart m) "\${port}" ];
-        upstreamModel = engineModelNames.maya;
-        stopGrace = "120s";
-        placement = {
-          placement = "hybrid";
-          placement_override = {
-            "gpu:0" = builtins.elemAt m.vramMib 0;
-            "gpu:1" = builtins.elemAt m.vramMib 1;
-            cpu = 95000;
-          };
+    };
+    builders.maya = port: m: mkEngineService {
+      inherit (m) name;
+      inherit port;
+      description = "GLM-5.3 Flash Maya-M on two GPUs (experimental).";
+      command = [ (mkMayaStart m) "\${port}" ];
+      upstreamModel = engineModelNames.maya;
+      stopGrace = "120s";
+      placement = {
+        placement = "hybrid";
+        placement_override = {
+          "gpu:0" = builtins.elemAt m.vramMib 0;
+          "gpu:1" = builtins.elemAt m.vramMib 1;
+          cpu = 95000;
         };
       };
-      builders.xolotl = port: m: mkEngineService {
-        inherit (m) name;
-        inherit port;
-        description = "DeepSeek V4.1 Flash 1017 XQ V4 on two GPUs.";
-        command = [ (mkXolotlStart m) "\${port}" ];
-        upstreamModel = engineModelNames.xolotl;
-        stopGrace = "120s";
-        placement = {
-          placement = "hybrid";
-          placement_override = {
-            "gpu:0" = builtins.elemAt m.vramMib 0;
-            "gpu:1" = builtins.elemAt m.vramMib 1;
-            cpu = 180000;
-          };
+    };
+    builders.xolotl = port: m: mkEngineService {
+      inherit (m) name;
+      inherit port;
+      description = "DeepSeek V4.1 Flash 1017 XQ V4 on two GPUs.";
+      command = [ (mkXolotlStart m) "\${port}" ];
+      upstreamModel = engineModelNames.xolotl;
+      stopGrace = "120s";
+      placement = {
+        placement = "hybrid";
+        placement_override = {
+          "gpu:0" = builtins.elemAt m.vramMib 0;
+          "gpu:1" = builtins.elemAt m.vramMib 1;
+          cpu = 180000;
         };
       };
-      builders.ninfer = port: m: anankeLib.mkContainerCommandService {
-        inherit (m) name description upstreamModel vramGb perGpuMib;
-        inherit port;
-        image = ninferImage.tag;
-        gpuIndices = m.gpuIndices or [ m.gpuIndex ];
-        command = [ "serve" "/artifacts/${m.artifact}" ] ++ flagArgs ({
-          "--host" = "\${listen_host}";
-          "--port" = "\${listen_port}";
-          "--devices" = if m.tensorParallel or false
-                        then lib.concatMapStringsSep "," toString (m.gpuIndices or [ m.gpuIndex ])
-                        else null;
-          "--tensor-parallel" = m.tensorParallel or false;
-          "--max-context" = m.maxContext;
-          "--kv-capacity" = m.kvCapacity;
-          "--max-concurrency" = m.maxConcurrency;
-          "--kv-dtype" = m.kvDtype;
-          "--model-id" = m.modelId or null;
-          "--vision" = m.vision;
-          "--ngram-table" = if m ? ngramTable then "/artifacts/${m.ngramTable}" else null;
-          "--ngram-residency" = if m ? ngramTable then "disk" else null;
-          "--spec" = m.spec;
-          "--gdn-state-fp16" = m.gdnStateFp16;
-        } // lib.optionalAttrs (m.spec != "none") {
-          "--draft-tokens" = m.draftTokens;
-          "--draft-min-p" = m.draftMinP or null;
-          "--lm-head-draft" = m.spec == "mtp";
-        });
-        network = "host";
-        mounts = [ (anankeLib.roMount "${folders.ai.base}/ninfer-all-data" "/artifacts") ];
+    };
+    builders.ninfer = port: m: anankeLib.mkContainerCommandService {
+      inherit (m) name description upstreamModel vramGb perGpuMib;
+      inherit port;
+      image = ninferImage.tag;
+      gpuIndices = m.gpuIndices or [ m.gpuIndex ];
+      command = [ "serve" "/artifacts/${m.artifact}" ] ++ flagArgs ({
+        "--host" = "\${listen_host}";
+        "--port" = "\${listen_port}";
+        "--devices" = if m.tensorParallel or false
+                      then lib.concatMapStringsSep "," toString (m.gpuIndices or [ m.gpuIndex ])
+                      else null;
+        "--tensor-parallel" = m.tensorParallel or false;
+        "--max-context" = m.maxContext;
+        "--kv-capacity" = m.kvCapacity;
+        "--max-concurrency" = m.maxConcurrency;
+        "--kv-dtype" = m.kvDtype;
+        "--model-id" = m.modelId or null;
+        "--vision" = m.vision;
+        "--ngram-table" = if m ? ngramTable then "/artifacts/${m.ngramTable}" else null;
+        "--ngram-residency" = if m ? ngramTable then "disk" else null;
+        "--spec" = m.spec;
+        "--gdn-state-fp16" = m.gdnStateFp16;
+      } // lib.optionalAttrs (m.spec != "none") {
+        "--draft-tokens" = m.draftTokens;
+        "--draft-min-p" = m.draftMinP or null;
+        "--lm-head-draft" = m.spec == "mtp";
+      });
+      network = "host";
+      mounts = [ (anankeLib.roMount "${folders.ai.base}/ninfer-all-data" "/artifacts") ];
+    };
+  } ++ [
+    # `${port}` is the loopback port ananke allocates, passed through
+    # to `podman run -p` onto the container's fixed 8188. Dynamic VRAM
+    # so other models can share the pool while ComfyUI is idle.
+    {
+      template = "command";
+      name = "comfyui";
+      port = comfyuiPort;
+      command = [
+        "${comfyuiShared.comfyuiStartScript}/bin/comfyui-start"
+        "--foreground"
+        "--port"
+        "\${port}"
+      ];
+      shutdown_command = [
+        "${comfyuiShared.comfyuiStopScript}/bin/comfyui-stop"
+      ];
+      idle_timeout = "30m";
+      allocation = {
+        mode = "dynamic";
+        min_vram_gb = 2.0;
+        max_vram_gb = 20.0;
       };
-    } ++ [
-      # `${port}` is the loopback port ananke allocates, passed through
-      # to `podman run -p` onto the container's fixed 8188. Dynamic VRAM
-      # so other models can share the pool while ComfyUI is idle.
-      {
-        template = "command";
-        name = "comfyui";
-        port = comfyuiPort;
-        command = [
-          "${comfyuiShared.comfyuiStartScript}/bin/comfyui-start"
-          "--foreground"
-          "--port"
-          "\${port}"
-        ];
-        shutdown_command = [
-          "${comfyuiShared.comfyuiStopScript}/bin/comfyui-stop"
-        ];
-        idle_timeout = "30m";
-        allocation = {
-          mode = "dynamic";
-          min_vram_gb = 2.0;
-          max_vram_gb = 20.0;
-        };
-        # The rootless container is launched by the ai-owned ananke service;
-        # its cgroup remains in that delegated user tree. The old Docker
-        # cgroup_parent was a root-only path and is intentionally omitted.
-        health = {
-          http = "/system_stats";
-        };
-      }
-    ];
-  }) configFile;
+      # The rootless container is launched by the ai-owned ananke service;
+      # its cgroup remains in that delegated user tree. The old Docker
+      # cgroup_parent was a root-only path and is intentionally omitted.
+      health = {
+        http = "/system_stats";
+      };
+    }
+  ];
 
-  firewallPorts =
-    [ openaiPort managementPort comfyuiPort ]
+  firewallPorts = [ comfyuiPort ]
     ++ (lib.imap0 (i: _: llmBasePort + i) models);
 
   # The single resident model is the default LLM for everything else;
@@ -606,29 +596,11 @@ let
       (throw "ananke: no model carries metadata.resident = true")
       (throw "ananke: multiple models carry metadata.resident = true")
       models).name;
-
-  # The subset of `models` exposed to makima/Polytoken clients, projected into
-  # the client-facing shape by `anankeLib.mkClientModel` (which derives
-  # `context_window` and `supports_vision` from the runtime fields). Consumed
-  # by `update-ai.py` via `nix eval`.
-  clientModels = builtins.map anankeLib.mkClientModel (builtins.filter (m: m ? client) models);
 in
 {
-  # Expose ananke's port constants as read-only options so other modules
-  # (e.g. grafana.nix) can reference them without hardcoding.
+  # This machine's additions to common-ai/ananke.nix, as read-only options so
+  # other modules (e.g. grafana.nix) can reference them without hardcoding.
   options.ai.ananke = {
-    openaiPort = lib.mkOption {
-      type = lib.types.port;
-      default = openaiPort;
-      readOnly = true;
-      description = "Port ananke's OpenAI-compatible API listens on.";
-    };
-    managementPort = lib.mkOption {
-      type = lib.types.port;
-      default = managementPort;
-      readOnly = true;
-      description = "Port ananke's management API (including /metrics) listens on.";
-    };
     comfyuiPort = lib.mkOption {
       type = lib.types.port;
       default = comfyuiPort;
@@ -653,12 +625,6 @@ in
       readOnly = true;
       description = "Service name of the shared embedding model other services depend on.";
     };
-    clientModels = lib.mkOption {
-      type = lib.types.listOf lib.types.attrs;
-      readOnly = true;
-      default = clientModels;
-      description = "Models exposed to makima/Polytoken clients, with context_window and supports_vision derived from the runtime config. Consumed by update-ai.py.";
-    };
   };
 
   config = {
@@ -676,21 +642,16 @@ in
     wants = [ "network-online.target" ];
   };
 
-  systemd.services.ananke = anankeLib.mkAnankeSystemdService {
-    inherit pkgs anankeDir configFile;
+  services.ananke = {
     user = "ai";
-    group = "ai";
-    runtimeUid = aiRuntimeUid;
-    after = [ "network-online.target" ];
-    wants = [ "network-online.target" ];
-    environment = {
-      HOME = "/home/ai";
-      LD_LIBRARY_PATH = "/run/opengl-driver/lib";
+    settings = {
+      # Bind per-service reverse proxies on 0.0.0.0 too, so clients can reach
+      # a model directly via `<host>:<port>` instead of just the multiplexer.
+      daemon.allow_external_services = true;
+      service = services;
     };
-    path = [ config.ai.llamaCppCuda pkgs.podman pkgs.curl pkgs.bash ];
-    # nvml-wrapper dlopen()s libnvidia-ml from the driver lib dir; without
-    # this the daemon logs "NVML init failed" and falls back to CPU-only.
   };
+  ai.ananke.clientModels = map anankeLib.mkClientModel (builtins.filter (m: m ? client) models);
 
   networking.firewall.allowedTCPPorts = firewallPorts;
 

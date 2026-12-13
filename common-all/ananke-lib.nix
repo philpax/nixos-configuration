@@ -1,6 +1,6 @@
-# Shared helpers for machines running a hand-built ananke checkout
-# (https://github.com/philpax/ananke). Used by redline/ai/ananke.nix and
-# mindgame/services/ananke.nix.
+# Builders for the models ananke (https://github.com/philpax/ananke) serves.
+# Used by redline/ai/ananke.nix and mindgame/services/ananke.nix; the daemon
+# itself is set up in common-ai/ananke.nix.
 { lib }:
 let
   # The `[service.container]` block, shared by `mkContainerCommandService`
@@ -148,11 +148,6 @@ in
   inherit roMount;
   inherit mkClient serviceName kvLabel ninferName mkLlamaModel;
 
-  ports = {
-    openai = 7070;
-    management = 7071;
-  };
-
   # A `template = "llama-cpp"` service. Fields besides model/mmproj vary
   # too much per model to name here, so they go through `extra` — including
   # `launcher` and `container`, which are mutually exclusive.
@@ -231,35 +226,6 @@ in
       inherit context_window supports_vision;
     } // m.client;
 
-  # `allowExternalServices` defaults to `false` (loopback-only per-service
-  # reverse proxies): the openai_api multiplexer already routes by
-  # `model` name internally, and those proxies carry no auth of their own.
-  mkAnankeConfig =
-    { pkgs
-    , openaiPort
-    , managementPort
-    , anankeDir
-    , services
-    , allowExternalManagement ? true
-    , allowExternalServices ? false
-    }:
-    let
-      ananke_config = {
-        daemon = {
-          management_listen = "0.0.0.0:${toString managementPort}";
-          allow_external_management = allowExternalManagement;
-          allow_external_services = allowExternalServices;
-          data_dir = "${anankeDir}/data";
-        };
-        openai_api.listen = "0.0.0.0:${toString openaiPort}";
-        service = services;
-      };
-    in
-    {
-      inherit ananke_config;
-      configFile = (pkgs.formats.toml { }).generate "ananke-config.toml" ananke_config;
-    };
-
   # `template = "command"` service whose workload runs in a container
   # ananke drives itself. ananke owns the lifecycle, so there is no script,
   # no `shutdown_command`, and no shell to hand a `PATH` — `env` is only
@@ -336,46 +302,4 @@ in
     // lib.optionalAttrs (env != { }) { inherit env; }
     // lib.optionalAttrs (description != null) { inherit description; }
     // lib.optionalAttrs (modality != null) { inherit modality; };
-
-  # `binaryPath` defaults to a cargo-built checkout — Nix wires up the
-  # service but doesn't build ananke.
-  mkAnankeSystemdService =
-    { pkgs
-    , anankeDir
-    , configFile
-    , user
-    , group ? user
-    , binaryPath ? "${anankeDir}/target/debug/ananke"
-    , after ? [ "network.target" ]
-    , wants ? [ ]
-    , requires ? [ ]
-    , path ? [ ]
-    , environment ? { }
-    , runtimeUid ? null
-    }:
-    let
-      runtimeUnit = lib.optional (runtimeUid != null) "user@${toString runtimeUid}.service";
-      startScript = pkgs.writeShellScript "ananke-start" ''
-        set -euo pipefail
-        export XDG_RUNTIME_DIR="/run/user/$(${pkgs.coreutils}/bin/id -u)"
-        exec ${lib.escapeShellArg binaryPath} --config ${lib.escapeShellArg configFile}
-      '';
-    in
-    {
-      description = "Ananke";
-      after = after ++ runtimeUnit;
-      wants = wants ++ runtimeUnit;
-      requires = requires ++ runtimeUnit;
-      path = path ++ [ "/run/wrappers" ];
-      inherit environment;
-      wantedBy = [ "multi-user.target" ];
-      serviceConfig = {
-        User = user;
-        Group = group;
-        WorkingDirectory = anankeDir;
-        ExecStart = "${startScript}";
-        Restart = "always";
-        RestartSec = "10s";
-      };
-    };
 }
