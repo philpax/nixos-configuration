@@ -357,14 +357,21 @@ let
       cache = "q8_0"; kv = "q8kv"; flashAttn = true; discord = true; extras = gemma4Extras; }
   ];
 
+  # Ceiling on any one card's pledge. The driver keeps ~432 MiB of each 24576
+  # MiB 3090 for itself, leaving ~24143 MiB, and ananke refuses a pledge above
+  # that even on an idle card. Models whose peak+500 lands past the ceiling
+  # pledge this instead; every measured peak still sits below it.
+  maxPledgeMib = 24000;
+
   strataCoder = { model = "qwen3.8-flash-next-coder"; quant = "iq1m"; };
   # vramMib: measured per-GPU pledges [gpu0, gpu1]. Strata streams KV through
-  # host RAM, so the load delta over idle is small; pledge = round(peak+500,100).
-  strataBase = strataCoder // { context = 131072; c = 2; vramMib = [ 24300 24300 ]; };
+  # host RAM, so the load delta over idle is small. round(peak+500,100) gives
+  # 24400 for c10 and 24300 for the rest, so all of them sit at the ceiling.
+  strataBase = strataCoder // { context = 131072; c = 2; vramMib = [ maxPledgeMib maxPledgeMib ]; };
   strataVariants = [
-    { context = 49152; c = 10; vramMib = [ 24400 24400 ]; }
-    { context = 65536; c = 8; vramMib = [ 24300 24300 ]; }
-    { context = 65536; c = 4; vramMib = [ 24300 24300 ]; }
+    { context = 49152; c = 10; vramMib = [ maxPledgeMib maxPledgeMib ]; }
+    { context = 65536; c = 8; vramMib = [ maxPledgeMib maxPledgeMib ]; }
+    { context = 65536; c = 4; vramMib = [ maxPledgeMib maxPledgeMib ]; }
   ];
 
   mayaBase = { model = "glm-5.3-flash-maya-m"; };
@@ -396,7 +403,8 @@ let
   ];
 
   # Swift/Inkling use one GPU each; these are paired per card. perGpuMib is the
-  # measured pledge round(peak+500,100); mkNinferSingle derives vramGb from it.
+  # measured pledge min(round(peak+500,100), maxPledgeMib); mkNinferSingle
+  # derives vramGb from it.
   swiftBase = {
     model = "swift-1.5-qwen3.8-27b"; quant = "iq3s";
     artifact = "swift15_iq3s_mtp.ninfer";
@@ -413,9 +421,10 @@ let
     (v: map (gpu: mkNinferSingle (swiftBase // v // { inherit gpu; })) [ 0 1 ])
     swiftVariants;
 
+  # round(peak+500,100) gives 24300, past the ceiling.
   inklingBase = {
     model = "inkling-2-mini"; quant = "iq4xs"; context = inklingContext;
-    c = inklingConcurrency; kv = "rk4v4"; perGpuMib = 24300;
+    c = inklingConcurrency; kv = "rk4v4"; perGpuMib = maxPledgeMib;
     artifact = ninferAll.inkling2Mini.artifact;
     upstreamModel = ninferAll.inkling2Mini.modelId;
     modelId = ninferAll.inkling2Mini.modelId;
