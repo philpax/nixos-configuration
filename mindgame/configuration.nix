@@ -8,7 +8,7 @@
       ../common-ai/configuration.nix
       ../common-desktop/configuration.nix
       ../common-desktop/nvidia.nix
-      ../common-dev/programs/development.nix
+      ../common-dev/configuration.nix
       ../common-dev-desktop/configuration.nix
       ./nixpkgs-xr.nix
       ./nix-vrft.nix

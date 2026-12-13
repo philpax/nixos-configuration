@@ -8,7 +8,7 @@ in {
       ../common-all/configuration.nix
       ../common-ai/configuration.nix
       ../common-desktop/nvidia.nix
-      ../common-dev/programs/development.nix
+      ../common-dev/configuration.nix
       ./ssd0.nix
       (import ./ai { inherit config pkgs; })
       (import ./services { inherit config lib pkgs; })

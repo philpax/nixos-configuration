@@ -8,7 +8,7 @@
       ../common-all/configuration.nix
       ../common-desktop/configuration.nix
       ../common-desktop/nvidia.nix
-      ../common-dev/programs/development.nix
+      ../common-dev/configuration.nix
       ../common-dev-desktop/configuration.nix
       ./power.nix
       ./sleep.nix

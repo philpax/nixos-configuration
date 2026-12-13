@@ -6,7 +6,7 @@
       <nixos-hardware/lenovo/thinkpad/t480s>
       ../common-all/configuration.nix
       ../common-desktop/configuration.nix
-      ../common-dev/programs/development.nix
+      ../common-dev/configuration.nix
       ../common-dev-desktop/configuration.nix
     ];
 
