@@ -37,10 +37,24 @@ let
       ${pkgs.swaybg}/bin/swaybg -c '#202020' &
     fi
   '';
-  sharedConfig = ../../common/dev-desktop/dotfiles/.config/niri/config.kdl;
-  niriConfig = pkgs.runCommand "frame-niri-config.kdl" { nativeBuildInputs = [ pkgs.python3 ]; } ''
-    python3 ${../niri_config.py} ${sharedConfig} "$out" ${startup}
-  '';
+  niriConfig = pkgs.writeTextFile {
+    name = "frame-niri.kdl";
+    text = ''
+      include "${../../common/dev-desktop/dotfiles/.config/niri/config.kdl}"
+
+      input {
+          mod-key-nested "Super"
+      }
+
+      spawn-at-startup "${startup}"
+
+      binds {
+          Mod+D { spawn "fuzzel"; }
+      }
+    '';
+    # The other machines run a fork, whose additions this niri would reject.
+    checkPhase = "${pkgs.niri}/bin/niri validate --config $target";
+  };
   launcher = pkgs.writeShellScriptBin "frame-niri" ''
     export PATH=${lib.makeBinPath tools}:/run/system-manager/sw/bin:/usr/bin:$PATH
     export XDG_DATA_DIRS=${pkgs.volantes-cursors}/share:/run/system-manager/sw/share:/usr/local/share:/usr/share:''${XDG_DATA_DIRS:-}

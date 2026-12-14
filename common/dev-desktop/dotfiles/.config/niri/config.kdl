@@ -7,17 +7,8 @@
 // Find the full list of options on the wiki:
 // https://github.com/YaLTeR/niri/wiki/Configuration:-Input
 input {
-    // When running nested (windowed), use AltGr as the mod key so it doesn't
-    // collide with the host compositor's Super or our own Alt binds.
-    mod-key-nested "Iso_Level3_Shift"
-
     keyboard {
         xkb {
-            // Make Right Alt emit ISO_Level3_Shift so it can serve as the
-            // nested mod key (see mod-key-nested above). Inert in the real
-            // session on a plain us layout.
-            options "lv3:ralt_switch"
-
             // You can set rules, model, layout, variant and options.
             // For more information, see xkeyboard-config(7).
 
@@ -67,6 +58,10 @@ input {
     // Setting max-scroll-amount="0%" makes it work only on windows already fully on screen.
     focus-follows-mouse max-scroll-amount="0%"
 }
+
+// Everything that assumes niri is the session compositor. Frame nests niri in another session, so it
+// loads this file without session.kdl and adds its own settings (frame/programs/niri.nix).
+include optional=true "session.kdl"
 
 // Per-machine outputs, named workspaces and other overrides live in <machine>/dotfiles/.config/niri/.
 include optional=true "outputs.kdl"
@@ -243,7 +238,6 @@ layout {
 // which may be more convenient to use.
 // See the binds section below for more spawn examples.
 // spawn-at-startup "alacritty" "-e" "fish"
-spawn-at-startup "sh" "-c" "~/.config/wayland-autostart.sh"
 
 // Uncomment this line to ask the clients to omit their client-side decorations if possible.
 // If the client will specifically ask for CSD, the request will be honored.
@@ -405,8 +399,6 @@ binds {
 
     // Suggested binds for running programs: terminal, app launcher, screen locker.
     Mod+Return { spawn "ghostty"; }
-    Mod+D { spawn "anyrun"; }
-    Super+Alt+L { spawn "swaylock"; }
 
     // You can also use a shell. Do this if you need pipes, multiple commands, etc.
     // Note: the entire command goes as a single argument in the end.
@@ -647,8 +639,4 @@ binds {
     // The quit action will show a confirmation dialog to avoid accidental exits.
     Mod+Shift+E { quit; }
     Ctrl+Alt+Delete { quit; }
-
-    // Powers off the monitors. To turn them back on, do any input like
-    // moving the mouse or pressing any other key.
-    Mod+Shift+P { power-off-monitors; }
 }

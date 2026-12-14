@@ -1,0 +1,24 @@
+input {
+    // When running nested (windowed), use AltGr as the mod key so it doesn't
+    // collide with the host compositor's Super or our own Alt binds.
+    mod-key-nested "Iso_Level3_Shift"
+
+    keyboard {
+        xkb {
+            // Make Right Alt emit ISO_Level3_Shift for mod-key-nested. Inert in
+            // the real session on a plain us layout.
+            options "lv3:ralt_switch"
+        }
+    }
+}
+
+spawn-at-startup "sh" "-c" "~/.config/wayland-autostart.sh"
+
+binds {
+    Mod+D { spawn "anyrun"; }
+    Super+Alt+L { spawn "swaylock"; }
+
+    // Powers off the monitors. To turn them back on, do any input like
+    // moving the mouse or pressing any other key.
+    Mod+Shift+P { power-off-monitors; }
+}
