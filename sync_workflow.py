@@ -309,10 +309,11 @@ _ACTION_NOTES = {
     "backup": " [back up and replace]",
     "skip": " [skipped]",
 }
+_ADOPT_NOTE = " [adopt]"
 # Distinct trailing annotations an item can carry, longest first so a shorter
 # note is never mistaken for the tail of a longer one.
 _KNOWN_NOTES = tuple(
-    sorted({note for note in _ACTION_NOTES.values() if note}, key=len, reverse=True)
+    sorted({_ADOPT_NOTE, *filter(None, _ACTION_NOTES.values())}, key=len, reverse=True)
 )
 
 
@@ -429,12 +430,23 @@ def _action_note(action):
     return _ACTION_NOTES.get(action, f" [{action}]")
 
 
-def describe_sync_plan(plan, *, footer=()) -> str:
-    """Render all destinations with one grouped view, including preserved paths."""
+def _adopts(op):
+    """True when a link already matches but its ownership is not yet recorded."""
+    return _get(op, "action") in {"keep", "unchanged"} and not _get(op, "owned", True)
+
+
+def describe_sync_plan(plan, *, footer=(), full=False) -> str:
+    """Render what a sync would change, or every destination when ``full``.
+
+    The default view counts unchanged links and exclusions instead of listing
+    them, and shows layer overrides only for destinations that change. Conflicts
+    and warnings are always listed.
+    """
     imported = [str(layer) for layer in _get(plan, "layers", ()) if layer != _get(plan, "target")]
     lines = [f"{bold('Imported layers:')} {cyan(' '.join(imported) or 'none')}", ""]
     inventory = defaultdict(lambda: defaultdict(list))
     conflicts, stale, excluded = [], [], {}
+    changed, unchanged = set(), 0
     for op in sorted(_get(plan, "operations", ()), key=lambda op: str(_get(op, "destination"))):
         destination = Path(_get(op, "destination"))
         source, action = _get(op, "desired_source"), _get(op, "action")
@@ -447,6 +459,10 @@ def describe_sync_plan(plan, *, footer=()) -> str:
                     f"{path}: {_get(op, 'conflict')} (protected: {protection}; left untouched)"
                 )
             continue
+        if not full and action in {"keep", "unchanged"} and not _adopts(op):
+            unchanged += 1
+            continue
+        changed.add(destination)
         if action == "remove":
             stale.append(path)
         if source is not None and action != "remove":
@@ -459,7 +475,8 @@ def describe_sync_plan(plan, *, footer=()) -> str:
                 )
             elif title == "Claude Code personal wiring":
                 path += f" -> {_display_path(source, plan)}"
-            inventory[title][group].append(path + _action_note(action))
+            note = _ADOPT_NOTE if not full and _adopts(op) else _action_note(action)
+            inventory[title][group].append(path + note)
         if _get(op, "conflict"):
             reason = str(_get(op, "conflict"))
             protection = _get(op, "protection")
@@ -487,18 +504,13 @@ def describe_sync_plan(plan, *, footer=()) -> str:
         ):
             sections.append(Section(title, tuple(inventory[title][group]), group))
     lines.extend(_render_sections(sections, plan, tree=True))
-    lines.extend(
-        _render_sections(
-            [
-                Section(
-                    "Exclusions", tuple(path + reason for path, reason in sorted(excluded.items()))
-                )
-            ],
-            plan,
-            count_color=yellow,
-            tree=True,
+    if full:
+        exclusions = tuple(path + reason for path, reason in sorted(excluded.items()))
+        lines.extend(
+            _render_sections(
+                [Section("Exclusions", exclusions)], plan, count_color=yellow, tree=True
+            )
         )
-    )
     lines.extend(
         _render_sections(
             [
@@ -514,6 +526,7 @@ def describe_sync_plan(plan, *, footer=()) -> str:
         f"{_display_path(destination, plan)}: "
         f"{_source_layer(old, plan)} -> {_source_layer(new, plan)}"
         for destination, old, new in _get(plan, "overrides", ())
+        if full or Path(destination) in changed
     )
     lines.extend(
         _render_sections(
@@ -526,6 +539,16 @@ def describe_sync_plan(plan, *, footer=()) -> str:
             tree=True,
         )
     )
+    if not full:
+        if not changed:
+            lines.append("No link changes.")
+        hidden = [
+            f"{count} {name}"
+            for count, name in ((unchanged, "unchanged"), (len(excluded), "excluded"))
+            if count
+        ]
+        if hidden:
+            lines.append(dim(f"Not shown: {', '.join(hidden)} (use --full to list)."))
     lines.extend(_shorten_text(line, plan) for line in footer)
     return "\n".join(lines).rstrip()
 

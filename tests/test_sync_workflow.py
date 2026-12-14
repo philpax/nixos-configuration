@@ -213,7 +213,7 @@ def test_view_has_legacy_categories_relative_paths_and_optional_system(tree):
     assert str(plan.home) not in text and str(plan.repo) not in text
     assert "NixOS configuration" in workflow.describe_sync_plan(selected_plan(tree, system=True))
     kept = plan_for(tree, [replace(op, action="keep") for op in plan.operations])
-    kept_text = workflow.describe_sync_plan(kept)
+    kept_text = workflow.describe_sync_plan(kept, full=True)
     assert "keep:" not in kept_text and "[keep]" not in kept_text
     assert "~/.config/tool\n" in kept_text
 
@@ -235,7 +235,7 @@ def test_exclusions_conflicts_stale_protection_and_overrides(tree):
         warnings=(f"Preserve modified object: {home / '.changed'}",),
         overrides=((home / ".config/tool", repo / "common-a/dotfiles/.config/tool", source),),
     )
-    text = workflow.describe_sync_plan(plan, footer=("Startup remains disabled.",))
+    text = workflow.describe_sync_plan(plan, footer=("Startup remains disabled.",), full=True)
     inventory, exclusions = text.split("Exclusions", 1)
     assert ".secret" not in inventory and ".config/private" not in inventory
     assert "~/.secret (protected: exclusion)" in exclusions
@@ -248,6 +248,49 @@ def test_exclusions_conflicts_stale_protection_and_overrides(tree):
     assert text.endswith("Startup remains disabled.")
     assert "~/.changed" in text
     assert str(home) not in text and str(repo) not in text
+
+
+def test_default_view_lists_only_changes(tree):
+    repo, home, _ = tree
+    source = repo / "machine/dotfiles/.config/tool"
+    older = repo / "common-a/dotfiles/.config/tool"
+    kept = Operation(home / ".kept", source, "keep")
+    excluded = Operation(home / ".secret", source, "protected", protection="exclusion")
+    overrides = ((home / ".kept", older, source), (home / ".new", older, source))
+    plan = plan_for(
+        tree,
+        [
+            kept,
+            excluded,
+            Operation(home / ".new", source),
+            Operation(home / ".old", None, "remove"),
+        ],
+        overrides=overrides,
+    )
+    text = workflow.describe_sync_plan(plan)
+    assert "Dotfiles (1):" in text and "~/.new [create]" in text
+    assert "Stale symlinks to remove (1):\n  ~/.old" in text
+    assert "Layer overrides (1):\n  ~/.new: common-a -> machine" in text
+    assert ".kept" not in text and ".secret" not in text
+    assert "Not shown: 1 unchanged, 1 excluded (use --full to list)." in text
+    assert "No link changes." not in text
+
+    idle = workflow.describe_sync_plan(plan_for(tree, [kept, excluded], overrides=overrides))
+    assert "No link changes." in idle and "Layer overrides" not in idle
+
+
+def test_default_view_shows_matching_links_whose_ownership_is_unrecorded(tree):
+    repo, home, _ = tree
+    op = SimpleNamespace(
+        destination=home / ".tool",
+        desired_source=repo / "machine/dotfiles/.config/tool",
+        action="keep",
+        owned=False,
+    )
+    text = workflow.describe_sync_plan(plan_for(tree, [op]))
+    assert "~/.tool [adopt]" in text and "Not shown" not in text
+    op.owned = True
+    assert ".tool" not in workflow.describe_sync_plan(plan_for(tree, [op]))
 
 
 def test_describe_sync_plan_keeps_a_bare_home_leaf(tree):
@@ -324,7 +367,7 @@ def test_describe_sync_plan_groups_exclusions_under_shared_folder(tree):
             Operation(home / ".config/b", source, "protected", protection="exclusion"),
         ],
     )
-    text = workflow.describe_sync_plan(plan)
+    text = workflow.describe_sync_plan(plan, full=True)
     assert "Exclusions (2):" in text
     assert "~/.config (2):" in text
     assert "a (protected: exclusion)" in text

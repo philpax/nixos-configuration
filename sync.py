@@ -131,6 +131,7 @@ def _init_state(target: str) -> int:
         applier=lambda plan: sync_engine.apply_sync(replace(plan, operations=()), confirmed=True),
         describe=lambda plan: describe_sync_plan(
             plan,
+            full=True,
             footer=(
                 "Initialize ownership of these existing matching symlinks only.",
                 "Missing or conflicting paths are not recorded; no symlinks are changed.",
@@ -143,7 +144,7 @@ def _init_state(target: str) -> int:
 def main():
     parser = argparse.ArgumentParser(
         description="Sync dotfiles and NixOS configuration links for a target.",
-        usage="%(prog)s <target> [--dry-run] [--force]",
+        usage="%(prog)s <target> [--dry-run] [--full] [--force]",
     )
     parser.add_argument(
         "machine",
@@ -168,6 +169,11 @@ def main():
         action="store_true",
         help="Report selections and conflicts without writes/prompts",
     )
+    parser.add_argument(
+        "--full",
+        action="store_true",
+        help="List unchanged links and exclusions as well as changes",
+    )
     args = parser.parse_args()
     if args.init_state and args.dry_run:
         parser.error("--init-state cannot be combined with --dry-run")
@@ -191,11 +197,11 @@ def main():
             planner=planner,
             applier=lambda plan: sync_engine.apply_sync(plan, confirmed=True),
             dry_run=args.dry_run,
-            describe=describe_sync_plan,
+            describe=lambda plan: describe_sync_plan(plan, full=args.full),
             cancelled_status=0,
         )
     else:
-        print(f"Usage: {sys.argv[0]} <target> [--dry-run] [--force]\n")
+        print(f"Usage: {sys.argv[0]} <target> [--dry-run] [--full] [--force]\n")
         print("Targets with sync.json (frame) take their layers from it and change only")
         print("home dotfiles. --dry-run reports changes without prompts or writes.\n")
         print("Creates symlinks for NixOS and dotfiles, then creates a symlink from")
