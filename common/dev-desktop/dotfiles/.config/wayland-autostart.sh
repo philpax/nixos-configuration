@@ -31,7 +31,7 @@ set_wallpaper() {
 }
 
 # Seconds of idling before suspending; empty never suspends.
-suspend_after=1800
+suspend_after=
 
 if [ -r ~/.config/niri/machine.sh ]; then
     . ~/.config/niri/machine.sh

@@ -51,6 +51,20 @@ in
   };
 
   config = {
+    # Ananke rejects its whole configuration over a repeated name, but only once it starts.
+    assertions =
+      let
+        names = map (service: service.name) config.services.ananke.settings.service;
+      in
+      [
+        {
+          assertion = lib.allUnique names;
+          message = "ai.ananke.models: more than one service is called ${
+            lib.concatStringsSep ", " (lib.unique (lib.filter (name: lib.count (n: n == name) names > 1) names))
+          }";
+        }
+      ];
+
     services.ananke = {
       enable = true;
       # ananke invokes Podman directly; no daemon is required.

@@ -565,11 +565,12 @@ def render_sync_result(plan, result) -> str:
     return "\n".join(lines).rstrip()
 
 
-def run_sync(*, planner, applier, dry_run=False, describe=None, cancelled_status=1) -> int:
+def run_sync(*, planner, applier, dry_run=False, describe=None) -> int:
     """Plan, display once, obtain consent, recheck, then apply.
 
     A plan that reports itself ``settled`` succeeds without consent or applying.
     After consent the plan is replanned and must be unchanged before applying.
+    Declining fails, so that deploy.py does not rebuild on top of an unsynced home.
     """
     try:
         plan = planner()
@@ -586,7 +587,7 @@ def run_sync(*, planner, applier, dry_run=False, describe=None, cancelled_status
         return 0
     if not ask_confirmation():
         print("Operation cancelled.")
-        return cancelled_status
+        return 1
     try:
         current = planner()
         if current != plan:

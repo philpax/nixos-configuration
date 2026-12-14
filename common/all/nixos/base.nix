@@ -38,12 +38,25 @@
         "8.8.4.4"
       ];
 
+      # Activation keeps the uid of an account that already exists, whatever is declared here, and
+      # units that name the declared one would then wait for a user manager that never starts.
+      system.preSwitchChecks.mainUserUid =
+        let
+          declared = toString config.users.users.${config.mainUser}.uid;
+        in
+        ''
+          if actual=$(${pkgs.coreutils}/bin/id -u ${config.mainUser} 2>/dev/null) && [ "$actual" != ${declared} ]; then
+            echo "${config.mainUser} has uid $actual, but the configuration declares ${declared}." >&2
+            exit 1
+          fi
+        '';
+
       users.groups.editabledata = { };
 
       users.users.${config.mainUser} = {
         isNormalUser = true;
         # Declared so that units and mounts can refer to it.
-        uid = 1000;
+        uid = lib.mkDefault 1000;
         description = config.mainUser;
         shell = pkgs.fish;
         # Rootless Podman maps container uids into this range and needs a

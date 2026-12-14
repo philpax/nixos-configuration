@@ -138,7 +138,6 @@ def _init_state(target: str) -> int:
                 "Missing or conflicting paths are not recorded; no symlinks are changed.",
             ),
         ),
-        cancelled_status=0,
     )
 
 
@@ -191,7 +190,6 @@ def main():
             applier=lambda plan: sync_engine.apply_sync(plan, confirmed=True),
             dry_run=args.dry_run,
             describe=lambda plan: describe_sync_plan(plan, full=args.full),
-            cancelled_status=0,
         )
     else:
         print(f"Usage: {sys.argv[0]} <target> [--dry-run] [--full] [--force]\n")

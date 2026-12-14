@@ -160,11 +160,12 @@ def test_full_dry_run_never_writes_prompts_or_runs_commands(tree, monkeypatch, c
     assert list(home.iterdir()) == [] and list(nixos.iterdir()) == []
 
 
-def test_cancelled_sync_is_success_and_read_only(tree, monkeypatch, capsys):
+def test_cancelled_sync_fails_and_is_read_only(tree, monkeypatch, capsys):
     repo, home, nixos = tree
     monkeypatch.setattr(sync_workflow, "ask_confirmation", lambda: False)
     monkeypatch.setattr(sync.sync_engine, "apply_sync", forbid)
-    assert main(monkeypatch, "aardvark") == 0
+    # deploy.py rebuilds after a sync that succeeds.
+    assert main(monkeypatch, "aardvark") == 1
     assert "Operation cancelled." in capsys.readouterr().out
     assert not (repo / ".sync-state.json").exists()
     assert list(home.iterdir()) == [] and list(nixos.iterdir()) == []

@@ -52,8 +52,8 @@ def hosts(tree: Path) -> list[str]:
     return sorted(path.parent.name for path in tree.glob("*/configuration.nix"))
 
 
-def export(destination: Path, revision: str | None, *, stub_hardware: bool) -> Path:
-    """Copy the working tree, or a revision, with machine-only inputs replaced by stubs."""
+def export(destination: Path, revision: str | None, *, stub: bool) -> Path:
+    """Copy the working tree, or a revision, optionally with stubs for the machine-only inputs."""
     destination.mkdir()
     if revision is None:
         listed = ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
@@ -71,17 +71,25 @@ def export(destination: Path, revision: str | None, *, stub_hardware: bool) -> P
         shutil.copytree(
             REPO / path, destination / path, dirs_exist_ok=True, ignore=lambda *_: {".git"}
         )
-    shutil.copytree(STUBS / "secrets", destination / "redline/secrets", dirs_exist_ok=True)
-    if stub_hardware:
-        stub = shutil.copy2(STUBS / "hardware-configuration.nix", destination)
-        replaced = 0
-        for path in destination.rglob("*.nix"):
-            text = path.read_text()
-            if HARDWARE in text:
-                path.write_text(text.replace(HARDWARE, str(stub)))
-                replaced += 1
-        if not replaced:
-            raise CheckError(f"No module imports {HARDWARE}")
+    if not stub:
+        return destination
+    # On redline the copy holds the real secrets, possibly as links: never write through them.
+    secrets = destination / "redline/secrets"
+    if secrets.is_symlink():
+        secrets.unlink()
+    elif secrets.exists():
+        shutil.rmtree(secrets)
+    shutil.copytree(STUBS / "secrets", secrets)
+    hardware = shutil.copy2(STUBS / "hardware-configuration.nix", destination)
+    importers = [
+        path
+        for path in destination.rglob("*.nix")
+        if not path.is_symlink() and HARDWARE in path.read_text()
+    ]
+    if not importers:
+        raise CheckError(f"No module imports {HARDWARE}")
+    for path in importers:
+        path.write_text(path.read_text().replace(HARDWARE, str(hardware)))
     return destination
 
 
@@ -108,9 +116,9 @@ def resolve_search_path() -> list[str]:
 def check(names: list[str], against: str | None, jobs: int) -> bool:
     search_path = resolve_search_path()
     with tempfile.TemporaryDirectory(prefix="check-hosts-") as scratch:
-        trees = [export(Path(scratch) / "after", None, stub_hardware=True)]
+        trees = [export(Path(scratch) / "after", None, stub=True)]
         if against is not None:
-            trees.append(export(Path(scratch) / "before", against, stub_hardware=True))
+            trees.append(export(Path(scratch) / "before", against, stub=True))
         names = names or hosts(trees[0])
         passed = True
         with ThreadPoolExecutor(jobs) as pool:
@@ -134,9 +142,9 @@ def check(names: list[str], against: str | None, jobs: int) -> bool:
 
 
 def build() -> bool:
-    """Build this machine's system from its real hardware configuration."""
+    """Build this machine's system from its real hardware configuration and secrets."""
     with tempfile.TemporaryDirectory(prefix="check-hosts-") as scratch:
-        tree = export(Path(scratch) / "after", None, stub_hardware=False)
+        tree = export(Path(scratch) / "after", None, stub=False)
         derivation = instantiate(tree, socket.gethostname(), resolve_search_path())
     return subprocess.run(["nix-store", "--realise", derivation]).returncode == 0
 

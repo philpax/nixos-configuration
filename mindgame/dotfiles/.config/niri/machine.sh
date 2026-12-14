@@ -18,5 +18,4 @@ fi
 set_wallpaper "$ultrawide" ~/wallpapers/21x9/wallhaven-vq72xm.png
 set_wallpaper "Dell Inc. DELL U2723QE F31Q0P3" ~/wallpapers/9x16/wallhaven-7j91ee.png
 
-# Sleep is broken on this machine.
-suspend_after=
+# Sleep is broken on this machine, so suspend_after stays empty.

@@ -480,7 +480,7 @@ def test_confirmation_follows_the_rendered_description_and_cancel_applies_nothin
     monkeypatch.setattr(
         workflow, "ask_confirmation", lambda: seen.append(capsys.readouterr().out) or False
     )
-    assert workflow.run_sync(planner=lambda: plan, applier=forbidden, cancelled_status=0) == 0
+    assert workflow.run_sync(planner=lambda: plan, applier=forbidden) == 1
     assert seen == [workflow.describe_sync_plan(plan) + "\n"]
     assert capsys.readouterr().out == "Operation cancelled.\n"
 
