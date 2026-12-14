@@ -22,7 +22,7 @@
   services.printing.enable = true;
   services.avahi = {
     enable = true;
-    nssmdns4 = true;  # for .local hostname resolution
+    nssmdns4 = true; # for .local hostname resolution
   };
 
   # Headers for building against CUPS.

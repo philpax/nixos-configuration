@@ -15,8 +15,11 @@
 let
   # Renders one overlay into its Dockerfile lines. The context copies `src`
   # to `overlays/<index>`, so no store path leaks into the build context.
-  overlayLines = index: overlay:
-    let ctx = "overlays/${toString index}"; in
+  overlayLines =
+    index: overlay:
+    let
+      ctx = "overlays/${toString index}";
+    in
     if overlay.install or false then
       # A patch directory. It lands at the path its `install.sh` hardcodes
       # as PATCHDIR, then runs. These are idempotent and fail loud, so a
@@ -31,16 +34,25 @@ let
 
   # Builds `context` if `tag` is not already present. Podman owns the image
   # store directly, so builds and runs cannot drift across two engines.
-  buildIfMissing = { name, tag, context, buildArgs ? { } }: ''
-    if podman image exists ${tag}; then
-      echo "image ${name}: ${tag} already built"
-    else
-      echo "image ${name}: building ${tag}"
-      podman build --tag ${tag}${lib.concatStrings (lib.mapAttrsToList
-        (arg: value: " --build-arg ${lib.escapeShellArg "${arg}=${value}"}")
-        buildArgs)} ${context}
-    fi
-  '';
+  buildIfMissing =
+    {
+      name,
+      tag,
+      context,
+      buildArgs ? { },
+    }:
+    ''
+      if podman image exists ${tag}; then
+        echo "image ${name}: ${tag} already built"
+      else
+        echo "image ${name}: building ${tag}"
+        podman build --tag ${tag}${
+          lib.concatStrings (
+            lib.mapAttrsToList (arg: value: " --build-arg ${lib.escapeShellArg "${arg}=${value}"}") buildArgs
+          )
+        } ${context}
+      fi
+    '';
 
   # The store hash of a path, which is what every locally-built tag is
   # versioned by.
@@ -52,9 +64,10 @@ in
   # directory), `dest` where it lands in the image, and `install` whether to
   # run `dest/install.sh` afterwards.
   mkOverlayImage =
-    { name
-    , base
-    , overlays ? [ ]
+    {
+      name,
+      base,
+      overlays ? [ ],
     }:
     let
       dockerfile = pkgs.writeText "${name}.Dockerfile" (
@@ -71,12 +84,12 @@ in
       context = pkgs.runCommand "${name}-context" { } ''
         mkdir -p $out/overlays
         cp ${dockerfile} $out/Dockerfile
-        ${lib.concatStringsSep "\n" (lib.imap0
-          (index: overlay: ''
+        ${lib.concatStringsSep "\n" (
+          lib.imap0 (index: overlay: ''
             cp -r ${overlay.src} $out/overlays/${toString index}
             chmod -R u+w $out/overlays/${toString index}
-          '')
-          overlays)}
+          '') overlays
+        )}
       '';
 
       tag = "${name}:${storeHash context}";
@@ -92,31 +105,46 @@ in
   # become `--build-arg`s and are folded into the tag, so changing one
   # rebuilds; without any, the tag is the source's store hash alone.
   mkSourceImage =
-    { name
-    , src
-    , buildArgs ? { }
+    {
+      name,
+      src,
+      buildArgs ? { },
     }:
     let
       version =
-        if buildArgs == { } then storeHash src
-        else builtins.substring 0 32
-          (builtins.hashString "sha256" (builtins.toJSON { src = storeHash src; inherit buildArgs; }));
+        if buildArgs == { } then
+          storeHash src
+        else
+          builtins.substring 0 32 (
+            builtins.hashString "sha256" (
+              builtins.toJSON {
+                src = storeHash src;
+                inherit buildArgs;
+              }
+            )
+          );
       tag = "${name}:${version}";
     in
     {
       inherit name tag;
-      buildCommand = buildIfMissing { inherit name tag buildArgs; context = src; };
+      buildCommand = buildIfMissing {
+        inherit name tag buildArgs;
+        context = src;
+      };
     };
 
   # An upstream image pinned to a digest. The digest is the reference —
   # there is no local tag to keep in sync, and no way for the image to
   # change without this file changing.
   mkPulledImage =
-    { name
-    , ref
-    , digest
+    {
+      name,
+      ref,
+      digest,
     }:
-    let tag = "${ref}@${digest}"; in
+    let
+      tag = "${ref}@${digest}";
+    in
     {
       inherit name tag;
       buildCommand = ''
@@ -137,13 +165,14 @@ in
   # Build all images directly in Podman's store. Set `user` for a rootless
   # store; this must match the user that will later run the workload.
   mkImageService =
-    { images
-    , user ? null
-    , runtimeUid ? null
-    , environment ? { }
-    , after ? [ "network-online.target" ]
-    , wants ? [ ]
-    , requires ? [ ]
+    {
+      images,
+      user ? null,
+      runtimeUid ? null,
+      environment ? { },
+      after ? [ "network-online.target" ],
+      wants ? [ ],
+      requires ? [ ],
     }:
     let
       runtimeUnit = lib.optional (runtimeUid != null) "user@${toString runtimeUid}.service";
@@ -160,14 +189,19 @@ in
       # binaries lack the capabilities. `path` appends /bin to each entry, so
       # this names the wrapper root rather than /run/wrappers/bin.
       inherit environment;
-      path = [ pkgs.podman pkgs.coreutils "/run/wrappers" ];
+      path = [
+        pkgs.podman
+        pkgs.coreutils
+        "/run/wrappers"
+      ];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
         # A cold run pulls multi-gigabyte bases and, for source images,
         # compiles them.
         TimeoutStartSec = "3h";
-      } // lib.optionalAttrs (user != null) { User = user; };
+      }
+      // lib.optionalAttrs (user != null) { User = user; };
       script = lib.concatStringsSep "\n" (
         [
           "set -euo pipefail"

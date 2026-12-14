@@ -19,12 +19,18 @@ let
   # Restricting the loader to RADV leaves nothing else to enumerate.
   vulkanFlags = "--set VK_DRIVER_FILES ${radvIcd}";
 
-  onIgpu = { package, binary, flags }: prev.symlinkJoin {
-    name = "${package.pname or package.name}-igpu";
-    paths = [ package ];
-    nativeBuildInputs = [ prev.makeWrapper ];
-    postBuild = "wrapProgram $out/bin/${binary} ${flags}";
-  };
+  onIgpu =
+    {
+      package,
+      binary,
+      flags,
+    }:
+    prev.symlinkJoin {
+      name = "${package.pname or package.name}-igpu";
+      paths = [ package ];
+      nativeBuildInputs = [ prev.makeWrapper ];
+      postBuild = "wrapProgram $out/bin/${binary} ${flags}";
+    };
 in
 {
   ghostty = onIgpu {

@@ -2,16 +2,36 @@
 # with a pinned source) and the config each one loads, and exposes a single per-machine switch —
 # `philpax.niri.variant` — so a machine just opts into a branch instead of overriding the
 # package/config itself.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.philpax.niri;
 
   # Build a niri fork from a pinned source. The fork's binary still reports `niri 26.04`; our
   # annotated `version` differs, so the install check is skipped.
-  mkFork = { owner, repo, rev, hash, version, vendorHash }:
+  mkFork =
+    {
+      owner,
+      repo,
+      rev,
+      hash,
+      version,
+      vendorHash,
+    }:
     let
-      src = pkgs.fetchFromGitHub { inherit owner repo rev hash; };
+      src = pkgs.fetchFromGitHub {
+        inherit
+          owner
+          repo
+          rev
+          hash
+          ;
+      };
     in
     pkgs.niri.overrideAttrs (_: {
       inherit version src;

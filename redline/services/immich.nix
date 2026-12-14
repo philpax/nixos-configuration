@@ -1,69 +1,74 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
-    port = 2283;
-    immichSecrets = import ../secrets/immich.nix;
+  port = 2283;
+  immichSecrets = import ../secrets/immich.nix;
 
-    immichStackerBinary = pkgs.stdenv.mkDerivation {
-        name = "immich-stacker";
-        # v1.6.0 predates Immich's v3 API: it decodes AssetResponseDto.duration as a
-        # string, while the server now sends an integer (milliseconds). That made every
-        # run die with `json: cannot unmarshal number into ... duration of type string`
-        # (seen 2026-12-06 against Immich 3.4.2). The v3 fix landed in v1.9.0.
-        version = "1.10.0";
+  immichStackerBinary = pkgs.stdenv.mkDerivation {
+    name = "immich-stacker";
+    # v1.6.0 predates Immich's v3 API: it decodes AssetResponseDto.duration as a
+    # string, while the server now sends an integer (milliseconds). That made every
+    # run die with `json: cannot unmarshal number into ... duration of type string`
+    # (seen 2026-12-06 against Immich 3.4.2). The v3 fix landed in v1.9.0.
+    version = "1.10.0";
 
-        src = pkgs.fetchurl {
-            url = "https://github.com/mattdavis90/immich-stacker/releases/download/v1.10.0/immich-stacker-linux-amd64";
-            sha256 = "sha256-eChBKao+hd5K2p7REWSfasEArSBnLNiI442pcASZq5o=";
-        };
-
-        dontUnpack = true;
-        dontConfigure = true;
-        dontBuild = true;
-
-        installPhase = ''
-            mkdir -p $out/bin
-            cp $src $out/bin/immich-stacker
-            chmod +x $out/bin/immich-stacker
-        '';
+    src = pkgs.fetchurl {
+      url = "https://github.com/mattdavis90/immich-stacker/releases/download/v1.10.0/immich-stacker-linux-amd64";
+      sha256 = "sha256-eChBKao+hd5K2p7REWSfasEArSBnLNiI442pcASZq5o=";
     };
 
-    immichStackerScript = pkgs.writeShellScript "immich-stacker" ''
-        set -euo pipefail
+    dontUnpack = true;
+    dontConfigure = true;
+    dontBuild = true;
 
-        echo "Starting immich-stacker process"
+    installPhase = ''
+      mkdir -p $out/bin
+      cp $src $out/bin/immich-stacker
+      chmod +x $out/bin/immich-stacker
+    '';
+  };
 
-        export IMMICH_API_KEY="${immichSecrets.apiKey}"
-        export IMMICH_ENDPOINT="http://localhost:${toString port}/api"
-        export IMMICH_MATCH="(?i)\.(JP[E]?G|RW2|RAF|NEF|DNG)$"
-        export IMMICH_PARENT="(?i)\.JP[E]?G$"
+  immichStackerScript = pkgs.writeShellScript "immich-stacker" ''
+    set -euo pipefail
 
-        # Wait for immich to actually accept requests. After= only orders against the
-        # unit reaching "started"; the server then spends a while on migrations and
-        # bootstrapping before it binds the port. Without this the stacker dies with
-        # `connection refused` whenever the two start together — which is exactly what
-        # happened on the 2026-08-01 rebuild, when the Persistent= catch-up run fired
-        # during the switch instead of at the usual midnight run.
-        echo "Waiting for immich at $IMMICH_ENDPOINT ..."
-        i=0
-        until ${pkgs.curl}/bin/curl -fsS --max-time 5 \
-                "$IMMICH_ENDPOINT/server/version" >/dev/null 2>&1; do
-            i=$((i + 1))
-            if [ "$i" -ge 60 ]; then
-                echo "ERROR: immich did not become ready within 60s"
-                exit 1
-            fi
-            ${pkgs.coreutils}/bin/sleep 1
-        done
-        echo "immich is up (waited ''${i}s)"
+    echo "Starting immich-stacker process"
 
-        echo "Running immich-stacker with endpoint: $IMMICH_ENDPOINT"
-        if ! ${immichStackerBinary}/bin/immich-stacker; then
-            echo "ERROR: immich-stacker failed"
+    export IMMICH_API_KEY="${immichSecrets.apiKey}"
+    export IMMICH_ENDPOINT="http://localhost:${toString port}/api"
+    export IMMICH_MATCH="(?i)\.(JP[E]?G|RW2|RAF|NEF|DNG)$"
+    export IMMICH_PARENT="(?i)\.JP[E]?G$"
+
+    # Wait for immich to actually accept requests. After= only orders against the
+    # unit reaching "started"; the server then spends a while on migrations and
+    # bootstrapping before it binds the port. Without this the stacker dies with
+    # `connection refused` whenever the two start together — which is exactly what
+    # happened on the 2026-08-01 rebuild, when the Persistent= catch-up run fired
+    # during the switch instead of at the usual midnight run.
+    echo "Waiting for immich at $IMMICH_ENDPOINT ..."
+    i=0
+    until ${pkgs.curl}/bin/curl -fsS --max-time 5 \
+            "$IMMICH_ENDPOINT/server/version" >/dev/null 2>&1; do
+        i=$((i + 1))
+        if [ "$i" -ge 60 ]; then
+            echo "ERROR: immich did not become ready within 60s"
             exit 1
         fi
+        ${pkgs.coreutils}/bin/sleep 1
+    done
+    echo "immich is up (waited ''${i}s)"
 
-        echo "immich-stacker process finished successfully"
-    '';
+    echo "Running immich-stacker with endpoint: $IMMICH_ENDPOINT"
+    if ! ${immichStackerBinary}/bin/immich-stacker; then
+        echo "ERROR: immich-stacker failed"
+        exit 1
+    fi
+
+    echo "immich-stacker process finished successfully"
+  '';
 in
 {
   services.immich = {
@@ -78,7 +83,11 @@ in
   # merely naming users.users.immich.* instantiates the submodule and it then fails
   # evaluation with no group when the service is off (redline.ssd0.enable = false).
   users.users = lib.mkIf config.services.immich.enable {
-    immich.extraGroups = [ "video" "render" "editabledata" ];
+    immich.extraGroups = [
+      "video"
+      "render"
+      "editabledata"
+    ];
   };
   networking.firewall.allowedTCPPorts = [ port ];
 
@@ -89,7 +98,10 @@ in
     # exist, so the dependency this file carried until 2026-08-01 had never once taken
     # effect. Ordering alone is still not sufficient; see the readiness poll in the
     # script above.
-    after = [ "immich-server.service" "multi-user.target" ];
+    after = [
+      "immich-server.service"
+      "multi-user.target"
+    ];
     wants = [ "immich-server.service" ];
 
     serviceConfig = {

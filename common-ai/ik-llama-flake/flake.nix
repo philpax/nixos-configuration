@@ -29,7 +29,8 @@
 
   inputs.ik-llama-cpp.url = "github:ikawrakow/ik_llama.cpp/87eeec9f74d501672a6813f3582cbea8770bb77c";
 
-  outputs = { ik-llama-cpp, ... }:
+  outputs =
+    { ik-llama-cpp, ... }:
     let
       system = "x86_64-linux";
       lib = ik-llama-cpp.inputs.nixpkgs.lib;
@@ -37,7 +38,8 @@
       # Mirror the fork's pkgsCuda instance (.devops/nix/nixpkgs-instances.nix),
       # parameterised by the capability list the caller wants instead of a
       # single hardcoded arch.
-      mkCuda = { cudaCapabilities }:
+      mkCuda =
+        { cudaCapabilities }:
         let
           pkgsCuda = import ik-llama-cpp.inputs.nixpkgs {
             inherit system;

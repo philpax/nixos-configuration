@@ -3,13 +3,20 @@
 # architecture(s) to build for, since building every arch upstream supports
 # drastically inflates compile time and there is no sane machine-independent
 # default.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
-  flake-compat = import (builtins.fetchTarball {
-    url = "https://github.com/edolstra/flake-compat/archive/ff81ac966bb2cae68946d5ed5fc4994f96d0ffec.tar.gz";
-    sha256 = "19d2z6xsvpxm184m41qrpi1bplilwipgnzv9jy17fgw421785q1m";
-  });
+  flake-compat = import (
+    builtins.fetchTarball {
+      url = "https://github.com/edolstra/flake-compat/archive/ff81ac966bb2cae68946d5ed5fc4994f96d0ffec.tar.gz";
+      sha256 = "19d2z6xsvpxm184m41qrpi1bplilwipgnzv9jy17fgw421785q1m";
+    }
+  );
   system = pkgs.stdenv.hostPlatform.system;
 
   llamaCpp = (flake-compat { src = ./llama-flake; }).defaultNix;

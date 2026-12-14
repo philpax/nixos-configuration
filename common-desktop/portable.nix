@@ -1,14 +1,17 @@
 # Desktop applications and fonts shared by NixOS and Frame's Desktop Mode.
 { lib, pkgs, ... }:
 {
-  environment.systemPackages = builtins.filter (lib.meta.availableOn pkgs.stdenv.hostPlatform) (with pkgs; [
-    goldendict-ng
-    anki-bin
-    gthumb
-    inlyne
-    mpv
-    vlc
-  ]);
+  environment.systemPackages = builtins.filter (lib.meta.availableOn pkgs.stdenv.hostPlatform) (
+    with pkgs;
+    [
+      goldendict-ng
+      anki-bin
+      gthumb
+      inlyne
+      mpv
+      vlc
+    ]
+  );
 
   fonts.packages = import ./packages/fonts.nix { inherit pkgs; };
   fonts.fontconfig.defaultFonts = {

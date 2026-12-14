@@ -16,11 +16,10 @@ let
   # Both patches are inert before kernel 7.2.
   #   https://github.com/Frogging-Family/nvidia-all/blob/master/nvidia-all-patches/610/kernel-7.2.patch
   linux7_2 = lib.versionAtLeast config.boot.kernelPackages.kernel.version "7.2";
-  kernel7_2Patch =
-    lib.optional linux7_2 ./nvidia/kernel-7.2.patch;
-  kernel7_2StrncpyPatch =
-    lib.optional (linux7_2 && lib.versionOlder base.version "595.112.07")
-      ./nvidia/kernel-7.2-strncpy.patch;
+  kernel7_2Patch = lib.optional linux7_2 ./nvidia/kernel-7.2.patch;
+  kernel7_2StrncpyPatch = lib.optional (
+    linux7_2 && lib.versionOlder base.version "595.112.07"
+  ) ./nvidia/kernel-7.2-strncpy.patch;
 in
 {
   options.philpax.nvidia = {

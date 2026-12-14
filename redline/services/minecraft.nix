@@ -17,7 +17,7 @@ in
     shell = "${pkgs.bash}/bin/bash";
   };
 
-  users.groups.${minecraftGroup} = {};
+  users.groups.${minecraftGroup} = { };
 
   systemd.services.minecraft-server = {
     description = "Minecraft (NeoForge) server";
@@ -26,7 +26,15 @@ in
     wants = [ "network-online.target" ];
 
     # start.sh shells out to `java`, curl, awk, etc. — make them all resolvable.
-    path = [ jdk pkgs.bash pkgs.coreutils pkgs.curl pkgs.gawk pkgs.gnugrep pkgs.gnused ];
+    path = [
+      jdk
+      pkgs.bash
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.gawk
+      pkgs.gnugrep
+      pkgs.gnused
+    ];
 
     serviceConfig = {
       Type = "simple";
@@ -69,5 +77,8 @@ in
     };
   };
 
-  networking.firewall.allowedTCPPorts = [ 25565 25566 ];
+  networking.firewall.allowedTCPPorts = [
+    25565
+    25566
+  ];
 }

@@ -1,5 +1,6 @@
 { pkgs }:
-with pkgs; [
+with pkgs;
+[
   corefonts
   noto-fonts
   noto-fonts-cjk-sans

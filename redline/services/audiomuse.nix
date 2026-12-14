@@ -10,7 +10,12 @@
 #
 # The flask app and the workers get a GPU each via CDI, workers alternating
 # across both cards for CLAP embeddings and clustering.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   folders = import ../folders.nix;
@@ -102,8 +107,12 @@ let
   workerName = i: "audiomuse-worker-${toString i}";
   workerGpu = i: lib.mod i 2;
 
-  containerNames = [ "audiomuse-postgres" "audiomuse-redis" "audiomuse" ]
-    ++ map workerName workerIds;
+  containerNames = [
+    "audiomuse-postgres"
+    "audiomuse-redis"
+    "audiomuse"
+  ]
+  ++ map workerName workerIds;
 in
 {
   # Each worker container runs one RQ worker pair (fixed by the image's
@@ -128,20 +137,28 @@ in
         environment = pgEnv;
         volumes = [ "${folders.audiomuse}/postgres:/var/lib/postgresql/data:U" ];
         podman.user = "ai";
-        extraOptions = [ "--network=audiomuse" "--userns=keep-id" ];
+        extraOptions = [
+          "--network=audiomuse"
+          "--userns=keep-id"
+        ];
       };
 
       audiomuse-redis = {
         image = "docker.io/library/redis:7-alpine";
         volumes = [ "${folders.audiomuse}/redis:/data:U" ];
         podman.user = "ai";
-        extraOptions = [ "--network=audiomuse" "--userns=keep-id" ];
+        extraOptions = [
+          "--network=audiomuse"
+          "--userns=keep-id"
+        ];
       };
 
       audiomuse = {
         inherit image;
         podman.user = "ai";
-        environment = appEnv // { SERVICE_TYPE = "flask"; };
+        environment = appEnv // {
+          SERVICE_TYPE = "flask";
+        };
         # Published on all interfaces: the Navidrome plugin calls it via
         # 127.0.0.1 and the web UI is used from the LAN; AUDIOMUSE_* auth above
         # is what stands between it and the network. Rootless Podman publishes
@@ -152,48 +169,68 @@ in
           "${folders.audiomuse}/temp-flask:/app/temp_audio:U"
           "${folders.audiomuse}/plugins-flask:/app/plugin/installed:U"
         ];
-        dependsOn = [ "audiomuse-postgres" "audiomuse-redis" ];
+        dependsOn = [
+          "audiomuse-postgres"
+          "audiomuse-redis"
+        ];
         extraOptions = appExtraOptions 0;
       };
-    } // lib.listToAttrs (map (i: lib.nameValuePair (workerName i) {
-      inherit image;
-      podman.user = "ai";
-      environment = appEnv // {
-        SERVICE_TYPE = "worker";
-        USE_GPU_CLUSTERING = "true";
-      };
-      volumes = [
-        "${folders.audiomuse}/temp-${workerName i}:/app/temp_audio:U"
-        "${folders.audiomuse}/plugins-${workerName i}:/app/plugin/installed:U"
-      ];
-      dependsOn = [ "audiomuse-postgres" "audiomuse-redis" ];
-      extraOptions = appExtraOptions (workerGpu i) ++ [ "--cpus=6" ];
-    }) workerIds);
+    }
+    // lib.listToAttrs (
+      map (
+        i:
+        lib.nameValuePair (workerName i) {
+          inherit image;
+          podman.user = "ai";
+          environment = appEnv // {
+            SERVICE_TYPE = "worker";
+            USE_GPU_CLUSTERING = "true";
+          };
+          volumes = [
+            "${folders.audiomuse}/temp-${workerName i}:/app/temp_audio:U"
+            "${folders.audiomuse}/plugins-${workerName i}:/app/plugin/installed:U"
+          ];
+          dependsOn = [
+            "audiomuse-postgres"
+            "audiomuse-redis"
+          ];
+          extraOptions = appExtraOptions (workerGpu i) ++ [ "--cpus=6" ];
+        }
+      ) workerIds
+    );
 
     # The ssd0 dirs are gated so the kill switch's "nothing touches ssd0"
     # invariant holds — unconditional rules would recreate them on the root fs
     # under the unmounted mountpoint. The dump dir lives on the ZFS pool and is
     # exempt from the switch.
     systemd.tmpfiles.rules =
-      lib.optionals config.redline.ssd0.enable ([
-        "d ${folders.audiomuse} 0755 ai ai -"
-        "d ${folders.audiomuse}/postgres 0700 ai ai -"
-        "d ${folders.audiomuse}/redis 0755 ai ai -"
-        "d ${folders.audiomuse}/temp-flask 0755 ai ai -"
-        "d ${folders.audiomuse}/plugins-flask 0755 ai ai -"
-      ]
-      ++ lib.concatMap (i: [
-        "d ${folders.audiomuse}/temp-${workerName i} 0755 ai ai -"
-        "d ${folders.audiomuse}/plugins-${workerName i} 0755 ai ai -"
-      ]) workerIds)
+      lib.optionals config.redline.ssd0.enable (
+        [
+          "d ${folders.audiomuse} 0755 ai ai -"
+          "d ${folders.audiomuse}/postgres 0700 ai ai -"
+          "d ${folders.audiomuse}/redis 0755 ai ai -"
+          "d ${folders.audiomuse}/temp-flask 0755 ai ai -"
+          "d ${folders.audiomuse}/plugins-flask 0755 ai ai -"
+        ]
+        ++ lib.concatMap (i: [
+          "d ${folders.audiomuse}/temp-${workerName i} 0755 ai ai -"
+          "d ${folders.audiomuse}/plugins-${workerName i} 0755 ai ai -"
+        ]) workerIds
+      )
       ++ [ "d ${folders.backup}/audiomuse 0755 ai ai -" ];
 
     systemd.services = {
       # oci-containers does not manage Podman networks; create ours once.
       podman-network-audiomuse = {
         description = "Podman network for AudioMuse-AI";
-        after = [ "network-online.target" aiRuntimeUnit ];
-        wants = [ "network-online.target" aiRuntimeUnit ];
+        after = [
+          "network-online.target"
+          aiRuntimeUnit
+        ];
+        wants = [
+          "network-online.target"
+          aiRuntimeUnit
+        ];
         requires = [ aiRuntimeUnit ];
         wantedBy = [ "multi-user.target" ];
         before = map (n: "podman-${n}.service") containerNames;
@@ -205,7 +242,11 @@ in
           Group = "ai";
           Environment = [ "HOME=/home/ai" ];
         };
-        path = [ pkgs.podman pkgs.coreutils "/run/wrappers" ];
+        path = [
+          pkgs.podman
+          pkgs.coreutils
+          "/run/wrappers"
+        ];
         script = ''
           export XDG_RUNTIME_DIR="/run/user/$(${pkgs.coreutils}/bin/id -u)"
           podman network exists audiomuse || podman network create audiomuse
@@ -217,15 +258,26 @@ in
       # history/pruning comes for free). Restoring beats re-crunching ~20k tracks.
       audiomuse-pgdump = {
         description = "Dump AudioMuse-AI postgres database for backup";
-        after = [ "podman-audiomuse-postgres.service" aiRuntimeUnit ];
-        requires = [ "podman-audiomuse-postgres.service" aiRuntimeUnit ];
+        after = [
+          "podman-audiomuse-postgres.service"
+          aiRuntimeUnit
+        ];
+        requires = [
+          "podman-audiomuse-postgres.service"
+          aiRuntimeUnit
+        ];
         serviceConfig = {
           Type = "oneshot";
           User = "ai";
           Group = "ai";
           Environment = [ "HOME=/home/ai" ];
         };
-        path = [ pkgs.podman pkgs.gzip pkgs.coreutils "/run/wrappers" ];
+        path = [
+          pkgs.podman
+          pkgs.gzip
+          pkgs.coreutils
+          "/run/wrappers"
+        ];
         script = ''
           set -euo pipefail
           export XDG_RUNTIME_DIR="/run/user/$(${pkgs.coreutils}/bin/id -u)"
@@ -243,7 +295,10 @@ in
       # accepts connections; without RestartSec the default 100ms restart cadence
       # can trip the start-rate limiter and wedge the unit in `failed`).
       podman-audiomuse = {
-        after = [ "navidrome-audiomuse-user.service" aiRuntimeUnit ];
+        after = [
+          "navidrome-audiomuse-user.service"
+          aiRuntimeUnit
+        ];
         wants = [ aiRuntimeUnit ];
         requires = [ aiRuntimeUnit ];
         path = [ "/run/wrappers" ];
@@ -263,15 +318,25 @@ in
         path = [ "/run/wrappers" ];
         serviceConfig.RestartSec = 15;
       };
-    } // lib.listToAttrs (map (i: lib.nameValuePair "podman-${workerName i}" {
-      # Ordering only: the user oneshot for first-boot auth, and flask for
-      # boot-time schema migrations (racing them deadlocked postgres once).
-      after = [ "navidrome-audiomuse-user.service" "podman-audiomuse.service" aiRuntimeUnit ];
-      wants = [ aiRuntimeUnit ];
-      requires = [ aiRuntimeUnit ];
-      path = [ "/run/wrappers" ];
-      serviceConfig.RestartSec = 15;
-    }) workerIds);
+    }
+    // lib.listToAttrs (
+      map (
+        i:
+        lib.nameValuePair "podman-${workerName i}" {
+          # Ordering only: the user oneshot for first-boot auth, and flask for
+          # boot-time schema migrations (racing them deadlocked postgres once).
+          after = [
+            "navidrome-audiomuse-user.service"
+            "podman-audiomuse.service"
+            aiRuntimeUnit
+          ];
+          wants = [ aiRuntimeUnit ];
+          requires = [ aiRuntimeUnit ];
+          path = [ "/run/wrappers" ];
+          serviceConfig.RestartSec = 15;
+        }
+      ) workerIds
+    );
 
     systemd.timers.audiomuse-pgdump = {
       description = "Nightly AudioMuse-AI database dump";

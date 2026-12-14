@@ -14,10 +14,25 @@ let
     };
   };
   # Not synced: ps3, windows, x360
-  gameFolders = lib.genAttrs
-    [ "dreamcast" "gba" "gc" "n3ds" "n64" "nds" "ps2" "psp" "psvita" "psx" "saturn" "snes" "switch" "wii" "wiiu" ]
-    gameFolder;
-in {
+  gameFolders = lib.genAttrs [
+    "dreamcast"
+    "gba"
+    "gc"
+    "n3ds"
+    "n64"
+    "nds"
+    "ps2"
+    "psp"
+    "psvita"
+    "psx"
+    "saturn"
+    "snes"
+    "switch"
+    "wii"
+    "wiiu"
+  ] gameFolder;
+in
+{
   users.users.syncthing = {
     isSystemUser = true;
     group = "syncthing";
@@ -25,7 +40,7 @@ in {
     home = "/var/lib/syncthing";
     createHome = true;
   };
-  users.groups.syncthing = {};
+  users.groups.syncthing = { };
 
   # Main comes from the shared topology; the game folders are local.
   philpax.syncthing.device = "redline";
@@ -37,7 +52,11 @@ in {
     configDir = "/var/lib/syncthing/.config/syncthing";
     settings = {
       devices.aynthor.id = topology.devices.aynthor;
-      folders = { Main.ignorePerms = true; } // gameFolders // {
+      folders = {
+        Main.ignorePerms = true;
+      }
+      // gameFolders
+      // {
         "saves" = gameFolder "Saves";
       };
     };

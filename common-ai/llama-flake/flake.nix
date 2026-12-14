@@ -39,7 +39,8 @@
 
   inputs.llama-cpp.url = "github:ggml-org/llama.cpp/a07831a0081f00077b3cf676514c45e34167126c";
 
-  outputs = { llama-cpp, ... }:
+  outputs =
+    { llama-cpp, ... }:
     let
       system = "x86_64-linux";
       lib = llama-cpp.inputs.nixpkgs.lib;
@@ -47,7 +48,8 @@
       # Mirror upstream's pkgsCuda instance (.devops/nix/nixpkgs-instances.nix),
       # parameterised by the capability list the caller wants instead of a
       # single hardcoded arch.
-      mkCuda = { cudaCapabilities }:
+      mkCuda =
+        { cudaCapabilities }:
         let
           pkgsCuda = import llama-cpp.inputs.nixpkgs {
             inherit system;

@@ -1,13 +1,33 @@
 # A nested desktop application, not a replacement for SteamOS's compositor.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   python = pkgs.python3.withPackages (python: [ (python.python-xlib or python.xlib) ]);
-  quickshell = builtins.head (builtins.filter
-    (package: (package.pname or "") == "quickshell") config.environment.systemPackages);
+  quickshell = builtins.head (
+    builtins.filter (package: (package.pname or "") == "quickshell") config.environment.systemPackages
+  );
   tools = with pkgs; [
-    niri xwayland-satellite fuzzel mako swaybg volantes-cursors
-    wl-clipboard playerctl libnotify jq brightnessctl pavucontrol
-    networkmanagerapplet procps lm_sensors curl duf
+    niri
+    xwayland-satellite
+    fuzzel
+    mako
+    swaybg
+    volantes-cursors
+    wl-clipboard
+    playerctl
+    libnotify
+    jq
+    brightnessctl
+    pavucontrol
+    networkmanagerapplet
+    procps
+    lm_sensors
+    curl
+    duf
   ];
   startup = pkgs.writeShellScript "frame-niri-startup" ''
     ${python}/bin/python3 ${./niri-host-cursor.py} &
@@ -29,9 +49,21 @@ let
     export XDG_DATA_DIRS=${pkgs.volantes-cursors}/share:/run/system-manager/sw/share:/usr/local/share:/usr/share:''${XDG_DATA_DIRS:-}
     export XCURSOR_PATH=${pkgs.volantes-cursors}/share/icons:/usr/share/icons
     # The upstream package's nested X11 backend loads these libraries at runtime.
-    export LD_LIBRARY_PATH=${lib.makeLibraryPath (with pkgs; [
-      libX11 libXcursor libXrandr libXi libXinerama libXxf86vm libxcb libxkbcommon
-    ])}:''${LD_LIBRARY_PATH:-}
+    export LD_LIBRARY_PATH=${
+      lib.makeLibraryPath (
+        with pkgs;
+        [
+          libX11
+          libXcursor
+          libXrandr
+          libXi
+          libXinerama
+          libXxf86vm
+          libxcb
+          libxkbcommon
+        ]
+      )
+    }:''${LD_LIBRARY_PATH:-}
     exec ${python}/bin/python3 ${./niri-launch.py} \
       --niri ${pkgs.niri}/bin/niri \
       --dbus-run-session ${pkgs.dbus}/bin/dbus-run-session \
@@ -49,5 +81,8 @@ let
 in
 {
   imports = [ ../common-dev-desktop/quickshell.nix ];
-  environment.systemPackages = tools ++ [ launcher desktop ];
+  environment.systemPackages = tools ++ [
+    launcher
+    desktop
+  ];
 }

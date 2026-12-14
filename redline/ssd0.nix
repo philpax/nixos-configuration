@@ -45,40 +45,49 @@ in
     # These services either read/write ssd0 directly or would pull in units
     # that do. The worker list is derived from the module option so changing
     # redline.audiomuse.workerCount cannot leave an ungated worker behind.
-    systemd.services = lib.genAttrs
-      ([
-        "ananke"
-        "podman-network-audiomuse"
-        "podman-audiomuse"
-        "podman-audiomuse-postgres"
-        "podman-audiomuse-redis"
-        "navidrome-audiomuse-user"
-        "navidrome-audiomuse-plugin"
-        "audiomuse-pgdump"
-        "minecraft-server"
-        "fivem-server"
-        "paxboard"
-        "paxcord"
-        "backup-sync"
-        "icloud-sync"
-        "immich-stacker"
-      ]
-      ++ map (i: "podman-audiomuse-worker-${toString i}")
-        (lib.range 1 config.redline.audiomuse.workerCount))
-      (_: { enable = off; });
+    systemd.services =
+      lib.genAttrs
+        (
+          [
+            "ananke"
+            "podman-network-audiomuse"
+            "podman-audiomuse"
+            "podman-audiomuse-postgres"
+            "podman-audiomuse-redis"
+            "navidrome-audiomuse-user"
+            "navidrome-audiomuse-plugin"
+            "audiomuse-pgdump"
+            "minecraft-server"
+            "fivem-server"
+            "paxboard"
+            "paxcord"
+            "backup-sync"
+            "icloud-sync"
+            "immich-stacker"
+          ]
+          ++ map (i: "podman-audiomuse-worker-${toString i}") (
+            lib.range 1 config.redline.audiomuse.workerCount
+          )
+        )
+        (_: {
+          enable = off;
+        });
 
     # --- timers + their units ---------------------------------------------------
     # backup-sync reads ssd0 as its source; running it against a missing source would
     # do nothing useful, and its rsync has no --delete so it cannot damage the
     # destination, but there is no reason to let it fire.
-    systemd.timers = lib.genAttrs
-      [
-        "audiomuse-pgdump"
-        "backup-sync"
-        "icloud-sync"
-        "immich-stacker"
-      ]
-      (_: { enable = off; });
+    systemd.timers =
+      lib.genAttrs
+        [
+          "audiomuse-pgdump"
+          "backup-sync"
+          "icloud-sync"
+          "immich-stacker"
+        ]
+        (_: {
+          enable = off;
+        });
 
     # restic (services.restic.backups.external) is intentionally left alone: it backs
     # up /storage/backup to the external drive and never touches ssd0. With the drive

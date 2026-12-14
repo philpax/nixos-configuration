@@ -17,7 +17,7 @@ in
     shell = "${pkgs.bash}/bin/bash";
   };
 
-  users.groups.${paxboardGroup} = {};
+  users.groups.${paxboardGroup} = { };
 
   systemd.services.paxboard = {
     description = "paxboard";
@@ -46,7 +46,7 @@ in
       ProtectSystem = "strict";
       ProtectHome = true;
       PrivateTmp = true;
-      PrivateDevices = false;  # Required for nvidia-smi access
+      PrivateDevices = false; # Required for nvidia-smi access
       ProtectKernelTunables = true;
       ProtectKernelModules = true;
       ProtectControlGroups = true;

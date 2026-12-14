@@ -1,21 +1,20 @@
 { config, pkgs, ... }:
 
 {
-  imports =
-    [
-      # <nixos-hardware/...>          # add when hardware is known
-      ../common-all/configuration.nix
-      ../common-ai/configuration.nix
-      ../common-desktop/configuration.nix
-      ../common-desktop/nvidia.nix
-      ../common-dev/configuration.nix
-      ../common-dev-desktop/configuration.nix
-      ./nixpkgs-xr.nix
-      ./nix-vrft.nix
-      ./nvidia-bsb-dsc.nix
-      (import ./programs { inherit config pkgs; })
-      (import ./services { inherit config pkgs; })
-    ];
+  imports = [
+    # <nixos-hardware/...>          # add when hardware is known
+    ../common-all/configuration.nix
+    ../common-ai/configuration.nix
+    ../common-desktop/configuration.nix
+    ../common-desktop/nvidia.nix
+    ../common-dev/configuration.nix
+    ../common-dev-desktop/configuration.nix
+    ./nixpkgs-xr.nix
+    ./nix-vrft.nix
+    ./nvidia-bsb-dsc.nix
+    (import ./programs { inherit config pkgs; })
+    (import ./services { inherit config pkgs; })
+  ];
 
   system.stateVersion = "25.11";
 
@@ -39,9 +38,14 @@
   # graphical.target. Otherwise SDDM's weston greeter can open the DRM node
   # while nvidia-drm is still initialising, EGL fails, and the greeter dies
   # without a retry — leaving a black screen at "Reached target Graphical Interface".
-  boot.initrd.kernelModules = [ "nvidia" "nvidia_modeset" "nvidia_uvm" "nvidia_drm" ];
+  boot.initrd.kernelModules = [
+    "nvidia"
+    "nvidia_modeset"
+    "nvidia_uvm"
+    "nvidia_drm"
+  ];
 
-  services.xserver.videoDrivers = ["nvidia"];
+  services.xserver.videoDrivers = [ "nvidia" ];
   hardware.nvidia.open = true;
 
   # Restrict the SDDM greeter to the MSI ultrawide — the Dell portrait's
@@ -86,10 +90,12 @@
   # RTX 5090 (Blackwell, sm_120).
   ai.cudaCapabilities = [ "12.0" ];
 
-  swapDevices = [{
-    device = "/swapfile";
-    size = 128 * 1024; # 128 GB
-  }];
+  swapDevices = [
+    {
+      device = "/swapfile";
+      size = 128 * 1024; # 128 GB
+    }
+  ];
 
   environment.systemPackages = with pkgs; [
     android-tools

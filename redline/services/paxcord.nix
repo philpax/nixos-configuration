@@ -2,7 +2,8 @@
 
 let
   folders = import ../folders.nix;
-in {
+in
+{
   systemd.services.paxcord = {
     description = "paxcord";
     after = [ "ananke.service" ];

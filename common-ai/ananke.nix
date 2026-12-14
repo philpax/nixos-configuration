@@ -1,12 +1,16 @@
 # The ananke daemon, for every machine that serves models. A machine sets
 # `services.ananke.user` and `services.ananke.settings.service`, plus
 # `ai.ananke.clientModels`. common-all/ananke-lib.nix has the builders for both.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   # Built from ananke's flake, tracking `main`; bump `rev` to update.
-  ananke = builtins.getFlake
-    "git+https://github.com/philpax/ananke?rev=59edbbc92516fe185ddea1939872d23361338117";
+  ananke = builtins.getFlake "git+https://github.com/philpax/ananke?rev=59edbbc92516fe185ddea1939872d23361338117";
 
   cfg = config.ai.ananke;
 in
@@ -37,7 +41,12 @@ in
     services.ananke = {
       enable = true;
       # ananke invokes Podman directly; no daemon is required.
-      path = [ config.ai.llamaCppCuda pkgs.podman pkgs.curl pkgs.bash ];
+      path = [
+        config.ai.llamaCppCuda
+        pkgs.podman
+        pkgs.curl
+        pkgs.bash
+      ];
       settings = {
         daemon = {
           management_listen = "0.0.0.0:${toString cfg.managementPort}";
@@ -50,6 +59,9 @@ in
     # For `anankectl`.
     environment.systemPackages = [ config.services.ananke.package ];
 
-    networking.firewall.allowedTCPPorts = [ cfg.openaiPort cfg.managementPort ];
+    networking.firewall.allowedTCPPorts = [
+      cfg.openaiPort
+      cfg.managementPort
+    ];
   };
 }

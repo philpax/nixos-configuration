@@ -29,7 +29,8 @@ let
     echo "iCloud sync completed successfully"
   '';
 
-in {
+in
+{
   users.users.${serviceUser} = {
     isSystemUser = true;
     group = serviceGroup;
@@ -38,7 +39,7 @@ in {
     createHome = true;
   };
 
-  users.groups.${serviceGroup} = {};
+  users.groups.${serviceGroup} = { };
 
   systemd.services.icloud-sync = {
     description = "iCloud Photo Sync Service";
@@ -154,7 +155,6 @@ in {
       echo "  journalctl -fu icloud-sync.service"
     '')
   ];
-
 
   systemd.timers.icloud-sync.enable = true;
 }

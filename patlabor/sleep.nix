@@ -65,7 +65,11 @@ in
   systemd.services.sleep-failure-fallback = {
     description = "Hibernate, then power off, when sleep keeps failing";
     serviceConfig.Type = "oneshot";
-    path = [ pkgs.coreutils pkgs.gawk pkgs.systemd ];
+    path = [
+      pkgs.coreutils
+      pkgs.gawk
+      pkgs.systemd
+    ];
     script = ''
       log=/run/sleep-failures
       now=$(date +%s)
@@ -86,5 +90,6 @@ in
     '';
   };
   systemd.services.systemd-suspend.unitConfig.OnFailure = "sleep-failure-fallback.service";
-  systemd.services.systemd-suspend-then-hibernate.unitConfig.OnFailure = "sleep-failure-fallback.service";
+  systemd.services.systemd-suspend-then-hibernate.unitConfig.OnFailure =
+    "sleep-failure-fallback.service";
 }

@@ -13,7 +13,12 @@
 #                      later succeeding (a weekly job that fails once then passes would
 #                      otherwise erase its own evidence from `systemctl --failed`).
 #   3. `unit-failures` — command to read that history back.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   stateDir = "/var/lib/unit-alerts";
@@ -44,8 +49,7 @@ let
 
   # Units worth an explicit hook: a silent failure would lose data or hide
   # data loss. Everything else is still covered by the login banner.
-  watched = [ "backup-sync" ]
-    ++ lib.optional config.redline.ssd0.enable "btrfs-scrub-mnt-ssd0";
+  watched = [ "backup-sync" ] ++ lib.optional config.redline.ssd0.enable "btrfs-scrub-mnt-ssd0";
 
 in
 {

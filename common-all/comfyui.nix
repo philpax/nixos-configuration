@@ -1,4 +1,9 @@
-{ pkgs, comfyuiDir, port, baseImage ? "pytorch/pytorch:2.10.0-cuda13.0-cudnn9-devel" }:
+{
+  pkgs,
+  comfyuiDir,
+  port,
+  baseImage ? "pytorch/pytorch:2.10.0-cuda13.0-cudnn9-devel",
+}:
 let
   imageName = "comfyui-custom";
   imageTag = "latest";
@@ -7,7 +12,10 @@ in
 {
   comfyuiRebuildScript = pkgs.writeShellApplication {
     name = "comfyui-rebuild";
-    runtimeInputs = [ pkgs.git pkgs.podman ];
+    runtimeInputs = [
+      pkgs.git
+      pkgs.podman
+    ];
     text = ''
       set -e
 

@@ -1,19 +1,24 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   folders = import ./folders.nix;
-in {
-  imports =
-    [
-      ../common-all/configuration.nix
-      ../common-ai/configuration.nix
-      ../common-desktop/nvidia.nix
-      ../common-dev/configuration.nix
-      ./ssd0.nix
-      (import ./ai { inherit config pkgs; })
-      (import ./services { inherit config lib pkgs; })
-      (import ./programs { inherit config pkgs; })
-    ];
+in
+{
+  imports = [
+    ../common-all/configuration.nix
+    ../common-ai/configuration.nix
+    ../common-desktop/nvidia.nix
+    ../common-dev/configuration.nix
+    ./ssd0.nix
+    (import ./ai { inherit config pkgs; })
+    (import ./services { inherit config lib pkgs; })
+    (import ./programs { inherit config pkgs; })
+  ];
 
   system.stateVersion = "24.11";
 
@@ -37,11 +42,19 @@ in {
   # never binds to 00:14.0, so no SMBus adapter appears and OpenRGB can't see the
   # Corsair DDR4 DIMMs. `lax` downgrades that conflict to a warning.
   # Caveat: AML and the driver can now both drive the bus.
-  boot.kernelParams = [ "nomodeset" "nvme_core.default_ps_max_latency_us=0" "pcie_aspm=off" "acpi_enforce_resources=lax" ];
+  boot.kernelParams = [
+    "nomodeset"
+    "nvme_core.default_ps_max_latency_us=0"
+    "pcie_aspm=off"
+    "acpi_enforce_resources=lax"
+  ];
 
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
-  boot.supportedFilesystems = [ "ntfs" "zfs" ];
+  boot.supportedFilesystems = [
+    "ntfs"
+    "zfs"
+  ];
   boot.zfs.forceImportRoot = true;
   boot.zfs.extraPools = [ "storage" ];
 
@@ -53,7 +66,12 @@ in {
       ${folders.backups.external} = {
         device = "/dev/disk/by-uuid/9EB67FDDB67FB47D";
         fsType = "ntfs";
-        options = [ "defaults" "nofail" "x-systemd.automount" "noauto" ];
+        options = [
+          "defaults"
+          "nofail"
+          "x-systemd.automount"
+          "noauto"
+        ];
       };
     }
     (lib.mkIf config.redline.ssd0.enable {
@@ -64,13 +82,22 @@ in {
       ${folders.mounts.ssd0} = {
         device = "/dev/disk/by-uuid/68847514-728b-451c-8145-b2eaa1871e8d";
         fsType = "btrfs";
-        options = [ "compress=zstd" "noatime" "discard=async" "nofail" "x-systemd.device-timeout=30s" ];
+        options = [
+          "compress=zstd"
+          "noatime"
+          "discard=async"
+          "nofail"
+          "x-systemd.device-timeout=30s"
+        ];
       };
 
       "/var/lib/immich" = {
         device = folders.immich;
         fsType = "none";
-        options = [ "bind" "nofail" ];
+        options = [
+          "bind"
+          "nofail"
+        ];
       };
     })
   ];
@@ -134,10 +161,12 @@ in {
       8000 # python -m http.server
     ];
     defaultGateway = "192.168.50.1";
-    interfaces.enp67s0f0.ipv4.addresses = [{
-      address = "192.168.50.201";
-      prefixLength = 24;
-    }];
+    interfaces.enp67s0f0.ipv4.addresses = [
+      {
+        address = "192.168.50.201";
+        prefixLength = 24;
+      }
+    ];
   };
   # wait-online breaks rebuilds: https://github.com/NixOS/nixpkgs/issues/180175
   systemd.services.NetworkManager-wait-online.enable = false;
@@ -145,10 +174,12 @@ in {
   # Swap lives on ssd0, so it goes away with it. This is not optional tidiness: an
   # active swapfile pins the filesystem, and `swapoff` on an already-read-only btrfs
   # fails with EROFS — which is exactly how the 2026-08-01 teardown got stuck.
-  swapDevices = lib.optionals config.redline.ssd0.enable [{
-    device = "/mnt/ssd0/swapfile";
-    size = 64 * 1024; # 64 GB
-  }];
+  swapDevices = lib.optionals config.redline.ssd0.enable [
+    {
+      device = "/mnt/ssd0/swapfile";
+      size = 64 * 1024; # 64 GB
+    }
+  ];
 
   security.rtkit.enable = true;
   security.sudo.extraConfig = ''

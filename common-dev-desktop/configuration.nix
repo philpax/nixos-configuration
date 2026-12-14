@@ -3,10 +3,16 @@
 let
   # Tracking the upstream flake directly rather than the nixpkgs channel build
   # (the flake's default package builds from git HEAD, so it carries newer fixes).
-  xwayland-satellite = (builtins.getFlake "git+https://github.com/Supreeeme/xwayland-satellite?rev=ae88928f7334556d298b8d9552abdf395931931b").packages.${pkgs.stdenv.hostPlatform.system}.default;
+  xwayland-satellite =
+    (builtins.getFlake "git+https://github.com/Supreeeme/xwayland-satellite?rev=ae88928f7334556d298b8d9552abdf395931931b")
+    .packages.${pkgs.stdenv.hostPlatform.system}.default;
 in
 {
-  imports = [ ./portable.nix ./quickshell.nix ./niri.nix ];
+  imports = [
+    ./portable.nix
+    ./quickshell.nix
+    ./niri.nix
+  ];
 
   nixpkgs.overlays = [ (import ./xdg-desktop-portal/overlay.nix) ];
 
@@ -32,12 +38,12 @@ in
   security.polkit.enable = true;
 
   environment.systemPackages = with pkgs; [
-    glib  # provides gsettings
-    gsettings-desktop-schemas  # provides org.gnome.desktop.interface schema
-    nwg-look  # GTK theme/icon/cursor/font configuration
+    glib # provides gsettings
+    gsettings-desktop-schemas # provides org.gnome.desktop.interface schema
+    nwg-look # GTK theme/icon/cursor/font configuration
     mako
-    fuzzel  # dmenu backend for audio-action.sh / window-action.sh
-    anyrun  # Mod+D launcher; rink plugin gives live arithmetic and unit conversion
+    fuzzel # dmenu backend for audio-action.sh / window-action.sh
+    anyrun # Mod+D launcher; rink plugin gives live arithmetic and unit conversion
     polkit_gnome
     swaylock
     swayidle
@@ -45,7 +51,7 @@ in
     brightnessctl
     playerctl
     nautilus
-    ffmpegthumbnailer  # video thumbnails/previews in nautilus
+    ffmpegthumbnailer # video thumbnails/previews in nautilus
     file-roller
     networkmanagerapplet
     xwayland-satellite
@@ -65,7 +71,7 @@ in
     # Wine (Full variant includes wine-mono)
     wineWow64Packages.stableFull
     winetricks
-    umu-launcher  # run arbitrary Windows apps/installers under Proton (umu-run)
+    umu-launcher # run arbitrary Windows apps/installers under Proton (umu-run)
 
     quickemu
     quickgui

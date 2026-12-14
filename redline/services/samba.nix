@@ -4,17 +4,50 @@ let
   folders = import ../folders.nix;
 
   shares = [
-    { name = "backup"; path = folders.backup; }
-    { name = "datasets"; path = folders.datasets; }
-    { name = "documents"; path = folders.documents; }
-    { name = "downloads"; path = folders.downloads; }
-    { name = "games"; path = folders.games; }
-    { name = "installers"; path = folders.installers; }
-    { name = "music_inbox"; path = folders.music_inbox; }
-    { name = "music"; path = folders.music; }
-    { name = "photos"; path = folders.photos; }
-    { name = "videos"; path = folders.videos; }
-    { name = "written"; path = folders.written; }
+    {
+      name = "backup";
+      path = folders.backup;
+    }
+    {
+      name = "datasets";
+      path = folders.datasets;
+    }
+    {
+      name = "documents";
+      path = folders.documents;
+    }
+    {
+      name = "downloads";
+      path = folders.downloads;
+    }
+    {
+      name = "games";
+      path = folders.games;
+    }
+    {
+      name = "installers";
+      path = folders.installers;
+    }
+    {
+      name = "music_inbox";
+      path = folders.music_inbox;
+    }
+    {
+      name = "music";
+      path = folders.music;
+    }
+    {
+      name = "photos";
+      path = folders.photos;
+    }
+    {
+      name = "videos";
+      path = folders.videos;
+    }
+    {
+      name = "written";
+      path = folders.written;
+    }
   ];
 
   createShare = share: {
@@ -29,7 +62,7 @@ let
     };
   };
 
-  shareConfigs = builtins.foldl' (acc: share: acc // (createShare share)) {} shares;
+  shareConfigs = builtins.foldl' (acc: share: acc // (createShare share)) { } shares;
 in
 {
   services.samba = {
@@ -46,9 +79,16 @@ in
         "printing" = "bsd";
         "printcap name" = "/dev/null";
       };
-    } // shareConfigs;
+    }
+    // shareConfigs;
   };
 
-  networking.firewall.allowedTCPPorts = [ 139 445 ];
-  networking.firewall.allowedUDPPorts = [ 137 138 ];
+  networking.firewall.allowedTCPPorts = [
+    139
+    445
+  ];
+  networking.firewall.allowedUDPPorts = [
+    137
+    138
+  ];
 }

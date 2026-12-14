@@ -9,15 +9,14 @@ let
   '';
 in
 {
-  imports =
-    [
-      ./steamos.nix
-      ./niri.nix
-      ../common-all/portable.nix
-      ../common-dev/portable.nix
-      ../common-desktop/portable.nix
-      ../common-dev-desktop/portable.nix
-    ];
+  imports = [
+    ./steamos.nix
+    ./niri.nix
+    ../common-all/portable.nix
+    ../common-dev/portable.nix
+    ../common-desktop/portable.nix
+    ../common-dev-desktop/portable.nix
+  ];
 
   mainUser = "steamos";
   philpax.syncthing.device = "frame";
@@ -40,7 +39,9 @@ in
     '';
     "systemd/user/gamescope-session.service.d/scroll.conf".text = ''
       [Service]
-      Environment="PATH=${gamescopeScroll}/bin:/run/wrappers/bin:/run/system-manager/sw/bin:${config.users.users.${config.mainUser}.home}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/etc/profiles/per-user/${config.mainUser}/bin:/usr/local/sbin:/usr/local/bin:/usr/bin"
+      Environment="PATH=${gamescopeScroll}/bin:/run/wrappers/bin:/run/system-manager/sw/bin:${
+        config.users.users.${config.mainUser}.home
+      }/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/etc/profiles/per-user/${config.mainUser}/bin:/usr/local/sbin:/usr/local/bin:/usr/bin"
     '';
     # KWin starts with gamescope's 256 px cursor; reapply the kcminputrc size,
     # defaulting to 24 px.

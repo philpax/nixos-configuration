@@ -2,7 +2,10 @@
 # system-manager come from root's `nixos` and `system-manager` channels, which
 # track the same release as the NixOS machines. rebuild.sh builds and activates
 # it; see README.md.
-{ nixpkgs ? <nixos>, systemManager ? <system-manager> }:
+{
+  nixpkgs ? <nixos>,
+  systemManager ? <system-manager>,
+}:
 let
   pkgs = import nixpkgs { system = "aarch64-linux"; };
 in
@@ -12,6 +15,7 @@ in
   # system-manager's deactivation runs any userborn it finds on PATH, so an
   # empty package stands in.
   userborn.packages.aarch64-linux.default = pkgs.emptyDirectory;
-}).makeSystemConfig {
-  modules = [ ./configuration.nix ];
-}
+}).makeSystemConfig
+  {
+    modules = [ ./configuration.nix ];
+  }

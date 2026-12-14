@@ -45,5 +45,8 @@ let
 in
 {
   # The desktop apps are launched from the systemd user session; expose both.
-  environment.systemPackages = [ baballonia vrcft ];
+  environment.systemPackages = [
+    baballonia
+    vrcft
+  ];
 }

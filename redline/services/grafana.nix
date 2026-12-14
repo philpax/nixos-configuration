@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   grafanaPort = 3010;
@@ -7,7 +12,10 @@ let
   # The dashboard tracks the two always-on services: the resident LLM and
   # the shared embedding model.
   anankeModels = "${config.ai.ananke.defaultModel}|${config.ai.ananke.embeddingModel}";
-  anankeDashboard = import ./grafana/ananke.nix { inherit lib pkgs; models = anankeModels; };
+  anankeDashboard = import ./grafana/ananke.nix {
+    inherit lib pkgs;
+    models = anankeModels;
+  };
   systemDashboard = import ./grafana/system.nix { inherit lib pkgs; };
 in
 {
@@ -51,7 +59,10 @@ in
   services.prometheus.exporters.node = {
     enable = true;
     listenAddress = "127.0.0.1";
-    enabledCollectors = [ "filesystem" "systemd" ];
+    enabledCollectors = [
+      "filesystem"
+      "systemd"
+    ];
   };
 
   # NVIDIA GPU metrics via nvidia-smi: utilization, temperature, power,

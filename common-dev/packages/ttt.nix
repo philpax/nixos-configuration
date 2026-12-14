@@ -1,4 +1,8 @@
-{ lib, buildGoModule, fetchFromGitHub }:
+{
+  lib,
+  buildGoModule,
+  fetchFromGitHub,
+}:
 
 buildGoModule rec {
   # Tracks HEAD of main rather than a tagged release; bump rev and both hashes
@@ -16,7 +20,11 @@ buildGoModule rec {
   vendorHash = "sha256-4kvYNiRLmrEOmTOdtXxJbKI8IElYlqwo/QOapI2HaHo=";
   subPackages = [ "cmd/ttt" ];
   env.CGO_ENABLED = "0";
-  ldflags = [ "-s" "-w" "-X main.version=${version}" ];
+  ldflags = [
+    "-s"
+    "-w"
+    "-X main.version=${version}"
+  ];
 
   meta = {
     description = "Terminal text editor with IDE features";

@@ -29,7 +29,7 @@
     extraGroups = [ "editabledata" ];
   };
 
-  users.groups.ai = {};
+  users.groups.ai = { };
 
   # The ai group exists only on this host, so mainUser's membership is
   # declared next to the group itself.

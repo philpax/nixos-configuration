@@ -1,21 +1,22 @@
 { config, pkgs, ... }:
 
 {
-  imports =
-    [
-      <nixos-hardware/lenovo/thinkpad/t480s>
-      ../common-all/configuration.nix
-      ../common-desktop/configuration.nix
-      ../common-dev/configuration.nix
-      ../common-dev-desktop/configuration.nix
-    ];
+  imports = [
+    <nixos-hardware/lenovo/thinkpad/t480s>
+    ../common-all/configuration.nix
+    ../common-desktop/configuration.nix
+    ../common-dev/configuration.nix
+    ../common-dev-desktop/configuration.nix
+  ];
 
   system.stateVersion = "24.11";
 
-  swapDevices = [{
-    device = "/swapfile";
-    size = 16 * 1024; # 16 GB
-  }];
+  swapDevices = [
+    {
+      device = "/swapfile";
+      size = 16 * 1024; # 16 GB
+    }
+  ];
 
   # The socket is root:docker 0660, so this group is what lets the Overworld
   # Makefile targets run without sudo. Deliberate exception to the note on

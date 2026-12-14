@@ -12,14 +12,17 @@
 let
   rev = "6510408d147d8c5e6d76043e899e9251756f6a75";
   narHash = "sha256-XK4KceonkwD8LuMAt/vNrz982mXJM5jeHAxMwsUXXAQ=";
-  pinned = import (builtins.fetchTarball {
-    url = "https://github.com/nixos/nixpkgs/archive/${rev}.tar.gz";
-    sha256 = narHash;
-  }) {
-    system = "x86_64-linux";
-    config.allowUnfree = true;
-    config.cudaSupport = true;
-  };
+  pinned =
+    import
+      (builtins.fetchTarball {
+        url = "https://github.com/nixos/nixpkgs/archive/${rev}.tar.gz";
+        sha256 = narHash;
+      })
+      {
+        system = "x86_64-linux";
+        config.allowUnfree = true;
+        config.cudaSupport = true;
+      };
   cudaPackages = pinned.cudaPackages_13_0;
   glibc = pinned.glibc;
   libraryPath = pkgs.lib.concatStringsSep ":" [
@@ -38,12 +41,21 @@ in
   # (referenced here, so the closure keeps it). `loader = true` runs it through the pinned ld.so instead,
   # for a binary whose interpreter is some other glibc; /proc/self/exe then names ld.so, which breaks
   # engines that locate files next to themselves (Strata's libstrata_kq.so loader does).
-  wrap = { name, exe, loader ? false }: pkgs.writeShellScript name (
-    if loader then ''
-      exec ${glibc}/lib/ld-linux-x86-64.so.2 --library-path ${libraryPath} ${exe} "$@"
-    '' else ''
-      export LD_LIBRARY_PATH=${libraryPath}
-      exec ${exe} "$@"
-    ''
-  );
+  wrap =
+    {
+      name,
+      exe,
+      loader ? false,
+    }:
+    pkgs.writeShellScript name (
+      if loader then
+        ''
+          exec ${glibc}/lib/ld-linux-x86-64.so.2 --library-path ${libraryPath} ${exe} "$@"
+        ''
+      else
+        ''
+          export LD_LIBRARY_PATH=${libraryPath}
+          exec ${exe} "$@"
+        ''
+    );
 }

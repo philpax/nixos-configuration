@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   folders = import ../folders.nix;
@@ -114,13 +119,13 @@ let
 
   # A quote, semicolon or newline in a secret would end its cfg value early and
   # leave the remainder to be executed as a console command.
-  secretsAreCfgSafe = lib.all
-    (s: !(lib.hasInfix "\"" s) && !(lib.hasInfix ";" s) && !(lib.hasInfix "\n" s))
-    [
-      fivemSecrets.rconPassword
-      fivemSecrets.joinPassword
-      fivemSecrets.licenseKey
-    ];
+  secretsAreCfgSafe =
+    lib.all (s: !(lib.hasInfix "\"" s) && !(lib.hasInfix ";" s) && !(lib.hasInfix "\n" s))
+      [
+        fivemSecrets.rconPassword
+        fivemSecrets.joinPassword
+        fivemSecrets.licenseKey
+      ];
 
   serverCfgText = ''
     endpoint_add_tcp "0.0.0.0:${toString port}"

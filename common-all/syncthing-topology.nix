@@ -13,6 +13,14 @@
   };
 
   folders = {
-    Main = [ "redline" "paprika" "patlabor" "mindgame-nixos" "mindgame-windows" "iphone" "frame" ];
+    Main = [
+      "redline"
+      "paprika"
+      "patlabor"
+      "mindgame-nixos"
+      "mindgame-windows"
+      "iphone"
+      "frame"
+    ];
   };
 }

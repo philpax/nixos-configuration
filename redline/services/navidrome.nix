@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   folders = import ../folders.nix;
@@ -182,7 +187,10 @@ in
 
   systemd.services.navidrome-audiomuse-plugin = {
     description = "Enable and configure the AudioMuse-AI Navidrome plugin";
-    after = [ "navidrome.service" "navidrome-audiomuse-user.service" ];
+    after = [
+      "navidrome.service"
+      "navidrome-audiomuse-user.service"
+    ];
     wants = [ "navidrome.service" ];
     wantedBy = [ "multi-user.target" ];
     serviceConfig = {

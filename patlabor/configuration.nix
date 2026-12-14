@@ -3,17 +3,16 @@
 { config, pkgs, ... }:
 
 {
-  imports =
-    [
-      ../common-all/configuration.nix
-      ../common-desktop/configuration.nix
-      ../common-desktop/nvidia.nix
-      ../common-dev/configuration.nix
-      ../common-dev-desktop/configuration.nix
-      ./power.nix
-      ./sleep.nix
-      ./slash-clock.nix
-    ];
+  imports = [
+    ../common-all/configuration.nix
+    ../common-desktop/configuration.nix
+    ../common-desktop/nvidia.nix
+    ../common-dev/configuration.nix
+    ../common-dev-desktop/configuration.nix
+    ./power.nix
+    ./sleep.nix
+    ./slash-clock.nix
+  ];
 
   system.stateVersion = "26.05";
 
@@ -87,15 +86,20 @@
   systemd.tmpfiles.rules = [ "d /etc/asusd 0755 root root -" ];
   services.fstrim.enable = true;
 
-  swapDevices = [{
-    device = "/swapfile";
-    size = 32 * 1024; # 32 GB, sized for hibernation
-  }];
+  swapDevices = [
+    {
+      device = "/swapfile";
+      size = 32 * 1024; # 32 GB, sized for hibernation
+    }
+  ];
   # Offset from `btrfs inspect-internal map-swapfile -r /swapfile`; redo if the file is recreated.
   boot.resumeDevice = "/dev/mapper/luks-134c8196-65af-47c0-a9aa-1f6d940119e5";
   # The OLED is only dimmable over DP AUX. The panel advertises both AUX
   # interfaces; the driver's pick (=1, Intel HDR) blanks it, VESA (=2) works.
-  boot.kernelParams = [ "resume_offset=6563072" "xe.enable_dpcd_backlight=2" ];
+  boot.kernelParams = [
+    "resume_offset=6563072"
+    "xe.enable_dpcd_backlight=2"
+  ];
 
   services.logind.settings.Login = {
     HandleLidSwitch = "suspend-then-hibernate";

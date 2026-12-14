@@ -6,7 +6,8 @@ let
   # is Kepler-era and removed), so we cap the locked clock range at base.
   maxClockMHz = 1395;
   nvidia-smi = "${config.hardware.nvidia.package.bin}/bin/nvidia-smi";
-in {
+in
+{
   hardware.nvidia.nvidiaPersistenced = true;
 
   systemd.services.gpu-power-limit = {

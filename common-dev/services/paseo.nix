@@ -18,8 +18,7 @@
 let
   # Built from upstream's flake, tracking the v0.21.2 release tag; bump `rev`
   # to update (git+https only resolves commits, not tag names).
-  paseo = builtins.getFlake
-    "git+https://github.com/getpaseo/paseo?rev=7e4d6e2d9e2320bdd338eb42cffa621b4f1844d8";
+  paseo = builtins.getFlake "git+https://github.com/getpaseo/paseo?rev=7e4d6e2d9e2320bdd338eb42cffa621b4f1844d8";
 in
 {
   imports = [ paseo.nixosModules.paseo ];
@@ -51,7 +50,10 @@ in
       agents.providers.makima = {
         extends = "acp";
         label = "Makima";
-        command = [ "makima" "acp" ];
+        command = [
+          "makima"
+          "acp"
+        ];
       };
       # Claude Code is the guest provider. The native-installer CLI lives in
       # ~/.local/bin, which is not in the daemon's systemd PATH, so point the

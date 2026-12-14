@@ -35,11 +35,14 @@ let
   # so the .dll/.dylib entries are skipped.
   hexPatch = {
     from = "EDFD425CF978";
-    to   = "EDFD42CBF978";
+    to = "EDFD42CBF978";
     files = [
-      "ida.dll" "ida32.dll"
-      "libida.so" "libida32.so"
-      "libida.dylib" "libida32.dylib"
+      "ida.dll"
+      "ida32.dll"
+      "libida.so"
+      "libida32.so"
+      "libida.dylib"
+      "libida32.dylib"
     ];
   };
 
@@ -258,7 +261,11 @@ let
   '';
 in
 {
-  environment.systemPackages = [ ida-pro idaMcpSetup idaMcp ];
+  environment.systemPackages = [
+    ida-pro
+    idaMcpSetup
+    idaMcp
+  ];
 
   # BinDiff looks for /etc/opt/bindiff/bindiff.json before ~/.bindiff/bindiff.json.
   # Provide it system-wide so the IDA plugin finds the bundled engine without any

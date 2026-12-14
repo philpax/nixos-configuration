@@ -7,7 +7,11 @@ let
 
   syncScript = pkgs.writeShellApplication {
     name = "ereader-sync";
-    runtimeInputs = with pkgs; [ util-linux rsync coreutils ];
+    runtimeInputs = with pkgs; [
+      util-linux
+      rsync
+      coreutils
+    ];
     text = ''
       DEV="''${1:?missing device path}"
       DEVICE_MOUNT="/run/media/ereader"

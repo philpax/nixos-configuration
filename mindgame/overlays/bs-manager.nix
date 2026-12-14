@@ -23,8 +23,7 @@
 #    then write it to disk with writeFile(). No streaming races possible.
 #
 # Upstream issues: Zagrios/bs-manager#651 (OneClick), #932 (related hang)
-final: prev:
-{
+final: prev: {
   bs-manager = prev.bs-manager.overrideAttrs (old: {
     postPatch = (old.postPatch or "") + ''
       # Fix 2: complete the download Observable after pipeline finishes flushing,
@@ -53,7 +52,10 @@ final: prev:
           "x-scheme-handler/modelsaber"
           "x-scheme-handler/web+bsmap"
         ];
-        categories = [ "Utility" "Game" ];
+        categories = [
+          "Utility"
+          "Game"
+        ];
       })
     ];
   });

@@ -1,7 +1,12 @@
 # Shared dev layer entry point: programs and services (auto-imported
 # directories). Machines import this file; Frame imports portable.nix
 # directly instead.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 {
   imports = [

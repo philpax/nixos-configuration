@@ -8,7 +8,12 @@ let
 
   syncScript = pkgs.writeShellApplication {
     name = "crosspoint-sync";
-    runtimeInputs = with pkgs; [ curl jq coreutils gnugrep ];
+    runtimeInputs = with pkgs; [
+      curl
+      jq
+      coreutils
+      gnugrep
+    ];
     text = ''
       TARGET="${targetHost}"
 
