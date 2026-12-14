@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ config, lib, ... }:
 
 let
   folders = import ../folders.nix;
@@ -42,8 +42,8 @@ in
   };
   users.groups.syncthing = { };
 
-  # Main comes from the shared topology; the game folders are local.
-  philpax.syncthing.device = "redline";
+  # Main comes from the shared topology, and lives on ssd0; the game folders are local.
+  philpax.syncthing.device = lib.mkIf config.redline.ssd0.enable "redline";
   philpax.syncthing.folderPaths.Main = folders.notes;
   services.syncthing = {
     user = "syncthing";

@@ -81,4 +81,7 @@ in
     25565
     25566
   ];
+
+  # World data lives on ssd0.
+  redline.ssd0.services = [ "minecraft-server" ];
 }

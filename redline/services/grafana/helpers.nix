@@ -97,56 +97,6 @@ let
       type = "timeseries";
     };
 
-  # Fixed Total=blue / Used=red / Free=green coloring for panels
-  # that show total/used/free series.
-  totalUsedFreeOverrides = [
-    {
-      matcher = {
-        id = "byName";
-        options = "Total";
-      };
-      properties = [
-        {
-          id = "color";
-          value = {
-            mode = "fixed";
-            fixedColor = "blue";
-          };
-        }
-      ];
-    }
-    {
-      matcher = {
-        id = "byName";
-        options = "Used";
-      };
-      properties = [
-        {
-          id = "color";
-          value = {
-            mode = "fixed";
-            fixedColor = "red";
-          };
-        }
-      ];
-    }
-    {
-      matcher = {
-        id = "byName";
-        options = "Free";
-      };
-      properties = [
-        {
-          id = "color";
-          value = {
-            mode = "fixed";
-            fixedColor = "green";
-          };
-        }
-      ];
-    }
-  ];
-
   # Build a state-timeline panel from time series data. `states` is a list
   # of { value, color, text } describing each numeric state (must be sorted
   # ascending by value, contiguous from 0). Both the value→text mappings
@@ -217,11 +167,8 @@ let
 in
 {
   inherit
-    ds
     mkTarget
-    lineField
     tsPanel
-    totalUsedFreeOverrides
     stateTimelinePanel
     ;
 }

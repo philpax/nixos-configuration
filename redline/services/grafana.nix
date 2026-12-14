@@ -31,7 +31,7 @@ in
         job_name = "ananke";
         metrics_path = "/metrics";
         static_configs = [
-          { targets = [ "redline:${toString metricsPort}" ]; }
+          { targets = [ "${config.networking.hostName}:${toString metricsPort}" ]; }
         ];
       }
       {

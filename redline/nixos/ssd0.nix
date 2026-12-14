@@ -15,82 +15,116 @@
 # ssd0 paths from them. `samba` in particular also serves /storage shares, and those
 # go down too. That is the right trade for a maintenance switch — predictable beats
 # clever when you are about to erase a disk.
+#
+# The units that touch the drive declare themselves in `redline.ssd0.services` and
+# `redline.ssd0.timers` next to their definitions; this module owns the drive and
+# flips everything registered here off.
 { config, lib, ... }:
 
 let
   cfg = config.redline.ssd0;
   off = lib.mkForce false;
+  folders = import ../folders.nix;
 in
 {
-  options.redline.ssd0.enable = lib.mkOption {
-    type = lib.types.bool;
-    default = true;
-    description = ''
-      Whether /mnt/ssd0 is mounted and its dependent services run.
+  options.redline.ssd0 = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Whether /mnt/ssd0 is mounted and its dependent services run.
 
-      When false: the filesystem and the /var/lib/immich bind mount are not mounted,
-      no swapfile is activated on it, btrfs autoScrub skips it, and every service that
-      reads or writes it is disabled. Intended for maintenance on the drive itself.
-    '';
+        When false: the filesystem and the /var/lib/immich bind mount are not mounted,
+        no swapfile is activated on it, btrfs autoScrub skips it, and every unit
+        registered in `services` and `timers` below is disabled. Intended for
+        maintenance on the drive itself.
+      '';
+    };
+
+    services = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = ''
+        Units that read or write /mnt/ssd0, declared by the modules that own them;
+        disabled along with the drive when `enable` is false.
+      '';
+    };
+
+    timers = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "Timers of the units in `services`, likewise disabled with the drive.";
+    };
   };
 
-  config = lib.mkIf (!cfg.enable) {
-    # --- services storing their data on ssd0 -----------------------------------
-    services.navidrome.enable = off; # MusicFolder = ssd0/music
-    services.syncthing.enable = off; # shares ssd0/notes
-    services.samba.enable = off; # shares ssd0/music_inbox (and /storage — see above)
-    services.immich.enable = off; # media root is the /var/lib/immich bind
+  config = {
+    # nofail on both mounts (the bind fails whenever ssd0 does): if the device
+    # doesn't probe — as on the 2026-08-05 cold boot — the box must come up with
+    # ssd0's services down rather than drop to an emergency shell, which on a
+    # headless machine means walking to it.
+    fileSystems = lib.mkIf cfg.enable {
+      ${folders.mounts.ssd0} = {
+        device = "/dev/disk/by-uuid/68847514-728b-451c-8145-b2eaa1871e8d";
+        fsType = "btrfs";
+        options = [
+          "compress=zstd"
+          "noatime"
+          "discard=async"
+          "nofail"
+          "x-systemd.device-timeout=30s"
+        ];
+      };
 
-    # --- hand-rolled units ------------------------------------------------------
-    # These services either read/write ssd0 directly or would pull in units
-    # that do. The worker list is derived from the module option so changing
-    # redline.audiomuse.workerCount cannot leave an ungated worker behind.
-    systemd.services =
-      lib.genAttrs
-        (
-          [
-            "ananke"
-            "podman-network-audiomuse"
-            "podman-audiomuse"
-            "podman-audiomuse-postgres"
-            "podman-audiomuse-redis"
-            "navidrome-audiomuse-user"
-            "navidrome-audiomuse-plugin"
-            "audiomuse-pgdump"
-            "minecraft-server"
-            "fivem-server"
-            "paxboard"
-            "paxcord"
-            "backup-sync"
-            "icloud-sync"
-            "immich-stacker"
-          ]
-          ++ map (i: "podman-audiomuse-worker-${toString i}") (
-            lib.range 1 config.redline.audiomuse.workerCount
-          )
-        )
-        (_: {
-          enable = off;
-        });
+      # The bind's source lives inside ssd0, so it must be absent together with
+      # the mount: a bind left behind pins the filesystem and blocks unmounting it.
+      "/var/lib/immich" = {
+        device = folders.immich;
+        fsType = "none";
+        options = [
+          "bind"
+          "nofail"
+        ];
+      };
+    };
 
-    # --- timers + their units ---------------------------------------------------
-    # backup-sync reads ssd0 as its source; running it against a missing source would
-    # do nothing useful, and its rsync has no --delete so it cannot damage the
-    # destination, but there is no reason to let it fire.
-    systemd.timers =
-      lib.genAttrs
-        [
-          "audiomuse-pgdump"
-          "backup-sync"
-          "icloud-sync"
-          "immich-stacker"
-        ]
-        (_: {
-          enable = off;
-        });
+    # Swap lives on ssd0, so it goes away with it. This is not optional tidiness: an
+    # active swapfile pins the filesystem, and `swapoff` on an already-read-only btrfs
+    # fails with EROFS — which is exactly how the 2026-08-01 teardown got stuck.
+    swapDevices = lib.optionals cfg.enable [
+      {
+        device = "${folders.mounts.ssd0}/swapfile";
+        size = 64 * 1024; # 64 GB
+      }
+    ];
+
+    # Auto-scrub btrfs weekly.
+    #
+    # This works — it caught the 2026-08-01 corruption a full week early, on Jul 27
+    # (`Error summary: csum=9`, unit exited 3 and went to `failed`). Nobody was told,
+    # so the warning was lost. The detection was never the problem; the alerting was.
+    # That gap is now covered by services/unit-alerts.nix, which hooks OnFailure= on
+    # this unit and shows any failed unit at login.
+    services.btrfs.autoScrub = {
+      inherit (cfg) enable;
+      interval = "weekly";
+      fileSystems = lib.optionals cfg.enable [ folders.mounts.ssd0 ];
+    };
+
+    # The scrub unit only exists when the drive does; watch it only then.
+    redline.unitAlerts.units = lib.optionals cfg.enable [ "btrfs-scrub-mnt-ssd0" ];
 
     # restic (services.restic.backups.external) is intentionally left alone: it backs
     # up /storage/backup to the external drive and never touches ssd0. With the drive
     # out of the picture that is exactly the backup you still want running.
+    systemd.services = lib.mkIf (!cfg.enable) (
+      lib.genAttrs cfg.services (_: {
+        enable = off;
+      })
+    );
+    systemd.timers = lib.mkIf (!cfg.enable) (
+      lib.genAttrs cfg.timers (_: {
+        enable = off;
+      })
+    );
   };
 }

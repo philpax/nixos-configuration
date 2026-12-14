@@ -8,6 +8,8 @@
 let
   folders = import ../folders.nix;
   audiomuseSecrets = import ../secrets/audiomuse.nix;
+  waitForHttp = import ../lib/wait-for-http.nix { inherit pkgs; };
+  navidromePort = config.services.navidrome.settings.Port;
 
   # Mirror of the invocation the navidrome module's ExecStart uses: same binary,
   # and an identically-generated settings file (same generator, name and content
@@ -25,21 +27,7 @@ let
   # DB being migrated — and the CLI subcommands below open the same SQLite DB
   # but never run migrations themselves. Poll the HTTP endpoint: navidrome only
   # binds the port after db.Init() completes, so "port answers" ⇒ "DB ready".
-  # Same lesson as the immich-stacker readiness poll in immich.nix.
-  waitForNavidrome = ''
-    echo "Waiting for navidrome at 127.0.0.1:4533 ..."
-    i=0
-    until ${pkgs.curl}/bin/curl -fsS --max-time 5 \
-        "http://127.0.0.1:4533/ping" >/dev/null 2>&1; do
-      i=$((i + 1))
-      if [ "$i" -ge 60 ]; then
-        echo "ERROR: navidrome did not become ready within 60s"
-        exit 1
-      fi
-      ${pkgs.coreutils}/bin/sleep 1
-    done
-    echo "navidrome is up (waited ''${i}s)"
-  '';
+  waitForNavidrome = waitForHttp "http://127.0.0.1:${toString navidromePort}/ping" "navidrome";
 
   # `navidrome user create` only accepts the password via an interactive
   # terminal prompt (term.ReadPassword on stdin — no flag, no env var, and a
@@ -86,10 +74,8 @@ let
 
   # Desired plugin config, stamped so we can tell when a navidrome restart is
   # actually needed (see below).
-  # 8800 = the host port audiomuse.nix publishes the flask container on
-  # (container-internal 8000 is taken on the host by python -m http.server).
   pluginConfig = builtins.toJSON {
-    apiUrl = "http://127.0.0.1:8800";
+    apiUrl = "http://127.0.0.1:${toString config.redline.audiomuse.port}";
     inherit (audiomuseSecrets) apiToken;
   };
   # Track the wrapped package rather than the plugin attr: the latter's
@@ -136,7 +122,8 @@ let
 in
 {
   services.navidrome = {
-    enable = true;
+    # MusicFolder is on ssd0; the kill switch takes the server down with it.
+    enable = config.redline.ssd0.enable;
     package = pkgs.navidrome;
     withPlugins = p: [ p.audiomuseai ];
     settings = {
@@ -167,8 +154,7 @@ in
   # re-runs them when their definition changes (a plain dead oneshot is
   # skipped on activation and would only re-run at boot). They are ordered
   # against each other purely to serialize their writes to navidrome's SQLite
-  # DB. Gated in ssd0.nix alongside navidrome itself — their Wants= would
-  # otherwise pull the disabled service back in.
+  # DB.
   systemd.services.navidrome-audiomuse-user = {
     description = "Ensure the audiomuse Navidrome user exists";
     after = [ "navidrome.service" ];
@@ -212,5 +198,11 @@ in
     };
   };
 
-  networking.firewall.allowedTCPPorts = [ 4533 ];
+  # Their Wants= would otherwise pull navidrome back in.
+  redline.ssd0.services = [
+    "navidrome-audiomuse-user"
+    "navidrome-audiomuse-plugin"
+  ];
+
+  networking.firewall.allowedTCPPorts = [ navidromePort ];
 }

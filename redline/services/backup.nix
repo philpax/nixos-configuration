@@ -272,56 +272,26 @@ in
     };
   };
 
+  # backup-sync reads ssd0 as its source: running it against a missing source would
+  # do nothing useful, and its rsync has no --delete so it cannot damage the
+  # destination, but there is no reason to let it fire.
+  redline.ssd0 = {
+    services = [ "backup-sync" ];
+    timers = [ "backup-sync" ];
+  };
+
+  redline.unitAlerts.units = [ "backup-sync" ];
+
+  redline.manualJobs.backup-sync.title = "Backup Sync";
+
   environment.systemPackages = [
     pkgs.fuse # For restic mount
-    (pkgs.writeShellScriptBin "backup-sync" ''
-      if [ "$(id -u)" -ne 0 ]; then
-          echo "This command requires root privileges. Use: sudo backup-sync"
-          exit 1
-      fi
-
-      echo "Starting manual backup sync..."
-      systemctl start backup-sync.service --no-block
-      echo "Backup sync started. Check status and progress with:"
-      echo "  backup-sync-status"
-    '')
-
-    (pkgs.writeShellScriptBin "backup-sync-status" ''
-      echo "=== Backup Sync Status ==="
-      echo
-
-      if systemctl is-active --quiet backup-sync.service; then
-          echo "🔄 Service is currently RUNNING"
-      elif systemctl is-failed --quiet backup-sync.service; then
-          echo "❌ Service FAILED on last run"
-      else
-          echo "⭕ Service is not running"
-      fi
-      echo
-
-      echo "Timer status:"
-      systemctl status backup-sync.timer --no-pager -l --lines=3
-      echo
-
-      echo "Next scheduled run:"
-      systemctl list-timers backup-sync.timer --no-pager
-      echo
-
-      echo "Recent log entries (last 20 lines):"
-      journalctl -u backup-sync.service -n 20 --no-pager
-      echo
-
-      echo "For live monitoring during backup:"
-      echo "  journalctl -fu backup-sync.service"
-    '')
   ];
 
   # Only need to ensure run directory exists for lock file
   systemd.tmpfiles.rules = [
     "d /var/run 0755 root root -"
   ];
-
-  systemd.timers.backup-sync.enable = true;
 
   # Restic backup for storage/backup -> external drive
   services.restic.backups.external = {

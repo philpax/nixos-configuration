@@ -23,9 +23,6 @@ let
   aiRuntimeUnit = "user@${toString config.users.users.ai.uid}.service";
 
   image = "ghcr.io/neptunehub/audiomuse-ai:3.1.1-nvidia";
-  # Host port; the container listens on 8000, but that's taken on the host by
-  # the ad-hoc `python -m http.server` allowance in configuration.nix.
-  port = 8800;
 
   pgEnv = {
     POSTGRES_USER = "audiomuse";
@@ -48,7 +45,7 @@ let
     # (music_servers needs the web UI or a postgres wipe instead.)
     # host.containers.internal resolves via the --add-host mapping below.
     MEDIASERVER_TYPE = "navidrome";
-    NAVIDROME_URL = "http://host.containers.internal:4533";
+    NAVIDROME_URL = "http://host.containers.internal:${toString config.services.navidrome.settings.Port}";
     NAVIDROME_USER = "audiomuse";
     NAVIDROME_PASSWORD = secrets.navidromePassword;
     # All three must be set to disable AudioMuse's unauthenticated "legacy
@@ -80,7 +77,7 @@ let
     # Slot 2: the whisper-lyrics GPU transcription sidecar (see
     # services/whisper-lyrics.nix). The long timeout absorbs queueing when
     # several workers hit it at once.
-    LYRICS_API_2_URL_TEMPLATE = "http://host.containers.internal:8801/lyrics";
+    LYRICS_API_2_URL_TEMPLATE = "http://host.containers.internal:${toString config.redline.whisperLyrics.port}/lyrics";
     LYRICS_API_2_ARTIST_PARAM = "artist";
     LYRICS_API_2_TITLE_PARAM = "title";
     LYRICS_API_2_LYRICS_FIELD = "lyrics";
@@ -96,13 +93,20 @@ let
     "--userns=keep-id"
   ];
 
-  workerCount = config.redline.audiomuse.workerCount;
-  # One container (and unit) per worker. A pooled 2-container design (N rq
+  # Each worker container runs one RQ worker pair (fixed by the image's
+  # supervisord), so parallelism = container count; upstream scales the same
+  # way via Helm replicas. A pooled 2-container design (N rq
   # workers sharing a container via a custom launcher) was tried on
   # 2026-08-05 and abandoned: CUDA-EP work-horses segfault en masse when
   # multiple workers share a container's namespaces, at densities that are
   # rock-solid as separate containers — even with private TEMP_DIR/
   # PLUGINS_DIR per process and 8g /dev/shm. Root cause never isolated.
+  #
+  # 4 CUDA-EP processes per GPU is the only density that has never
+  # crashed: 6+/GPU segfaults in onnxruntime CUDA session creation
+  # (2026-08-05, likely concurrent cudnn EXHAUSTIVE autotune — hardcoded
+  # upstream). Raise at your peril.
+  workerCount = 8;
   workerIds = lib.range 1 workerCount;
   workerName = i: "audiomuse-worker-${toString i}";
   workerGpu = i: lib.mod i 2;
@@ -115,18 +119,15 @@ let
   ++ map workerName workerIds;
 in
 {
-  # Each worker container runs one RQ worker pair (fixed by the image's
-  # supervisord), so parallelism = container count; upstream scales the same
-  # way via Helm replicas. Exposed as an option so ssd0.nix can gate the
-  # generated units without hardcoding the count.
-  options.redline.audiomuse.workerCount = lib.mkOption {
-    type = lib.types.ints.positive;
-    # 4 CUDA-EP processes per GPU is the only density that has never
-    # crashed: 6+/GPU segfaults in onnxruntime CUDA session creation
-    # (2026-08-05, likely concurrent cudnn EXHAUSTIVE autotune — hardcoded
-    # upstream). Raise at your peril.
-    default = 8;
-    description = "Total AudioMuse-AI analysis worker processes, split across the two worker containers.";
+  options.redline.audiomuse.port = lib.mkOption {
+    type = lib.types.port;
+    default = 8800;
+    readOnly = true;
+    description = ''
+      Host port the AudioMuse-AI Flask container is published on. The container
+      itself listens on 8000, which is taken on the host by the ad-hoc
+      `python -m http.server` allowance in configuration.nix.
+    '';
   };
 
   config = {
@@ -164,7 +165,7 @@ in
         # is what stands between it and the network. Rootless Podman publishes
         # this port directly, so it is explicitly allowed below in the host
         # firewall.
-        ports = [ "${toString port}:8000" ];
+        ports = [ "${toString config.redline.audiomuse.port}:8000" ];
         volumes = [
           "${folders.audiomuse}/temp-flask:/app/temp_audio:U"
           "${folders.audiomuse}/plugins-flask:/app/plugin/installed:U"
@@ -352,6 +353,21 @@ in
     };
 
     # Rootless Podman publishes this port without Docker's firewall DNAT path.
-    networking.firewall.allowedTCPPorts = [ port ];
+    networking.firewall.allowedTCPPorts = [ config.redline.audiomuse.port ];
+
+    # Every AudioMuse container and unit reads or writes ${folders.audiomuse}
+    # on ssd0. The pgdump lands on the ZFS pool, but it needs the postgres
+    # container, so it goes down with the drive too.
+    redline.ssd0 = {
+      services = [
+        "podman-network-audiomuse"
+        "podman-audiomuse"
+        "podman-audiomuse-postgres"
+        "podman-audiomuse-redis"
+        "audiomuse-pgdump"
+      ]
+      ++ map (i: "podman-${workerName i}") workerIds;
+      timers = [ "audiomuse-pgdump" ];
+    };
   };
 }

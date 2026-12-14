@@ -1,7 +1,6 @@
 {
   _class,
   config,
-  lib,
   pkgs,
   ...
 }:
@@ -19,8 +18,6 @@ in
   ++ import ../lib/modules.nix _class ./.;
 
   system.stateVersion = "24.11";
-
-  redline.ssd0.enable = true;
 
   boot.initrd.kernelModules = [
     "nvidia"
@@ -50,49 +47,16 @@ in
   boot.zfs.forceImportRoot = true;
   boot.zfs.extraPools = [ "storage" ];
 
-  # ssd0 and the immich bind that sits on it are gated by redline.ssd0.enable — see
-  # ssd0.nix. Both must be absent together: the bind's source lives inside ssd0, and a
-  # swapfile or bind mount left behind pins the filesystem and blocks unmounting it.
-  fileSystems = lib.mkMerge [
-    {
-      ${folders.backups.external} = {
-        device = "/dev/disk/by-uuid/9EB67FDDB67FB47D";
-        fsType = "ntfs";
-        options = [
-          "defaults"
-          "nofail"
-          "x-systemd.automount"
-          "noauto"
-        ];
-      };
-    }
-    (lib.mkIf config.redline.ssd0.enable {
-      # nofail on both mounts (the bind fails whenever ssd0 does): if the device
-      # doesn't probe — as on the 2026-08-05 cold boot — the box must come up with
-      # ssd0's services down rather than drop to an emergency shell, which on a
-      # headless machine means walking to it.
-      ${folders.mounts.ssd0} = {
-        device = "/dev/disk/by-uuid/68847514-728b-451c-8145-b2eaa1871e8d";
-        fsType = "btrfs";
-        options = [
-          "compress=zstd"
-          "noatime"
-          "discard=async"
-          "nofail"
-          "x-systemd.device-timeout=30s"
-        ];
-      };
-
-      "/var/lib/immich" = {
-        device = folders.immich;
-        fsType = "none";
-        options = [
-          "bind"
-          "nofail"
-        ];
-      };
-    })
-  ];
+  fileSystems.${folders.backups.external} = {
+    device = "/dev/disk/by-uuid/9EB67FDDB67FB47D";
+    fsType = "ntfs";
+    options = [
+      "defaults"
+      "nofail"
+      "x-systemd.automount"
+      "noauto"
+    ];
+  };
 
   # Auto-scrub monthly
   services.zfs.autoScrub.enable = true;
@@ -106,20 +70,6 @@ in
     monthly = 12;
   };
 
-  # Auto-scrub btrfs weekly.
-  #
-  # This works — it caught the 2026-08-01 corruption a full week early, on Jul 27
-  # (`Error summary: csum=9`, unit exited 3 and went to `failed`). Nobody was told,
-  # so the warning was lost. The detection was never the problem; the alerting was.
-  # That gap is now covered by services/unit-alerts.nix, which hooks OnFailure= on
-  # this unit and shows any failed unit at login.
-  services.btrfs.autoScrub = {
-    enable = config.redline.ssd0.enable;
-    interval = "weekly";
-    fileSystems = lib.optionals config.redline.ssd0.enable [ "/mnt/ssd0" ];
-  };
-
-  # Use powersave governor for quieter operation
   # schedutil scales with load: idles low but boosts to 3.8-4.5 GHz under
   # inference. The previous "powersave" + acpi-cpufreq pinned all cores to
   # the 2.2 GHz floor, costing ~40% CPU throughput on hybrid LLM serving
@@ -160,16 +110,6 @@ in
   };
   # wait-online breaks rebuilds: https://github.com/NixOS/nixpkgs/issues/180175
   systemd.services.NetworkManager-wait-online.enable = false;
-
-  # Swap lives on ssd0, so it goes away with it. This is not optional tidiness: an
-  # active swapfile pins the filesystem, and `swapoff` on an already-read-only btrfs
-  # fails with EROFS — which is exactly how the 2026-08-01 teardown got stuck.
-  swapDevices = lib.optionals config.redline.ssd0.enable [
-    {
-      device = "/mnt/ssd0/swapfile";
-      size = 64 * 1024; # 64 GB
-    }
-  ];
 
   security.rtkit.enable = true;
   security.sudo.extraConfig = ''

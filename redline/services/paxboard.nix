@@ -59,4 +59,7 @@ in
   };
 
   networking.firewall.allowedTCPPorts = [ 1729 ];
+
+  # Board data lives on ssd0.
+  redline.ssd0.services = [ "paxboard" ];
 }

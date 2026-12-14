@@ -20,4 +20,7 @@ in
       Environment = [ "RUST_BACKTRACE=1" ];
     };
   };
+
+  # Binary and working directory live on ssd0.
+  redline.ssd0.services = [ "paxcord" ];
 }

@@ -344,4 +344,7 @@ in
 
   networking.firewall.allowedTCPPorts = [ port ];
   networking.firewall.allowedUDPPorts = [ port ];
+
+  # Server data lives on ssd0.
+  redline.ssd0.services = [ "fivem-server" ];
 }

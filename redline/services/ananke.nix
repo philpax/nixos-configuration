@@ -299,6 +299,9 @@ in
 
     ai.comfyui.directory = folders.ai.comfyui;
 
+    # Models and engines are read from ssd0.
+    redline.ssd0.services = [ "ananke" ];
+
     services.ananke = {
       user = "ai";
       settings = {
