@@ -41,7 +41,7 @@ in
   services.moonshine = {
     enable = true;
     user = config.mainUser;
-    uid = 1000;
+    inherit (config.users.users.${config.mainUser}) uid;
     openFirewall = true;
   };
 

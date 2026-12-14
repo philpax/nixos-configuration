@@ -37,7 +37,11 @@ in
   };
 
   config = lib.mkIf (builtins.elem "nvidia" config.services.xserver.videoDrivers) {
+    hardware.graphics.enable = true;
     hardware.nvidia-container-toolkit.enable = true;
+    # Blackwell cards need the open modules, and the shared patches apply to them.
+    hardware.nvidia.open = true;
+    hardware.nvidia.modesetting.enable = lib.mkDefault true;
     hardware.nvidia.package = base // {
       open = base.open.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ kernel7_2Patch ++ kernel7_2StrncpyPatch ++ cfg.extraOpenPatches;

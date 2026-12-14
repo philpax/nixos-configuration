@@ -22,10 +22,6 @@ in
 
   redline.ssd0.enable = true;
 
-  # TEMPORARY: disable auto-upgrades to avoid restarting services during
-  # long-running workloads.
-  system.autoUpgrade.enable = lib.mkForce false;
-
   boot.initrd.kernelModules = [
     "nvidia"
   ];
@@ -47,8 +43,6 @@ in
     "acpi_enforce_resources=lax"
   ];
 
-  boot.loader.systemd-boot.enable = true;
-  boot.loader.efi.canTouchEfiVariables = true;
   boot.supportedFilesystems = [
     "ntfs"
     "zfs"
@@ -132,9 +126,7 @@ in
   # (discovered tuning GLM-5.2, 2026-07-21).
   powerManagement.cpuFreqGovernor = "schedutil";
 
-  hardware.graphics.enable = true;
   hardware.graphics.enable32Bit = true;
-  hardware.nvidia.open = true;
   hardware.nvidia.modesetting.enable = false;
 
   # Both GPUs are RTX 3090s (sm_86). nixpkgs builds its own CUDA packages for them too.
@@ -142,11 +134,6 @@ in
   nixpkgs.config = { inherit (config.ai) cudaCapabilities; };
   services.xserver.videoDrivers = [ "nvidia" ];
 
-  # Podman owns the declarative workloads on this host.
-  virtualisation.podman = {
-    enable = true;
-    defaultNetwork.settings.dns_enabled = true;
-  };
   virtualisation.libvirtd = {
     enable = true;
     qemu = {
@@ -155,6 +142,7 @@ in
     };
   };
   virtualisation.spiceUSBRedirection.enable = true;
+  users.users.${config.mainUser}.extraGroups = [ "libvirtd" ];
 
   networking = {
     hostName = "redline";

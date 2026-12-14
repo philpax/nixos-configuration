@@ -1,4 +1,4 @@
-_:
+{ config, ... }:
 
 let
   src = import ./lib/books-source.nix;
@@ -10,8 +10,8 @@ in
     options = [
       "guest"
       "ro"
-      "uid=1000"
-      "gid=100"
+      "uid=${toString config.users.users.${config.mainUser}.uid}"
+      "gid=${toString config.users.groups.users.gid}"
       "iocharset=utf8"
       "vers=3.0"
       "noauto"

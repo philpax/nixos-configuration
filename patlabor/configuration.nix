@@ -24,10 +24,7 @@
 
   # Bus IDs from /sys/bus/pci/devices.
   services.xserver.videoDrivers = [ "nvidia" ];
-  hardware.graphics.enable = true;
   hardware.nvidia = {
-    open = true; # required for Blackwell
-    modesetting.enable = true;
     powerManagement.enable = true;
     powerManagement.finegrained = true;
     dynamicBoost.enable = true;
@@ -95,6 +92,9 @@
       size = 32 * 1024; # 32 GB, sized for hibernation
     }
   ];
+  # Leave system.autoUpgrade off here. A kernel upgrade while running makes the next boot unable to
+  # resume a hibernation image that the running kernel wrote, and the session is lost.
+  #
   # Offset from `btrfs inspect-internal map-swapfile -r /swapfile`; redo if the file is recreated.
   boot.resumeDevice = "/dev/mapper/luks-134c8196-65af-47c0-a9aa-1f6d940119e5";
   # The OLED is only dimmable over DP AUX. The panel advertises both AUX
@@ -110,16 +110,6 @@
   };
   systemd.sleep.settings.Sleep.HibernateDelaySec = "2h";
 
-  # A nightly upgrade that changes the kernel makes the next boot's default entry
-  # unable to resume a hibernation image written by the running kernel, and the
-  # session is lost. Upgrade manually with deploy.sh instead.
-  system.autoUpgrade.enable = false;
-
-  # Podman is the native engine here; Docker comes from the shared dev module.
-  virtualisation.podman = {
-    enable = true;
-    defaultNetwork.settings.dns_enabled = true;
-  };
-  # Root-equivalent; see the note on extraGroups in ../common/all/configuration.nix.
+  # Root-equivalent; see the note on extraGroups in ../common/all/nixos/base.nix.
   users.users.${config.mainUser}.extraGroups = [ "docker" ];
 }

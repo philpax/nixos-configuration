@@ -8,7 +8,6 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 
@@ -16,6 +15,7 @@ let
   # Built from upstream's flake, tracking the v0.21.2 release tag; bump `rev`
   # to update (git+https only resolves commits, not tag names).
   paseo = builtins.getFlake "git+https://github.com/getpaseo/paseo?rev=7e4d6e2d9e2320bdd338eb42cffa621b4f1844d8";
+  user = config.users.users.${config.mainUser};
 in
 {
   imports = [ paseo.nixosModules.paseo ];
@@ -31,6 +31,9 @@ in
     # clients (CLI, SSH transport) keep working.
     listenAddress = "0.0.0.0";
     openFirewall = false;
+
+    # The user's agent (programs.ssh.startAgent), for signing commits and pushing over SSH.
+    environment.SSH_AUTH_SOCK = "/run/user/${toString user.uid}/ssh-agent";
 
     # Direct connections only; no app.paseo.sh relay.
     relay.enable = false;
@@ -56,25 +59,11 @@ in
       # ~/.local/bin, which is not in the daemon's systemd PATH, so point the
       # bundled provider at the symlink it maintains across updates.
       agents.providers.claude.command = [
-        "${config.users.users.${config.mainUser}.home}/.local/bin/claude"
+        "${user.home}/.local/bin/claude"
       ];
       features.webUi.enabled = true;
     };
   };
-
-  # The user's ssh-agent (programs.ssh.startAgent) listens at
-  # /run/user/<uid>/ssh-agent, but the uid is only assigned at activation
-  # time, so the socket path cannot be rendered into the unit environment
-  # declaratively. Wrap ExecStart to point agent processes at it for signing
-  # commits and SSH pushes. Mirrors the upstream command, including the
-  # --no-relay flag. Only reachable while the user's session is up.
-  systemd.services.paseo.serviceConfig.ExecStart = lib.mkForce (
-    pkgs.writeShellScript "paseo-server-with-agent" ''
-      export SSH_AUTH_SOCK="/run/user/$(id -u)/ssh-agent"
-      exec ${config.services.paseo.package}/bin/paseo-server \
-        ${lib.optionalString (!config.services.paseo.relay.enable) "--no-relay"}
-    ''
-  );
 
   # Only the tailnet may reach the daemon port; the default firewall policy
   # drops inbound 6767 on every other interface.

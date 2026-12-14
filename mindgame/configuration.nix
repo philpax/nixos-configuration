@@ -26,9 +26,6 @@
   networking.hostName = "mindgame";
   philpax.syncthing.device = "mindgame-nixos";
 
-  # Upgrade manually with deploy.sh rather than nightly.
-  system.autoUpgrade.enable = false;
-
   # Give plenty of time at the boot menu to pick Windows.
   boot.loader.timeout = 60;
   # Push our main NixOS instance to the bottom, so that Windows is next to it.
@@ -46,7 +43,6 @@
   ];
 
   services.xserver.videoDrivers = [ "nvidia" ];
-  hardware.nvidia.open = true;
 
   # Restrict the SDDM greeter to the MSI ultrawide — the Dell portrait's
   # hotplug churn crashes the weston greeter. Connector names can change;
@@ -77,15 +73,6 @@
       '';
     in
     "${pkgs.weston}/bin/weston --shell=kiosk -c ${greeterIni}";
-  # hardware.nvidia.package: ../common/all/nixos/nvidia.nix, plus the ./nixos/nvidia-bsb-dsc.nix patches.
-  hardware.graphics.enable = true;
-  hardware.nvidia.modesetting.enable = true;
-
-  # Podman is the native engine here; Docker comes from the shared dev module.
-  virtualisation.podman = {
-    enable = true;
-    defaultNetwork.settings.dns_enabled = true;
-  };
 
   # RTX 5090 (Blackwell, sm_120).
   ai.cudaCapabilities = [ "12.0" ];
