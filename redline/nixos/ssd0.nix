@@ -25,6 +25,7 @@ let
   cfg = config.redline.ssd0;
   off = lib.mkForce false;
   folders = import ../folders.nix;
+  unitsLib = import ../lib/units.nix;
 in
 {
   options.redline.ssd0 = {
@@ -110,8 +111,20 @@ in
       fileSystems = lib.optionals cfg.enable [ folders.mounts.ssd0 ];
     };
 
-    # The scrub unit only exists when the drive does; watch it only then.
-    redline.unitAlerts.units = lib.optionals cfg.enable [ "btrfs-scrub-mnt-ssd0" ];
+    # nixpkgs' template, which it instantiates for each scrubbed filesystem. It only exists when the
+    # drive does.
+    redline.unitAlerts.units = lib.optionals cfg.enable [ "btrfs-scrub@" ];
+
+    # Registering a name nothing defines would leave the real unit running on the drive.
+    assertions =
+      map (unit: {
+        assertion = unitsLib.isDefined config.systemd.services unit;
+        message = "redline.ssd0.services: nothing defines ${unit}.service";
+      }) cfg.services
+      ++ map (unit: {
+        assertion = config.systemd.timers ? ${unit} && config.systemd.timers.${unit}.timerConfig != { };
+        message = "redline.ssd0.timers: nothing defines ${unit}.timer";
+      }) cfg.timers;
 
     # restic (services.restic.backups.external) is intentionally left alone: it backs
     # up /storage/backup to the external drive and never touches ssd0. With the drive

@@ -15,9 +15,8 @@ update_ai = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(update_ai)
 
 
-# A representative slice of `nix eval` output: one mindgame model (thinking) and
-# the two redline models (no_reasoning, no max_output_tokens). Fields match the
-# shape produced by anankeLib.mkClientModel.
+# Invented models in the shape of `config.ai.ananke.clientModels`. The redline ones do not reason
+# and set no max_output_tokens.
 def _providers():
     return [
         (

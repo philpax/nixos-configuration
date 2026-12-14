@@ -49,11 +49,7 @@ def is_frame(tree: Path, host: str) -> bool:
 
 
 def hosts(tree: Path) -> list[str]:
-    return sorted(
-        path.parent.name
-        for path in tree.glob("*/configuration.nix")
-        if not path.parent.name.startswith("common")
-    )
+    return sorted(path.parent.name for path in tree.glob("*/configuration.nix"))
 
 
 def export(destination: Path, revision: str | None, *, stub_hardware: bool) -> Path:

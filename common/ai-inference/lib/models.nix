@@ -81,9 +81,6 @@ rec {
       ) flags
     );
 
-  # Pledges for `devices.placement_override`, one per GPU.
-  gpuPledges = lib.zipListsWith (gpu: lib.nameValuePair "gpu:${toString gpu}");
-
   # A service whose process Ananke runs as `command`. The reservation in `devices` is fixed, so
   # `reserveGb` only has to be no smaller.
   mkCommandService =
@@ -149,7 +146,9 @@ rec {
       description = name;
       devices = {
         placement = "gpu-only";
-        placement_override = lib.listToAttrs (gpuPledges gpus pledges);
+        placement_override = lib.listToAttrs (
+          lib.zipListsWith (gpu: lib.nameValuePair "gpu:${toString gpu}") gpus pledges
+        );
       };
       reserveGb = (lib.foldl' builtins.add 0 pledges + 1023) / 1024;
     }

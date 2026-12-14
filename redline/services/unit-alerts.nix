@@ -60,6 +60,11 @@ in
   };
 
   config = {
+    assertions = map (unit: {
+      assertion = (import ../lib/units.nix).isDefined config.systemd.services unit;
+      message = "redline.unitAlerts.units: nothing defines ${unit}.service, so its failures would go unreported";
+    }) config.redline.unitAlerts.units;
+
     systemd.services = {
       "unit-alert@" = {
         description = "Report that %i failed";

@@ -23,3 +23,7 @@ jobs:
         run: echo "NIX_PATH=nixpkgs=channel:nixos-$(cat nixos-version)" >> "$GITHUB_ENV"
       - run: ./lint-nix.sh
       - run: uv run tests/check-hosts.py
+      - name: Check the generated client configs against the model rosters
+        run: |
+          sudo install -D -m 644 tests/nix/stubs/hardware-configuration.nix /etc/nixos/hardware-configuration.nix
+          uv run update-ai.py --check

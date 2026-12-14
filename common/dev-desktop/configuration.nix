@@ -1,5 +1,5 @@
-# Applications for the niri desktop and Frame's Desktop Mode. The niri session itself (compositor,
-# panels, portals, helpers) is in nixos/, because Frame runs its own nested one.
+# Applications for the niri desktop and Frame's Desktop Mode. The niri session itself is in nixos/,
+# because Frame nests its own; both use the panels in programs/ and packages/session.nix.
 {
   _class,
   lib,

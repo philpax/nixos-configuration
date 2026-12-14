@@ -51,7 +51,7 @@ Each machine and each shared layer under `common/` has the same structure:
 
 Frame imports the same layers as the NixOS machines. system-manager is not NixOS, so it skips their `nixos/` directories. `frame/steamos.nix` implements the NixOS options that the remaining modules use; anything it does not declare fails Frame's evaluation rather than being ignored. Put a setting in `nixos/` only when Frame cannot use it. Frame builds against root's `nixos` and `system-manager` channels, set to the same release.
 
-A machine gets the dotfiles of the layers whose `configuration.nix` it imports, and its own override them. Nix resolves `/etc/nixos/configuration.nix` back into the checkout, so it is the only link there. A machine with a `sync.json`, such as Frame, is not NixOS: only its home is synced, without the paths the file excludes.
+A machine gets the dotfiles of the layers it imports, and its own override them. Sync finds those imports by their text, so write them as `../common/<layer>/configuration.nix`. Nix resolves `/etc/nixos/configuration.nix` back into the checkout, so it is the only link there. A machine with a `sync.json`, such as Frame, is not NixOS: only its home is synced, without the paths the file excludes.
 
 Modules must use `config.mainUser` and `config.users.users.${config.mainUser}.home` rather than hardcoded user names or home paths.
 

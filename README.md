@@ -7,9 +7,9 @@ Personal machine configurations with shared packages and dotfiles.
 sudo nixos-rebuild switch
 ```
 
-The [Steam Frame target](frame/README.md) uses `./sync.sh frame` without a NixOS rebuild. It installs or updates a home-backed CLI environment and confirms dotfile and shell integration.
+The [Steam Frame](frame/README.md) runs SteamOS, so `frame/rebuild.sh switch` takes the place of `nixos-rebuild`.
 
-`--dry-run` previews changes without writes. Sync preserves unowned or modified files. NixOS `--force` backs up non-directory conflicts; Frame deployment rejects it.
+`./sync.sh <machine> --dry-run` previews changes without writes. Sync preserves files it does not own or that were modified; `--force` backs up the conflicting ones first.
 
 ## Scripts
 

@@ -31,47 +31,39 @@ in
 
   security.polkit.enable = true;
 
-  environment.systemPackages = with pkgs; [
-    glib # provides gsettings
-    gsettings-desktop-schemas # provides org.gnome.desktop.interface schema
-    nwg-look # GTK theme/icon/cursor/font configuration
-    mako
-    fuzzel # dmenu backend for audio-action.sh / window-action.sh
-    anyrun # Mod+D launcher; rink plugin gives live arithmetic and unit conversion
-    polkit_gnome
-    swaylock
-    swayidle
-    pavucontrol
-    brightnessctl
-    playerctl
-    nautilus
-    ffmpegthumbnailer # video thumbnails/previews in nautilus
-    file-roller
-    networkmanagerapplet
-    xwayland-satellite
-    volantes-cursors
-    swaybg
-    sunsetr
-    gvfs
-    samba
-    wsdd
-    wl-clipboard
-    wf-recorder
-    gpu-screen-recorder
-    slurp
-    libnotify
-    art
+  environment.systemPackages =
+    import ../packages/session.nix { inherit pkgs; }
+    ++ (with pkgs; [
+      glib # provides gsettings
+      gsettings-desktop-schemas # provides org.gnome.desktop.interface schema
+      nwg-look # GTK theme/icon/cursor/font configuration
+      anyrun # Mod+D launcher; rink plugin gives live arithmetic and unit conversion
+      polkit_gnome
+      swaylock
+      swayidle
+      nautilus
+      ffmpegthumbnailer # video thumbnails/previews in nautilus
+      file-roller
+      xwayland-satellite
+      sunsetr
+      gvfs
+      samba
+      wsdd
+      wf-recorder
+      gpu-screen-recorder
+      slurp
+      art
 
-    # Wine (Full variant includes wine-mono)
-    wineWow64Packages.stableFull
-    winetricks
-    umu-launcher # run arbitrary Windows apps/installers under Proton (umu-run)
+      # Wine (Full variant includes wine-mono)
+      wineWow64Packages.stableFull
+      winetricks
+      umu-launcher # run arbitrary Windows apps/installers under Proton (umu-run)
 
-    quickemu
-    quickgui
+      quickemu
+      quickgui
 
-    appimage-run
-  ];
+      appimage-run
+    ]);
 
   systemd.user.services.polkit-gnome-authentication-agent-1 = {
     description = "polkit-gnome-authentication-agent-1";

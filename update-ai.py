@@ -2,10 +2,8 @@
 """Regenerate makima and Polytoken provider configs from the ananke Nix configs.
 
 The ananke service definitions are the source of truth for which models are
-served and at what context length. Each machine's ananke module exposes
-``config.ai.ananke.clientModels`` — the subset of models flagged for client
-exposure, with ``context_window`` and ``supports_vision`` derived from the
-runtime config (see ``anankeLib.mkClientModel``). This script evals that option
+served and at what context length. common/ai-inference exposes the ones meant for
+clients as ``config.ai.ananke.clientModels``. This script evals that option
 for each machine, then templates the two consumer config files in full so any
 manual drift surfaces as a diff on the next run.
 

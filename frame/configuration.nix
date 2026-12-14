@@ -8,7 +8,7 @@
 }:
 
 let
-  cursorPython = pkgs.python3.withPackages (python: [ (python.python-xlib or python.xlib) ]);
+  cursorPython = pkgs.python3.withPackages (python: [ python.python-xlib ]);
   gamescopeScroll = pkgs.writeShellScriptBin "gamescope" ''
     exec /usr/bin/gamescope --vr-scroll-speed 0.25 "$@"
   '';
@@ -72,7 +72,7 @@ in
     '';
   };
 
-  # Nightly upgrade, matching system.autoUpgrade on the NixOS machines: update
+  # Nightly upgrade, Frame's counterpart to NixOS's system.autoUpgrade: update
   # root's channels, then rebuild from the checkout. system-manager's own
   # system.autoUpgrade only supports flakes.
   systemd.services.frame-upgrade = {

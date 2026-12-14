@@ -6,26 +6,18 @@
   ...
 }:
 let
-  python = pkgs.python3.withPackages (python: [ (python.python-xlib or python.xlib) ]);
-  tools = with pkgs; [
-    niri
-    xwayland-satellite
-    fuzzel
-    mako
-    swaybg
-    volantes-cursors
-    wl-clipboard
-    playerctl
-    libnotify
-    jq
-    brightnessctl
-    pavucontrol
-    networkmanagerapplet
-    procps
-    lm_sensors
-    curl
-    duf
-  ];
+  python = pkgs.python3.withPackages (python: [ python.python-xlib ]);
+  tools =
+    import ../../common/dev-desktop/packages/session.nix { inherit pkgs; }
+    ++ (with pkgs; [
+      niri
+      xwayland-satellite
+      jq
+      procps
+      lm_sensors
+      curl
+      duf
+    ]);
   startup = pkgs.writeShellScript "frame-niri-startup" ''
     ${python}/bin/python3 ${../niri-host-cursor.py} &
     ${config.philpax.quickshell.package}/bin/qs -p ${../../common/dev-desktop/dotfiles/.config/quickshell} &
