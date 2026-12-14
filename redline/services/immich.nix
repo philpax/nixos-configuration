@@ -135,9 +135,19 @@ in
     };
   };
 
-  # The stacker's media live behind the /var/lib/immich bind on ssd0.
+  # systemd would otherwise create the media root on the root filesystem, and Immich
+  # would write to that.
+  systemd.services.immich-server = lib.mkIf config.services.immich.enable {
+    unitConfig.RequiresMountsFor = [ config.services.immich.mediaLocation ];
+  };
+
+  # The media live behind the /var/lib/immich bind on ssd0.
   redline.ssd0 = {
-    services = [ "immich-stacker" ];
+    services = [
+      "immich-stacker"
+    ]
+    # nixpkgs only defines it while Immich is enabled.
+    ++ lib.optional config.redline.ssd0.enable "immich-server";
     timers = [ "immich-stacker" ];
   };
 

@@ -45,6 +45,7 @@ in
   # Main comes from the shared topology, and lives on ssd0; the game folders are local.
   philpax.syncthing.device = lib.mkIf config.redline.ssd0.enable "redline";
   philpax.syncthing.folderPaths.Main = folders.notes;
+  redline.ssd0.services = lib.optional config.redline.ssd0.enable "syncthing";
   services.syncthing = {
     user = "syncthing";
     group = "syncthing";

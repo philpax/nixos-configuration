@@ -260,14 +260,6 @@ in
 
   users.groups.${fivemGroup} = { };
 
-  # ReadWritePaths below has to resolve before systemd sets up the unit's mount
-  # namespace, which happens before any ExecStartPre — including a `+` one — so
-  # the service can't create its own data directory. tmpfiles gets there first.
-  systemd.tmpfiles.rules = [
-    "d ${fivemDir} 0750 ${fivemUser} ${fivemGroup} -"
-    "d ${fivemDir}/cache 0750 ${fivemUser} ${fivemGroup} -"
-  ];
-
   systemd.services.fivem-server = {
     description = "FiveM (FXServer) sandbox server";
     wantedBy = [ "multi-user.target" ];
@@ -346,5 +338,14 @@ in
   networking.firewall.allowedUDPPorts = [ port ];
 
   # Server data lives on ssd0.
-  redline.ssd0.services = [ "fivem-server" ];
+  redline.ssd0 = {
+    services = [ "fivem-server" ];
+    # ReadWritePaths above has to resolve before systemd sets up the unit's mount
+    # namespace, which happens before any ExecStartPre — including a `+` one — so
+    # the service can't create its own data directory.
+    tmpfiles = [
+      "d ${fivemDir} 0750 ${fivemUser} ${fivemGroup} -"
+      "d ${fivemDir}/cache 0750 ${fivemUser} ${fivemGroup} -"
+    ];
+  };
 }

@@ -202,7 +202,9 @@ in
   redline.ssd0.services = [
     "navidrome-audiomuse-user"
     "navidrome-audiomuse-plugin"
-  ];
+  ]
+  # nixpkgs only defines it while Navidrome is enabled.
+  ++ lib.optional config.redline.ssd0.enable "navidrome";
 
   networking.firewall.allowedTCPPorts = [ navidromePort ];
 }

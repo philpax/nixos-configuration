@@ -19,13 +19,24 @@
 # The units that touch the drive declare themselves in `redline.ssd0.services` and
 # `redline.ssd0.timers` next to their definitions; this module owns the drive and
 # flips everything registered here off.
-{ config, lib, ... }:
+#
+# While the switch is on, registered services also wait for the drive, and do not start
+# without it: one that starts anyway writes to the root filesystem under the bare
+# mountpoint, or reports success having done nothing.
+{
+  config,
+  lib,
+  pkgs,
+  utils,
+  ...
+}:
 
 let
   cfg = config.redline.ssd0;
   off = lib.mkForce false;
   folders = import ../folders.nix;
   unitsLib = import ../lib/units.nix;
+  mountUnit = "${utils.escapeSystemdPath folders.mounts.ssd0}.mount";
 in
 {
   options.redline.ssd0 = {
@@ -46,8 +57,9 @@ in
       type = lib.types.listOf lib.types.str;
       default = [ ];
       description = ''
-        Units that read or write /mnt/ssd0, declared by the modules that own them;
-        disabled along with the drive when `enable` is false.
+        Units that read or write /mnt/ssd0, declared by the modules that own them.
+        They only start once the drive is mounted, and are disabled along with it
+        when `enable` is false.
       '';
     };
 
@@ -55,6 +67,16 @@ in
       type = lib.types.listOf lib.types.str;
       default = [ ];
       description = "Timers of the units in `services`, likewise disabled with the drive.";
+    };
+
+    tmpfiles = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = ''
+        tmpfiles.d rules for paths on /mnt/ssd0, applied once it is mounted.
+        `systemd.tmpfiles.rules` does not wait for the drive, so it can create them
+        under the bare mountpoint instead.
+      '';
     };
   };
 
@@ -113,7 +135,10 @@ in
 
     # nixpkgs' template, which it instantiates for each scrubbed filesystem. It only exists when the
     # drive does.
-    redline.unitAlerts.units = lib.optionals cfg.enable [ "btrfs-scrub@" ];
+    redline.unitAlerts.units = lib.optionals cfg.enable [
+      "btrfs-scrub@"
+      "ssd0-ready"
+    ];
 
     # Registering a name nothing defines would leave the real unit running on the drive.
     assertions =
@@ -129,11 +154,38 @@ in
     # restic (services.restic.backups.external) is intentionally left alone: it backs
     # up /storage/backup to the external drive and never touches ssd0. With the drive
     # out of the picture that is exactly the backup you still want running.
-    systemd.services = lib.mkIf (!cfg.enable) (
-      lib.genAttrs cfg.services (_: {
-        enable = off;
-      })
-    );
+    systemd.services =
+      if cfg.enable then
+        lib.genAttrs cfg.services (_: {
+          unitConfig.RequiresMountsFor = [ folders.mounts.ssd0 ];
+        })
+        // {
+          # Systemd leaves services whose mount is missing inactive, not failed, so nothing would
+          # show at login. This one wants the mount without requiring it, and fails in their place.
+          ssd0-ready = {
+            description = "Check that ${folders.mounts.ssd0} is mounted and create directories on it";
+            after = [ mountUnit ];
+            wants = [ mountUnit ];
+            before = map (unit: "${unit}.service") cfg.services;
+            wantedBy = [ "multi-user.target" ];
+            path = [ pkgs.util-linux ];
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+            };
+            script = ''
+              if ! mountpoint -q ${folders.mounts.ssd0}; then
+                echo "${folders.mounts.ssd0} is not mounted, so the services on it are down" >&2
+                exit 1
+              fi
+              systemd-tmpfiles --create ${pkgs.writeText "ssd0-tmpfiles.conf" (lib.concatLines cfg.tmpfiles)}
+            '';
+          };
+        }
+      else
+        lib.genAttrs cfg.services (_: {
+          enable = off;
+        });
     systemd.timers = lib.mkIf (!cfg.enable) (
       lib.genAttrs cfg.timers (_: {
         enable = off;

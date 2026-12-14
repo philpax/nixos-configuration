@@ -200,25 +200,8 @@ in
       ) workerIds
     );
 
-    # The ssd0 dirs are gated so the kill switch's "nothing touches ssd0"
-    # invariant holds — unconditional rules would recreate them on the root fs
-    # under the unmounted mountpoint. The dump dir lives on the ZFS pool and is
-    # exempt from the switch.
-    systemd.tmpfiles.rules =
-      lib.optionals config.redline.ssd0.enable (
-        [
-          "d ${folders.audiomuse} 0755 ai ai -"
-          "d ${folders.audiomuse}/postgres 0700 ai ai -"
-          "d ${folders.audiomuse}/redis 0755 ai ai -"
-          "d ${folders.audiomuse}/temp-flask 0755 ai ai -"
-          "d ${folders.audiomuse}/plugins-flask 0755 ai ai -"
-        ]
-        ++ lib.concatMap (i: [
-          "d ${folders.audiomuse}/temp-${workerName i} 0755 ai ai -"
-          "d ${folders.audiomuse}/plugins-${workerName i} 0755 ai ai -"
-        ]) workerIds
-      )
-      ++ [ "d ${folders.backup}/audiomuse 0755 ai ai -" ];
+    # The dump dir lives on the ZFS pool, so it does not wait for ssd0 like the rest below.
+    systemd.tmpfiles.rules = [ "d ${folders.backup}/audiomuse 0755 ai ai -" ];
 
     systemd.services = {
       # oci-containers does not manage Podman networks; create ours once.
@@ -368,6 +351,17 @@ in
       ]
       ++ map (i: "podman-${workerName i}") workerIds;
       timers = [ "audiomuse-pgdump" ];
+      tmpfiles = [
+        "d ${folders.audiomuse} 0755 ai ai -"
+        "d ${folders.audiomuse}/postgres 0700 ai ai -"
+        "d ${folders.audiomuse}/redis 0755 ai ai -"
+        "d ${folders.audiomuse}/temp-flask 0755 ai ai -"
+        "d ${folders.audiomuse}/plugins-flask 0755 ai ai -"
+      ]
+      ++ lib.concatMap (i: [
+        "d ${folders.audiomuse}/temp-${workerName i} 0755 ai ai -"
+        "d ${folders.audiomuse}/plugins-${workerName i} 0755 ai ai -"
+      ]) workerIds;
     };
   };
 }
