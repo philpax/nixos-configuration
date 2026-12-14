@@ -28,7 +28,7 @@ description: Use when proposing a PR title and description for the current branc
 
 ## Title and description shape
 
-The title names the change in one clause: the component and what it now does. Keep it short enough for the repo's convention. "Add branch-aware PR drafting to `pr-propose`" names the component and the change; "improvements and fixes" does not.
+The title names the change in one clause, as a verb phrase: the action and the component it acts on. The *Titles* section of the `github-issue-prose-style` skill applies: nothing is appended after a dash, a colon, or a comma, and the title does not state the end state as a property of the system. Its noun-phrase and symptom forms are for issues. Keep the title short enough for the repo's convention. "Add branch-aware PR drafting to `pr-propose`" names the component and the change; "improvements and fixes" does not.
 
 The description uses sections in this order; omit the ones that do not apply:
 
