@@ -31,7 +31,7 @@ Both llama-server binaries are on `PATH`: mainline as `llama-server`, the fork (
 
 **Deploy (NixOS-specific).** The systemd unit runs the ananke that `common/ai-inference/nixos/ananke.nix` pins, not the source checkout: to deploy a change to ananke itself, push it and bump `rev` there. Apply config with `sudo nixos-rebuild switch`, restart with `sudo systemctl restart ananke`, drive with the `anankectl` CLI. A non-Nix deployment substitutes its own build/deploy/restart path here.
 
-**Integrations.** `discordVisible` is a bespoke helper (yours may differ or be absent) — see *Vocabulary*.
+**Integrations.** `metadata.discord_visible` is read by a bespoke bot (yours may differ or be absent) — see *Vocabulary*.
 
 **The performance numbers here come from two models.** The mainline-hybrid reference is DeepSeek-V4-Flash (UD-IQ3_XXS, ~96 GiB on disk, 256 experts with 6 active, most experts on CPU) at ~3 tok/s. The ik_llama.cpp reference is GLM-5.2 (`glm-dsa`, 744B-A40B, muzzy smol-IQ2_KS, ~205 GiB) at ~8 tok/s flat to 58k+ depth — larger on disk yet more than twice as fast, because the fork's CPU kernels and DSA sparse attention change the shape entirely. Both ran on the *Machine* above.
 
@@ -49,7 +49,7 @@ Config nouns, all set in your `ananke.nix` (path in *Parameters*):
 
 - **`models`** — the list that generates ananke's service config. Each entry has `name`, `file` (relative to the model dir), optionally `mmproj` (a vision projector, sits *beside* `extras`, not inside it), and `extras`.
 - **`extras`** — an attrset merged verbatim into the generated service. Keys must match ananke's schema exactly: the parser uses `deny_unknown_fields`, so a typo or a llama.cpp flag name is a hard config error, not a silent no-op.
-- **`discordVisible`** — a bespoke helper (your deployment may lack it) setting `metadata.discord_visible`, which paxcord's `/askchorus` filters on. Only add it for models you want in the Discord rotation. It's shallow-merged, so an entry needing other metadata must write the whole table inline.
+- **`metadata.discord_visible`** — what paxcord's `/askchorus` filters on (your deployment may lack it). Only set it for models you want in the Discord rotation.
 
 ## Read the model first
 

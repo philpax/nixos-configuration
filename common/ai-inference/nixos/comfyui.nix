@@ -1,16 +1,20 @@
 {
+  config,
+  lib,
   pkgs,
-  comfyuiDir,
-  port,
-  baseImage ? "pytorch/pytorch:2.10.0-cuda13.0-cudnn9-devel",
+  ...
 }:
+
 let
-  imageName = "comfyui-custom";
-  imageTag = "latest";
-  image = "${imageName}:${imageTag}";
-in
-{
-  comfyuiRebuildScript = pkgs.writeShellApplication {
+  cfg = config.ai.comfyui;
+
+  image = "comfyui-custom:latest";
+  baseImage = "pytorch/pytorch:2.10.0-cuda13.0-cudnn9-devel";
+  # What ComfyUI listens on in the container, and where it is published unless `--port` says
+  # otherwise.
+  containerPort = 8188;
+
+  rebuild = pkgs.writeShellApplication {
     name = "comfyui-rebuild";
     runtimeInputs = [
       pkgs.git
@@ -19,7 +23,7 @@ in
     text = ''
       set -e
 
-      COMFYUI_DIR="${comfyuiDir}"
+      COMFYUI_DIR="${cfg.directory}"
 
       echo "Building/updating ComfyUI Podman image..."
 
@@ -67,13 +71,13 @@ in
     '';
   };
 
-  comfyuiStartScript = pkgs.writeShellApplication {
+  start = pkgs.writeShellApplication {
     name = "comfyui-start";
     runtimeInputs = [ pkgs.podman ];
     text = ''
       set -e
 
-      COMFYUI_DIR="${comfyuiDir}"
+      COMFYUI_DIR="${cfg.directory}"
       cd "$COMFYUI_DIR"
 
       if ! podman image exists ${image}; then
@@ -84,7 +88,7 @@ in
       # Default to the nix-configured port; let callers override with
       # `--port N`.
       FOREGROUND=false
-      PORT=${toString port}
+      PORT=${toString containerPort}
       while [ $# -gt 0 ]; do
         case "$1" in
           --foreground) FOREGROUND=true ;;
@@ -117,21 +121,21 @@ in
         exec podman run --rm --name comfyui \
           --device "nvidia.com/gpu=$GPU_DEVICES" \
           -v "$COMFYUI_DIR:/workspace:U" \
-          -p "127.0.0.1:$PORT:8188" \
+          -p "127.0.0.1:$PORT:${toString containerPort}" \
           ${image}
       else
         echo "Starting ComfyUI (detached) on port $PORT (GPUs: $GPU_DEVICES)..."
         podman run -d --rm --name comfyui \
           --device "nvidia.com/gpu=$GPU_DEVICES" \
           -v "$COMFYUI_DIR:/workspace:U" \
-          -p "127.0.0.1:$PORT:8188" \
+          -p "127.0.0.1:$PORT:${toString containerPort}" \
           ${image}
         echo "ComfyUI started. Access at http://localhost:$PORT"
       fi
     '';
   };
 
-  comfyuiStopScript = pkgs.writeShellApplication {
+  stop = pkgs.writeShellApplication {
     name = "comfyui-stop";
     runtimeInputs = [ pkgs.podman ];
     text = ''
@@ -139,4 +143,31 @@ in
       echo "ComfyUI stopped."
     '';
   };
+in
+{
+  options.ai.comfyui = {
+    directory = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "ComfyUI checkout to run, which comfyui-rebuild creates; null leaves ComfyUI out.";
+    };
+    start = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      default = start;
+      description = "The comfyui-start command, for Ananke to run.";
+    };
+    stop = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      default = stop;
+      description = "The comfyui-stop command, for Ananke to run.";
+    };
+  };
+
+  config.environment.systemPackages = lib.mkIf (cfg.directory != null) [
+    rebuild
+    start
+    stop
+  ];
 }

@@ -1,6 +1,5 @@
-# The ananke daemon, for every machine that serves models. A machine sets
-# `services.ananke.user` and `services.ananke.settings.service`, plus
-# `ai.ananke.clientModels`. ../lib/ananke.nix has the builders for both.
+# The ananke daemon, for every machine that serves models. A machine sets `services.ananke.user` and
+# lists its models in `ai.ananke.models`, built with ../lib.
 {
   config,
   lib,
@@ -30,10 +29,24 @@ in
       readOnly = true;
       description = "Port ananke's management API (including /metrics) listens on.";
     };
+    basePort = lib.mkOption {
+      type = lib.types.port;
+      default = 8200;
+      readOnly = true;
+      description = "Port of the first model's own service; the others follow in order.";
+    };
+    models = lib.mkOption {
+      type = lib.types.listOf lib.types.raw;
+      default = [ ];
+      description = "Models to serve, from ../lib/models.nix. Their order determines their ports.";
+    };
     clientModels = lib.mkOption {
       type = lib.types.listOf lib.types.attrs;
       readOnly = true;
-      description = "Models exposed to makima/Polytoken clients, with context_window and supports_vision derived from the runtime config. Consumed by update-ai.py.";
+      default = map (model: { inherit (model) name; } // model.client) (
+        lib.filter (model: model.client != null) cfg.models
+      );
+      description = "What makima and Polytoken need to know about the models. Consumed by update-ai.py.";
     };
   };
 
@@ -53,11 +66,14 @@ in
           allow_external_management = true;
         };
         openai_api.listen = "0.0.0.0:${toString cfg.openaiPort}";
+        service = lib.imap0 (index: model: model.service (cfg.basePort + index)) cfg.models;
       };
     };
 
-    # For `anankectl`.
-    environment.systemPackages = [ config.services.ananke.package ];
+    environment.systemPackages = [
+      config.services.ananke.package # For `anankectl`.
+      config.ai.llamaCppCuda # Also on Ananke's path; here for interactive use.
+    ];
 
     networking.firewall.allowedTCPPorts = [
       cfg.openaiPort
