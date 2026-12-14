@@ -33,11 +33,10 @@ def tree(tmp_path, monkeypatch):
     write(repo / "common-dev/dotfiles/.claude-plugins/plugin/.claude-plugin/plugin.json", "{}")
     write(
         repo / "frame/sync.json",
-        json.dumps({"schema_version": 1, "layers": ["common-all", "common-dev"], "exclusions": []}),
+        json.dumps({"exclusions": []}),
     )
     write(repo / "frame/dotfiles/.tool", "frame")
-    # sync.json wins over configuration.nix: Frame's system is not NixOS.
-    write(repo / "frame/configuration.nix", "../common-all")
+    write(repo / "frame/configuration.nix", "../common-all ../common-dev")
     monkeypatch.setattr(sync, "TARGETS_ROOT", repo)
     monkeypatch.setattr(sync, "DOTFILES_TARGET", home)
     monkeypatch.setattr(sync, "NIXOS_TARGET", nixos)
@@ -98,13 +97,13 @@ def test_discover_targets_and_modes(tree):
     listing = sync.list_available_targets()
     assert "aardvark (layers: common-all common-dev)" in listing
     assert "redline (no layers)" in listing
-    assert "frame (home only; layers from sync.json)" in listing
+    assert "frame (home only; layers: common-all common-dev)" in listing
     assert sync.target_dir("aardvark") == repo / "aardvark"
 
 
 def test_full_plan_uses_one_inventory_and_shared_renderer(tree):
     repo, home, nixos = tree
-    plan = sync._plan_nixos_sync("aardvark")
+    plan = sync.plan_sync("aardvark")
     selected = dict(plan.symlinks)
     assert len(plan.symlinks) == len(selected)
     assert selected[home / ".tool"] == repo / "aardvark/dotfiles/.tool"
@@ -185,7 +184,7 @@ def test_settled_sync_exits_without_prompting_or_writing(tree, monkeypatch, caps
 def test_unsettled_sync_still_asks(tree, monkeypatch, disturbance):
     repo, home, _ = tree
     assert main(monkeypatch, "aardvark") == 0
-    assert sync._plan_nixos_sync("aardvark").settled
+    assert sync.plan_sync("aardvark").settled
     state = repo / ".sync-state.json"
     record = json.loads(state.read_text())
     if disturbance in ("missing link", "conflict"):
@@ -225,8 +224,8 @@ def test_machine_switch_replaces_owned_entrypoint_and_removes_owned_stale_links(
 
 def test_init_state_records_all_layers_but_only_matching_existing_links(tree, monkeypatch, capsys):
     repo, home, nixos = tree
-    desktop_source = repo / "common-desktop/configuration.nix"
-    desktop = nixos / "common-desktop/configuration.nix"
+    desktop_source = write(repo / "common-desktop/dotfiles/.config/desktop")
+    desktop = home / ".config/desktop"
     desktop.parent.mkdir()
     desktop.symlink_to(desktop_source)
     git = home / ".gitconfig"
@@ -295,7 +294,6 @@ def test_unknown_or_unsafe_target_is_rejected_without_mutation(tree, monkeypatch
 
 def test_home_target_uses_shared_workflow_without_system_or_legacy_state(tree, monkeypatch, capsys):
     repo, home, nixos = tree
-    monkeypatch.setattr(sync, "_plan_nixos_sync", forbid)
     monkeypatch.setattr(sync.sync_engine.subprocess, "run", forbid)
     assert main(monkeypatch, "frame") == 0
     assert (home / ".tool").readlink() == repo / "frame/dotfiles/.tool"
@@ -314,4 +312,4 @@ def test_mode_help_and_no_target_listing(tree, monkeypatch, capsys):
     assert main(monkeypatch) == 1
     output = capsys.readouterr().out
     assert "Available targets:" in output
-    assert "frame (home only; layers from sync.json)" in output
+    assert "frame (home only; layers: common-all common-dev)" in output

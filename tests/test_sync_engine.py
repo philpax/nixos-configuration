@@ -313,7 +313,7 @@ def test_control_directory_cleanup_stops_at_repo_state(tree):
     assert all(op.action == "protected" for op in guarded.operations)
 
 
-def test_same_source_kept_owned_replaced_and_dangling_conflicts(tree):
+def test_same_source_kept_and_only_unmodified_owned_links_replaced(tree):
     repo, home, _ = tree
     desired, old = put(repo / "desired"), put(repo / "old")
     for name in ("owned", "unowned", "modified", "dangling", "same"):
@@ -332,17 +332,17 @@ def test_same_source_kept_owned_replaced_and_dangling_conflicts(tree):
         "owned": "replace",
         "unowned": "skip",
         "modified": "skip",
-        "dangling": "skip",
+        "dangling": "replace",
         "same": "keep",
     }
     result = engine.apply_sync(proposal, confirmed=True)
     assert not result.complete
     assert (home / "owned").readlink() == desired
-    assert (home / "dangling").readlink() == repo / "missing"
+    assert (home / "dangling").readlink() == desired
     assert saved(proposal) == {
         str(home / "owned"): str(desired),
         str(home / "same"): str(desired),
-        str(home / "dangling"): str(repo / "missing"),
+        str(home / "dangling"): str(desired),
     }
 
 

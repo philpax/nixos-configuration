@@ -561,7 +561,7 @@ def plan_links(
             action = "keep"
         elif identity is None:
             pass
-        elif owned and current == old and old.exists():
+        elif owned and current == old:
             action = "replace"
         elif _migration_directory(destination, removals):
             action = "create"
@@ -864,9 +864,6 @@ def _mutate_operation(
                         and not stat.S_ISDIR(identity[2])
                     )
                 )
-                if allowed and op.action == "replace":
-                    with _source_access(op.previous_source):
-                        allowed = op.previous_source.exists()
             if not allowed:
                 progress.owned = False
                 progress.warnings.append(f"Preserve object changed after planning: {destination}")

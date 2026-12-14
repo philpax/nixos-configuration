@@ -28,7 +28,7 @@ Machines last synced before the target-first migration need [MIGRATION.md](MIGRA
 
 ### Repository layout and layers
 
-Each machine or shared layer owns `<target>/configuration.nix` and `<target>/dotfiles/`. NixOS imports determine the dotfile layers; machine overrides win. Frame declares its layers and exclusions in `frame/sync.json`.
+Each machine or shared layer owns `<target>/configuration.nix` and `<target>/dotfiles/`. The layers a machine imports also supply its dotfiles, and the machine's own override them. Nix resolves `/etc/nixos/configuration.nix` back into the checkout, so it is the only link there. A machine with a `sync.json`, such as Frame, is not NixOS: only its home is synced, without the paths the file excludes.
 
 A layer's `portable.nix` holds what both NixOS and Frame's system-manager configuration accept: packages, fonts, fish, the SSH client and agent, and Syncthing. Its NixOS entry point imports `portable.nix` alongside NixOS-only settings, and Frame imports `portable.nix` directly. `frame/steamos.nix` implements the NixOS options portable modules use on SteamOS; anything it does not declare fails Frame's evaluation rather than being ignored.
 
@@ -40,7 +40,7 @@ A layer's `portable.nix` holds what both NixOS and Frame's system-manager config
 | `common-dev` | Development tools, shared skills and plugins |
 | `common-dev-desktop` | Niri, panels, terminals, Steam and Wine |
 
-Machine-specific configuration lives in `jinroh/`, `paprika/`, `patlabor/`, `mindgame/`, `redline/`, and `frame/`. Frame's declared sync includes repository `authorized_keys` and Makima authentication files.
+Machine-specific configuration lives in `jinroh/`, `paprika/`, `patlabor/`, `mindgame/`, `redline/`, and `frame/`.
 
 Modules must use `config.mainUser` and `config.users.users.${config.mainUser}.home` rather than hardcoded user names or home paths.
 

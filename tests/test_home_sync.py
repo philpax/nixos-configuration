@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 from helpers import read_manifest
 
-import home_sync
 import sync
 import sync_engine
 import sync_workflow
@@ -30,25 +29,36 @@ def tree(tmp_path):
     repo, home = tmp_path / "repo", tmp_path / "home"
     repo.mkdir()
     home.mkdir()
-    for layer in ("common-all", "common-dev", "common-desktop", "common-dev-desktop"):
+    layers = ("common-all", "common-dev", "common-desktop", "common-dev-desktop")
+    for layer in layers:
         put(repo / layer / "configuration.nix", "{}")
         (repo / layer / "dotfiles").mkdir()
     put(
-        repo / "frame/sync.json",
-        json.dumps(
-            {
-                "schema_version": 1,
-                "layers": ["common-all", "common-dev", "common-desktop", "common-dev-desktop"],
-                "exclusions": [*FRAME_EXCLUSIONS, ".excluded"],
-            }
-        ),
+        repo / "frame/configuration.nix",
+        "".join(f"../{layer}/configuration.nix\n" for layer in layers),
     )
+    put(repo / "frame/sync.json", json.dumps({"exclusions": [*FRAME_EXCLUSIONS, ".excluded"]}))
     return repo, home
 
 
-def plan(tree, **kwargs):
+def plan(tree, target="frame"):
     repo, home = tree
-    return home_sync.plan_home_sync(target="frame", repo=repo, home=home, **kwargs)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sync, "TARGETS_ROOT", repo)
+        patch.setattr(sync, "DOTFILES_TARGET", home)
+        return sync.plan_sync(target)
+
+
+def plan_with_state(tree, state_path):
+    repo, home = tree
+    return sync_engine.plan_links(
+        target="frame",
+        repo=repo,
+        home=home,
+        selected={},
+        state_path=state_path,
+        exclusions=(".excluded",),
+    )
 
 
 def write_state(tree, entries, **changes):
@@ -91,8 +101,7 @@ def main_home(tree, monkeypatch, *arguments, confirm=True):
     monkeypatch.setattr(sync, "DOTFILES_TARGET", home)
     responder = confirm if callable(confirm) else lambda input_fn=None: confirm
     monkeypatch.setattr(sync_workflow, "ask_confirmation", responder)
-    for name in ("_init_state", "get_imported_layers"):
-        monkeypatch.setattr(sync, name, forbid)
+    monkeypatch.setattr(sync, "_init_state", forbid)
     monkeypatch.setattr(sync_engine.subprocess, "Popen", forbid)
     monkeypatch.setattr(sync.sys, "argv", ["sync.py", "frame", *arguments])
     sync.main()
@@ -101,21 +110,13 @@ def main_home(tree, monkeypatch, *arguments, confirm=True):
 @pytest.mark.parametrize(
     "changes",
     [
-        {"schema_version": 2},
-        {"schema_version": True},
-        {"layers": ["common-all", "common-all"]},
-        {"layers": ["frame"]},
-        {"layers": ["unknown"]},
-        {"layers": ["../common-all"]},
-        {"layers": ["/common-all"]},
-        {"layers": [12]},
         {"exclusions": ["../escape"]},
         {"exclusions": ["/absolute"]},
         {"exclusions": ["a/../b"]},
         {"exclusions": ["a//b"]},
         {"exclusions": [None]},
+        {"exclusions": "nixos-clean.sh"},
         {"extra": True},
-        {"layers": "common-all"},
     ],
 )
 def test_home_target_validation(tree, changes):
@@ -129,15 +130,10 @@ def test_home_target_validation(tree, changes):
     assert snapshot(tree[1]) == before
 
 
-def test_home_target_requires_manifest_not_nixos(tree):
-    path = tree[0] / "frame/sync.json"
-    path.unlink()
-    put(path.parent / "configuration.nix", "{}")
-    with pytest.raises(ValueError, match="requires sync.json"):
-        plan(tree)
-    for target in ("../frame", "/frame", "FRAME", "missing"):
-        with pytest.raises(ValueError):
-            home_sync.plan_home_sync(target=target, repo=tree[0], home=tree[1])
+@pytest.mark.parametrize("target", ["../frame", "/frame", "FRAME", "missing"])
+def test_unsafe_or_unknown_home_target_is_rejected(tree, target):
+    with pytest.raises(ValueError):
+        plan(tree, target)
 
 
 def test_home_sync_selection_and_overrides(tree, monkeypatch, capsys):
@@ -169,8 +165,7 @@ def test_home_sync_selection_and_overrides(tree, monkeypatch, capsys):
 def test_frame_passive_desktop_selection(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
-    repo = Path(__file__).resolve().parents[1]
-    proposal = home_sync.plan_home_sync(target="frame", repo=repo, home=home)
+    proposal = plan((Path(__file__).resolve().parents[1], home))
     selected = {str(dest.relative_to(home)) for dest, _ in proposal.symlinks}
     assert selected
     for path in FRAME_EXCLUSIONS:
@@ -303,11 +298,6 @@ def test_home_sync_state_isolation(tree):
     assert full["repo"] == str(repo)
     assert read_manifest(state_path) == full["symlinks"]
     assert (repo / ".sync-state.json").read_bytes() == legacy
-    custom = home / "custom/state.json"
-    custom_plan = plan(tree, state_path=custom)
-    assert custom_plan.state_path == custom
-    sync_engine.apply_sync(custom_plan, confirmed=True)
-    assert custom.exists()
 
 
 def test_home_sync_rejects_outside_and_symlink_escape(tree, tmp_path):
@@ -356,7 +346,7 @@ def test_control_symlink_escape_rejected(tree, tmp_path, kind):
 def test_state_outside_home_rejected(tree, tmp_path):
     for path in (tmp_path / "state.json", Path("state.json"), tree[1] / ".." / "state.json"):
         with pytest.raises(ValueError):
-            plan(tree, state_path=path)
+            plan_with_state(tree, path)
 
 
 def test_home_dry_run_no_mutation(tree, monkeypatch, capsys):
@@ -443,16 +433,14 @@ def test_owned_source_change_and_desired_noop(tree):
     assert read_manifest(again.state_path)[str(destination)] == str(desired)
 
 
-def test_selected_dangling_owned_link_is_conflict(tree):
+def test_owned_links_follow_a_layer_that_moved(tree):
     repo, home = tree
-    put(repo / "common-all/dotfiles/tool")
-    old = repo / "missing"
+    source = put(repo / "common-all/dotfiles/tool")
+    old = repo / "former-layer/dotfiles/tool"
     (home / "tool").symlink_to(old)
     write_state(tree, {home / "tool": old})
-    proposal = plan(tree)
-    assert next(op for op in proposal.operations if op.destination == home / "tool").conflict
-    sync_engine.apply_sync(proposal, confirmed=True)
-    assert (home / "tool").readlink() == old
+    sync_engine.apply_sync(plan(tree), confirmed=True)
+    assert (home / "tool").readlink() == source
 
 
 def test_home_failure_second_link_records_progress_and_retains_unvisited(tree, monkeypatch):
@@ -505,7 +493,7 @@ def test_empty_selected_set_still_removes_stale_and_saves_state(tree):
     repo, home = tree
     selection = repo / "frame/sync.json"
     data = json.loads(selection.read_text())
-    data["layers"] = []
+    put(repo / "frame/configuration.nix", "{}")
     data["exclusions"] += [".claude/skills"]
     selection.write_text(json.dumps(data))
     source = put(repo / "old")
@@ -556,21 +544,8 @@ def test_work_account_follows_winning_skill_marker(tree):
 def test_control_paths_cannot_occupy_protected_destinations(tree):
     for path in (".excluded", ".excluded/state.json", ".excluded/deep/sync.json"):
         with pytest.raises(ValueError, match="protected destinations"):
-            plan(tree, state_path=tree[1] / path)
+            plan_with_state(tree, tree[1] / path)
     assert snapshot(tree[1]) == {}
-
-
-def test_explicit_home_layer_order_wins_before_machine(tree):
-    repo, home = tree
-    first = put(repo / "common-dev/dotfiles/tool", "first")
-    last = put(repo / "common-all/dotfiles/tool", "last")
-    selection = repo / "frame/sync.json"
-    data = json.loads(selection.read_text())
-    data["layers"] = ["common-dev", "common-all"]
-    selection.write_text(json.dumps(data))
-    proposal = plan(tree)
-    assert dict(proposal.symlinks)[home / "tool"] == last
-    assert proposal.overrides == ((home / "tool", first, last),)
 
 
 def test_full_main_invalid_home_selection_writes_nothing(tree, monkeypatch):

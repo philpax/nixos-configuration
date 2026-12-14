@@ -62,34 +62,20 @@ def _machine_last(folder_name, allowed_layers):
 
 
 def build_symlink_list(
-    targets_root: Path,
-    target_dir: Path,
-    folder_name: str,
-    strip_layer_prefix: bool = False,
+    targets_root: Path, target_dir: Path, folder_name: str
 ) -> list[tuple[Path, Path]]:
-    """Collect one layer's files, optionally from its dotfiles directory."""
-    if not targets_root.is_dir():
-        raise FileNotFoundError(f"Source directory not found: {targets_root}")
-    selected = {}
-    source_dir = targets_root / folder_name
-    if strip_layer_prefix:
-        source_dir /= "dotfiles"
-    if source_dir.is_dir():
-        for source in sorted(source_dir.rglob("*")):
-            if source.is_symlink() or not source.is_file():
-                continue
-            relative = source.relative_to(source_dir)
-            if not strip_layer_prefix:
-                if "dotfiles" in relative.parts:
-                    continue
-                relative = Path(folder_name) / relative
-            elif relative.parts[0].startswith(".agents") or relative.parts[0] == str(
-                CLAUDE_PLUGINS_SUBPATH
-            ):
-                # Skills and plugins are linked as whole directories below.
-                continue
-            selected[target_dir / relative] = source
-    return sorted(selected.items())
+    """Collect one layer's dotfiles, except the skills and plugins linked as whole directories."""
+    source_dir = targets_root / folder_name / "dotfiles"
+    if not source_dir.is_dir():
+        return []
+    whole = {AGENTS_SKILLS_SUBPATH.parts[0], str(CLAUDE_PLUGINS_SUBPATH)}
+    return [
+        (target_dir / source.relative_to(source_dir), source)
+        for source in sorted(source_dir.rglob("*"))
+        if source.is_file()
+        and not source.is_symlink()
+        and source.relative_to(source_dir).parts[0] not in whole
+    ]
 
 
 def _directory_links(source_dir, target_dir, marker):
@@ -139,7 +125,10 @@ def _validate_layer(repo, name):
 def collect_links(
     repo: Path, home: Path, layers: tuple[str, ...], *, nixos_root: Path | None = None
 ) -> tuple[dict[Path, Path], tuple[tuple[Path, Path, Path], ...]]:
-    """Select one inventory; optional system destinations only extend it.
+    """Select one inventory, plus the target's configuration.nix under ``nixos_root`` if given.
+
+    Nix resolves the entry point's link before its relative imports, so the other Nix files
+    need no links.
 
     Layers are ordered, with the target last. Repeated layers are applied once;
     the last layer always wins. Sources are canonical repository paths, except
@@ -169,7 +158,7 @@ def collect_links(
         selected[destination] = source
 
     for layer in layers:
-        for destination, source in build_symlink_list(repo, home, layer, True):
+        for destination, source in build_symlink_list(repo, home, layer):
             add(destination, source)
         for destination, source in build_skill_symlinks(
             repo / layer / "dotfiles" / AGENTS_SKILLS_SUBPATH, home / AGENTS_SKILLS_SUBPATH
@@ -179,9 +168,6 @@ def collect_links(
             repo, home / ".local/share/claude-plugins", layer
         ):
             add(destination, source)
-        if system is not None:
-            for destination, source in build_symlink_list(repo, system, layer):
-                add(destination, source)
 
     # Opt-in follows the winning personal skill, never a shadowed shared skill.
     for destination, source in tuple(selected.items()):
@@ -467,13 +453,7 @@ def describe_sync_plan(plan, *, footer=(), full=False) -> str:
             stale.append(path)
         if source is not None and action != "remove":
             title, group = _category(op, plan)
-            if title == "NixOS configuration":
-                root = _system_root(plan, destination)
-                relative = destination.relative_to(root)
-                path = (
-                    str(Path(*relative.parts[1:])) if relative.parts[0] == group else str(relative)
-                )
-            elif title == "Claude Code personal wiring":
+            if title == "Claude Code personal wiring":
                 path += f" -> {_display_path(source, plan)}"
             note = _ADOPT_NOTE if not full and _adopts(op) else _action_note(action)
             inventory[title][group].append(path + note)

@@ -43,14 +43,9 @@ def test_optional_system_extension_preserves_identical_home_inventory(tree):
         path: source for path, source in combined.items() if path.is_relative_to(home)
     } == personal
     assert combined_overrides == overrides
-    assert combined[system / "configuration.nix"] == repo / "machine/configuration.nix"
-    for layer in layers:
-        assert combined[system / layer / "configuration.nix"] == repo / layer / "configuration.nix"
-    assert not any(
-        "dotfiles" in path.relative_to(system).parts
-        for path in combined
-        if path.is_relative_to(system)
-    )
+    assert {path: source for path, source in combined.items() if path.is_relative_to(system)} == {
+        system / "configuration.nix": repo / "machine/configuration.nix"
+    }
     assert personal[home / ".config/tool"] == repo / "machine/dotfiles/.config/tool"
     assert personal[home / ".claude/skills"] == home / ".agents/skills"
     assert (
@@ -76,18 +71,13 @@ def test_ordered_layers_are_not_resorted_and_machine_is_applied_once(tree):
     assert links[home / ".config/tool"] == repo / "machine/dotfiles/.config/tool"
 
 
-def test_file_builder_strips_dotfiles_prefix_and_requires_source_root(tree):
-    repo, home, system = tree
-    links = dict(workflow.build_symlink_list(repo, home, "common-z", True))
+def test_file_builder_strips_dotfiles_prefix(tree):
+    repo, home, _ = tree
+    links = dict(workflow.build_symlink_list(repo, home, "common-z"))
     assert links[home / ".config/tool"] == repo / "common-z/dotfiles/.config/tool"
     assert home / ".claude/CLAUDE.md" in links
     assert not any(".agents" in path.parts or ".claude-plugins" in path.parts for path in links)
-    system_links = dict(workflow.build_symlink_list(repo, system, "machine"))
-    assert system_links[system / "machine/configuration.nix"] == repo / "machine/configuration.nix"
-    assert not any("dotfiles" in destination.parts for destination in system_links)
-    assert workflow.build_symlink_list(repo, home, "absent", True) == []
-    with pytest.raises(FileNotFoundError):
-        workflow.build_symlink_list(repo / "absent", home, "machine")
+    assert workflow.build_symlink_list(repo, home, "absent") == []
 
 
 def test_directory_builders_are_sorted_and_skip_incomplete(tmp_path):
@@ -374,20 +364,14 @@ def test_describe_sync_plan_groups_exclusions_under_shared_folder(tree):
     assert "b (protected: exclusion)" in text
 
 
-def test_describe_sync_plan_groups_nixos_relative_paths(tree):
-    repo, home, system = tree
+def test_describe_sync_plan_names_the_nixos_entry_point(tree):
+    repo, _, system = tree
     plan = plan_for(
-        tree,
-        [
-            Operation(system / "overlays/default.nix", repo / "machine/overlays/default.nix"),
-            Operation(system / "overlays/helix.nix", repo / "machine/overlays/helix.nix"),
-        ],
+        tree, [Operation(system / "configuration.nix", repo / "machine/configuration.nix")]
     )
     text = workflow.describe_sync_plan(plan)
     assert "NixOS configuration" in text
-    assert "overlays (2):" in text
-    assert "default.nix [create]" in text
-    assert "helix.nix [create]" in text
+    assert "NixOS/configuration.nix [create]" in text
 
 
 def test_render_sync_result_groups_backups_sharing_a_directory(tree):

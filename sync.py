@@ -4,13 +4,13 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from dataclasses import replace
 from pathlib import Path
 
 import sync_engine
-from home_sync import plan_home_sync
 from sync_workflow import collect_links, describe_sync_plan, run_sync
 
 REPO_DIR = Path(__file__).resolve().parent
@@ -59,7 +59,7 @@ def get_imported_layers(config_path: Path) -> list[str]:
 
 
 def is_home_target(name: str) -> bool:
-    """A target with sync.json declares its own dotfile layers and never touches NixOS."""
+    """A target with sync.json syncs its home only; its system is not NixOS."""
     return bool(sync_engine.NAME_RE.fullmatch(name)) and (target_dir(name) / "sync.json").is_file()
 
 
@@ -73,44 +73,54 @@ def list_available_targets() -> list[str]:
         if entry.name.startswith("common"):
             continue
         config = entry / "configuration.nix"
-        if (entry / "sync.json").is_file():
-            targets.append(f"{entry.name} (home only; layers from sync.json)")
-        elif config.is_file():
+        notes = ["home only"] if is_home_target(entry.name) else []
+        if config.is_file():
             layers = get_imported_layers(config)
-            targets.append(
-                f"{entry.name} (layers: {' '.join(layers)})"
-                if layers
-                else f"{entry.name} (no layers)"
-            )
+            notes.append(f"layers: {' '.join(layers)}" if layers else "no layers")
         else:
-            targets.append(f"{entry.name} (no configuration.nix)")
+            notes.append("no configuration.nix")
+        targets.append(f"{entry.name} ({'; '.join(notes)})")
     return targets
 
 
-def _plan_nixos_sync(target: str, *, force=False, initialize=False):
+def read_exclusions(target: str) -> tuple[str, ...]:
+    """Return the home paths that a home-only target's sync.json keeps out of sync."""
+    path = target_dir(target) / "sync.json"
+    try:
+        declaration = json.loads(path.read_text())
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise ValueError(f"Malformed sync declaration: {path}") from exc
+    if (
+        not isinstance(declaration, dict)
+        or set(declaration) != {"exclusions"}
+        or not isinstance(declaration["exclusions"], list)
+    ):
+        raise ValueError(f"{path} must contain only a list of exclusions")
+    return tuple(declaration["exclusions"])
+
+
+def plan_sync(target: str, *, force=False, initialize=False) -> sync_engine.SyncPlan:
     if not isinstance(target, str) or not sync_engine.NAME_RE.fullmatch(target):
         raise ValueError(f"Unsafe sync target: {target!r}")
-    layers = (
-        sorted(
-            directory.name
-            for directory in discover_targets()
-            if directory.name.startswith("common-")
-        )
+    home_only = is_home_target(target)
+    shared = (
+        [directory.name for directory in discover_targets() if directory.name.startswith("common-")]
         if initialize
         else get_imported_layers(target_dir(target) / "configuration.nix")
     )
-    layers = tuple([*layers, target])
+    layers = (*shared, target)
     selected, overrides = collect_links(
-        TARGETS_ROOT, DOTFILES_TARGET, layers, nixos_root=NIXOS_TARGET
+        TARGETS_ROOT, DOTFILES_TARGET, layers, nixos_root=None if home_only else NIXOS_TARGET
     )
     plan = sync_engine.plan_links(
         target=target,
         home=DOTFILES_TARGET,
         repo=TARGETS_ROOT,
         selected=selected,
-        state_path=STATE_FILE,
+        state_path=None if home_only else STATE_FILE,
         layers=layers,
-        roots=(NIXOS_TARGET,),
+        exclusions=read_exclusions(target) if home_only else (),
+        roots=() if home_only else (NIXOS_TARGET,),
         overrides=overrides,
         force=force,
     )
@@ -127,7 +137,7 @@ def _plan_nixos_sync(target: str, *, force=False, initialize=False):
 def _init_state(target: str) -> int:
     """Record only validated existing links, without creating or removing links."""
     return run_sync(
-        planner=lambda: _plan_nixos_sync(target, initialize=True),
+        planner=lambda: plan_sync(target, initialize=True),
         applier=lambda plan: sync_engine.apply_sync(replace(plan, operations=()), confirmed=True),
         describe=lambda plan: describe_sync_plan(
             plan,
@@ -185,16 +195,8 @@ def main():
             parser.error("--init-state requires a machine name")
         status = _init_state(args.machine)
     elif args.machine:
-
-        def planner():
-            if is_home_target(args.machine):
-                return plan_home_sync(
-                    target=args.machine, home=DOTFILES_TARGET, repo=TARGETS_ROOT, force=args.force
-                )
-            return _plan_nixos_sync(args.machine, force=args.force)
-
         status = run_sync(
-            planner=planner,
+            planner=lambda: plan_sync(args.machine, force=args.force),
             applier=lambda plan: sync_engine.apply_sync(plan, confirmed=True),
             dry_run=args.dry_run,
             describe=lambda plan: describe_sync_plan(plan, full=args.full),
@@ -202,20 +204,13 @@ def main():
         )
     else:
         print(f"Usage: {sys.argv[0]} <target> [--dry-run] [--full] [--force]\n")
-        print("Targets with sync.json (frame) take their layers from it and change only")
-        print("home dotfiles. --dry-run reports changes without prompts or writes.\n")
-        print("Creates symlinks for NixOS and dotfiles, then creates a symlink from")
+        print("Links the dotfiles of <target> and of the layers it imports, then links")
         print(f"{NIXOS_TARGET}/configuration.nix to")
-        print(f"{TARGETS_ROOT}/<target>/configuration.nix\n")
-        print("Only the common-* layers that <target>/configuration.nix actually")
-        print("imports (plus <target> itself) are symlinked. This mirrors the NixOS")
-        print("import hierarchy so e.g. a headless machine won't receive desktop dotfiles.\n")
+        print(f"{TARGETS_ROOT}/<target>/configuration.nix. Targets with sync.json (frame)")
+        print("change only home dotfiles. --dry-run reports changes without prompts or writes.\n")
         print("Available targets:")
         for target in list_available_targets():
             print(f"  {target}")
-        print("\nExamples:")
-        print(f"  {sys.argv[0]} redline     # common-all + redline (headless)")
-        print(f"  {sys.argv[0]} paprika     # all layers + paprika (desktop)")
         status = 1
     if status:
         sys.exit(status)
