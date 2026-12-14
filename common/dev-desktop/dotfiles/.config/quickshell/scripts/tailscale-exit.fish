@@ -1,7 +1,6 @@
 #!/usr/bin/env fish
 
-# Waybar module for Tailscale exit node status
-# Displays whether exit node is active and toggles on click
+# Tailscale exit node status for the quickshell bar; toggles on click.
 
 # Source just the exit-node variable, not all of config.fish.
 source ~/.config/fish/conf.d/tailscale-exit-node.fish 2>/dev/null

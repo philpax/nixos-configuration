@@ -5,7 +5,6 @@ PID_FILE="/tmp/screen-recorder.pid"
 PATH_FILE="/tmp/screen-recorder.path"
 RECORDING_DIR="$HOME/Videos/Recordings"
 
-# If already recording, stop it
 if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
     kill -INT "$(cat "$PID_FILE")"
     wait "$(cat "$PID_FILE")" 2>/dev/null || true

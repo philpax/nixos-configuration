@@ -32,12 +32,10 @@ QtObject {
     readonly property color diskBg:         pillColor(9)
     readonly property color gpuBg:          pillColor(10)
     readonly property color vramBg:         pillColor(11)
-    readonly property color tempBg:         pillColor(12)
     readonly property color backlightBg:    pillColor(13)
     readonly property color batteryBg:     pillColor(14)
     readonly property color trayBg:        pillColor(15)
     readonly property color clockBg:       pillColor(16)
-    readonly property color mprisBg:        hsv(0)  // commented out in Bar.qml
 
     // Semantic accent states — own saturation, deliberately off the hue shell.
     readonly property color good:           "#803aa54b"  // green
@@ -47,13 +45,11 @@ QtObject {
     readonly property color batteryCritical: critical
     readonly property color networkDown:    critical
     readonly property color audioMuted:     muted
-    readonly property color tempCritical:   critical
     readonly property color idleActive:     "#80848aa5"
     readonly property color powerPerf:      critical
     readonly property color powerBalanced:  hsv(222)
     readonly property color powerSaver:     good
     readonly property color tailscaleOn:    good
-    readonly property color langBg:         "#80646e7d"  // neutral grey, off-shell
 
     readonly property string fontFamily: "Cozette"
     readonly property string fontStyle: "Regular"

@@ -1,7 +1,5 @@
 function _ai_chat --description 'Internal: send a chat completion request and return content'
     # Args: model temperature messages_json
-    set -l ENDPOINT 'http://redline:7070/v1'
-
     set -l model $argv[1]
     set -l temperature $argv[2]
     set -l messages $argv[3]
@@ -13,7 +11,7 @@ function _ai_chat --description 'Internal: send a chat completion request and re
             '. + {temperature: $temp}')
     end
 
-    set -l response (curl -sS --max-time 600 -X POST "$ENDPOINT/chat/completions" \
+    set -l response (curl -sS --max-time 600 -X POST "$AI_ENDPOINT/chat/completions" \
         -H 'Content-Type: application/json' \
         -d "$payload")
     if test $status -ne 0

@@ -1,8 +1,8 @@
 import QtQuick
 import Quickshell
 
-// Top-anchored bar matching the waybar layout: workspaces+focused-window on the
-// left, system stats on the right. One instance per screen via Variants.
+// Top-anchored bar: workspaces+focused-window on the left, system stats on
+// the right. One instance per screen via Variants.
 PanelWindow {
     id: bar
     required property var modelData
@@ -20,7 +20,6 @@ PanelWindow {
         anchors.fill: parent
         color: Theme.barBg
 
-        // 3px bottom border, matching waybar's border-bottom.
         Rectangle {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             height: Theme.barBorderHeight
@@ -40,7 +39,7 @@ PanelWindow {
             FocusedWindow {}
         }
 
-        // Right: status modules. Order matches the waybar modules-right list.
+        // Right: status modules.
         Row {
             anchors {
                 right: parent.right
@@ -49,7 +48,6 @@ PanelWindow {
                 bottomMargin: Theme.barBorderHeight
             }
             spacing: 0
-            // Mpris {}
             IdleInhibitor {}
             Tailscale {}
             Audio {}

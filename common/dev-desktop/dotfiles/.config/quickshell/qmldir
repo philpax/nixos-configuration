@@ -15,7 +15,6 @@ FocusedWindow 1.0 FocusedWindow.qml
 Gpu 1.0 Gpu.qml
 IdleInhibitor 1.0 IdleInhibitor.qml
 Memory 1.0 Memory.qml
-Mpris 1.0 Mpris.qml
 Network 1.0 Network.qml
 Pill 1.0 Pill.qml
 Poller 1.0 Poller.qml

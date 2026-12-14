@@ -5,15 +5,13 @@ function _ai_request --description 'Internal: shared LLM request logic for ai/ai
     # system      — system message, or empty for none
     # temperature — sampling temperature, or empty for server default
     # Exports $_ai_model and $_ai_messages (with assistant reply appended) for follow-ups.
-    set -l DEFAULT_MODEL 'qwen4-35b-a3b-iq3s-dflash2-c1-1m'
-
     set -l name $argv[1]
     set -l desc $argv[2]
     set -l system_msg $argv[3]
     set -l temperature $argv[4]
     set -l user_args $argv[5..]
 
-    set -l model $DEFAULT_MODEL
+    set -l model $AI_DEFAULT_MODEL
     set -l prompt_parts
 
     set -l i 1
@@ -32,10 +30,10 @@ function _ai_request --description 'Internal: shared LLM request logic for ai/ai
                 echo "$desc" >&2
                 echo >&2
                 echo "Options:" >&2
-                echo "  -m, --model MODEL  Model to use (default: $DEFAULT_MODEL)" >&2
+                echo "  -m, --model MODEL  Model to use (default: $AI_DEFAULT_MODEL)" >&2
                 echo "  -h, --help         Show this help" >&2
                 echo >&2
-                echo "Endpoint: http://redline:7070/v1" >&2
+                echo "Endpoint: $AI_ENDPOINT" >&2
                 return
             case --
                 set i (math $i + 1)

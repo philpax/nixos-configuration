@@ -1,6 +1,6 @@
 import QtQuick
 
-// Coloured background block matching waybar's per-module pill look.
+// Coloured background block for a bar module pill.
 // For the common "single text label" case, set `text`; the pill auto-sizes.
 // Set `widthSample` to a worst-case string (e.g. "cpu 100%") to lock the pill's
 // width so neighbours don't shuffle as the value changes.

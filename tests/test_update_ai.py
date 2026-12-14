@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 from pathlib import Path
 
 # update-ai.py is hyphenated (a CLI script name), so it is not importable as a
@@ -83,15 +84,25 @@ def _ctx(providers):
         "maki_tier": update_ai.MAKI_TIER,
         "pt_class": update_ai.PT_CLASS,
         "pt_static_models": update_ai.PT_STATIC_MODELS,
+        "ai_endpoint": "http://redline:7070/v1",
+        "ai_default_model": update_ai.AI_DEFAULT_MODEL,
     }
 
 
+def _render(name, providers):
+    return update_ai._env.get_template(name).render(**_ctx(providers))
+
+
 def _render_maki(providers):
-    return update_ai._env.get_template("providers.toml.j2").render(**_ctx(providers))
+    return _render(".config/makima/providers.toml.j2", providers)
 
 
 def _render_pt(providers):
-    return update_ai._env.get_template("config.yaml.j2").render(**_ctx(providers))
+    return _render(".config/polytoken/config.yaml.j2", providers)
+
+
+def _render_ai_defaults(providers):
+    return _render(".config/fish/conf.d/ai-defaults.fish.j2", providers)
 
 
 # ---------------------------------------------------------------------------
@@ -289,21 +300,35 @@ class TestFmtPolytoken:
 
 
 # ---------------------------------------------------------------------------
+# ai-defaults fish template
+# ---------------------------------------------------------------------------
+
+
+class TestFmtAiDefaults:
+    def test_endpoint_and_model(self):
+        fish = _render_ai_defaults(_providers())
+        assert "set -g AI_ENDPOINT 'http://redline:7070/v1'" in fish
+        assert f"set -g AI_DEFAULT_MODEL '{update_ai.AI_DEFAULT_MODEL}'" in fish
+
+
+# ---------------------------------------------------------------------------
 # discover_templates — generic expander
 # ---------------------------------------------------------------------------
 
 
 class TestDiscoverTemplates:
-    def test_finds_every_colocated_template(self):
+    def test_finds_every_template(self):
         templates = update_ai.discover_templates()
         assert templates
-        names = {path.name for path in templates}
-        for directory in update_ai.TEMPLATE_DIRS:
-            assert names >= {path.name for path in directory.glob("*.j2")}
+        assert set(templates) == set(update_ai.TEMPLATE_ROOT.rglob("*.j2"))
 
-    def test_output_path_is_j2_stripped_sibling(self):
+    def test_output_path_mirrors_template_under_dotfiles(self):
         rendered = update_ai.render_all(_ctx(_providers()))
-        assert set(rendered) == {path.with_suffix("") for path in update_ai.discover_templates()}
+        expected = {
+            update_ai.DOTFILES_ROOT / t.relative_to(update_ai.TEMPLATE_ROOT).with_suffix("")
+            for t in update_ai.discover_templates()
+        }
+        assert set(rendered) == expected
 
 
 # ---------------------------------------------------------------------------
@@ -325,3 +350,15 @@ class TestCheckFile:
     def test_missing_file_drift(self, tmp_path):
         path = tmp_path / "missing"
         assert update_ai.check_file(path, "anything") is False
+
+
+def test_polytoken_functions_name_models_the_config_has():
+    config = (update_ai.DOTFILES_ROOT / ".config/polytoken/config.yaml").read_text()
+    functions = update_ai.DOTFILES_ROOT / ".config/fish/functions"
+    named = {
+        model
+        for path in functions.glob("polytoken-*.fish")
+        for model in re.findall(r"ananke-[a-z]+/[^\s\"(]+", path.read_text())
+    }
+    assert named
+    assert [model for model in sorted(named) if f"\n  {model}:\n" not in config] == []
