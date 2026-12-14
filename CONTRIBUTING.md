@@ -84,14 +84,14 @@ Use `uv run ruff format` to format changes. CI runs lint and tests, and evaluate
 
 `uv run update-ai.py` regenerates provider configs from the Ananke definitions in `mindgame/services/ananke.nix` and `redline/ai/ananke.nix`. Run it before syncing model changes; `--check` detects drift.
 
-### Current-host build-only verification
+### Checking machine configurations
 
-Capture a baseline before changing shared NixOS package or font definitions:
+`tests/check-hosts.py` evaluates every machine, including Frame, from any of them. Stubs under `tests/nix/stubs/` replace the hardware configuration and redline's secrets, which exist only on the machines.
 
 ```bash
-uv run tests/check-current-nixos.py baseline
-uv run tests/check-current-nixos.py evaluate --baseline <artifact>
-uv run tests/check-current-nixos.py build --baseline <artifact> --timeout 14400
+uv run tests/check-hosts.py                  # every machine evaluates
+uv run tests/check-hosts.py --against main   # which machines a change affects
+uv run tests/check-hosts.py --build          # build this machine's system without activating it
 ```
 
-The checker targets the current `mindgame` checkout with the existing host nixpkgs and hardware inputs. It builds without activating or syncing `/etc/nixos`, and verifies the running system is unchanged. A failed or changed baseline is an unresolved check; do not substitute Frame's pin or repair unrelated host inputs to pass it.
+A machine reported as `unchanged` has the same system derivation as the revision, so the change cannot affect it. For a changed one, the printed `nix-diff` command shows what differs. A new host-only input needs a stub there before the machine evaluates.
