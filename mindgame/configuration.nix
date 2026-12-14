@@ -1,20 +1,20 @@
-{ config, pkgs, ... }:
+{
+  _class,
+  config,
+  pkgs,
+  ...
+}:
 
 {
   imports = [
-    # <nixos-hardware/...>          # add when hardware is known
-    ../common-all/configuration.nix
-    ../common-ai/configuration.nix
-    ../common-desktop/configuration.nix
-    ../common-desktop/nvidia.nix
-    ../common-dev/configuration.nix
-    ../common-dev-desktop/configuration.nix
-    ./nixpkgs-xr.nix
-    ./nix-vrft.nix
-    ./nvidia-bsb-dsc.nix
-    (import ./programs { inherit config pkgs; })
-    (import ./services { inherit config pkgs; })
-  ];
+    ../common/all/configuration.nix
+    ../common/ai-inference/configuration.nix
+    ../common/ai-use/configuration.nix
+    ../common/desktop/configuration.nix
+    ../common/dev/configuration.nix
+    ../common/dev-desktop/configuration.nix
+  ]
+  ++ import ../lib/modules.nix _class ./.;
 
   system.stateVersion = "25.11";
 
@@ -77,7 +77,7 @@
       '';
     in
     "${pkgs.weston}/bin/weston --shell=kiosk -c ${greeterIni}";
-  # hardware.nvidia.package: ../common-desktop/nvidia.nix, plus ./nvidia-bsb-dsc.nix patches.
+  # hardware.nvidia.package: ../common/all/nixos/nvidia.nix, plus the ./nixos/nvidia-bsb-dsc.nix patches.
   hardware.graphics.enable = true;
   hardware.nvidia.modesetting.enable = true;
 

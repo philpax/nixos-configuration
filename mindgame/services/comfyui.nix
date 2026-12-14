@@ -1,6 +1,6 @@
 { config, pkgs, ... }:
 let
-  shared = import ../../common-all/comfyui.nix {
+  shared = import ../../common/ai-inference/lib/comfyui.nix {
     inherit pkgs;
     comfyuiDir = "${config.users.users.${config.mainUser}.home}/comfyui";
     port = 8188;

@@ -18,25 +18,25 @@ def write(path, content="fixture"):
 def tree(tmp_path):
     repo, home, system = tmp_path / "repo", tmp_path / "home", tmp_path / "system"
     home.mkdir()
-    for layer in ("common-z", "common-a", "machine"):
+    for layer in ("common/z", "common/a", "machine"):
         write(repo / layer / "configuration.nix")
         write(repo / layer / "dotfiles/.config/tool", layer)
-    write(repo / "common-z/dotfiles/.agents/skills/shared/SKILL.md")
-    write(repo / "common-z/dotfiles/.agents/skills/shared/.work-compatible")
-    write(repo / "common-z/dotfiles/.agents/skills/work/SKILL.md")
-    write(repo / "common-z/dotfiles/.agents/skills/work/.work-compatible")
+    write(repo / "common/z/dotfiles/.agents/skills/shared/SKILL.md")
+    write(repo / "common/z/dotfiles/.agents/skills/shared/.work-compatible")
+    write(repo / "common/z/dotfiles/.agents/skills/work/SKILL.md")
+    write(repo / "common/z/dotfiles/.agents/skills/work/.work-compatible")
     write(repo / "machine/dotfiles/.agents/skills/shared/SKILL.md")
     write(repo / "machine/dotfiles/.agents/skills/machine/SKILL.md")
     write(repo / "machine/dotfiles/.agents/skills/machine/.work-compatible")
-    write(repo / "common-z/dotfiles/.claude-plugins/plugin/.claude-plugin/plugin.json", "{}")
+    write(repo / "common/z/dotfiles/.claude-plugins/plugin/.claude-plugin/plugin.json", "{}")
     write(repo / "machine/dotfiles/.claude-plugins/plugin/.claude-plugin/plugin.json", "{}")
-    write(repo / "common-z/dotfiles/.claude/CLAUDE.md")
+    write(repo / "common/z/dotfiles/.claude/CLAUDE.md")
     return repo, home, system
 
 
 def test_optional_system_extension_preserves_identical_home_inventory(tree):
     repo, home, system = tree
-    layers = ("common-z", "common-a", "machine")
+    layers = ("common/z", "common/a", "machine")
     personal, overrides = workflow.collect_links(repo, home, layers)
     combined, combined_overrides = workflow.collect_links(repo, home, layers, nixos_root=system)
     assert {
@@ -61,20 +61,20 @@ def test_optional_system_extension_preserves_identical_home_inventory(tree):
 def test_ordered_layers_are_not_resorted_and_machine_is_applied_once(tree):
     repo, home, _ = tree
     links, overrides = workflow.collect_links(
-        repo, home, ("machine", "common-z", "common-a", "machine")
+        repo, home, ("machine", "common/z", "common/a", "machine")
     )
     tool_overrides = [item for item in overrides if item[0] == home / ".config/tool"]
     assert [(old.parts[-4], new.parts[-4]) for _, old, new in tool_overrides] == [
-        ("common-z", "common-a"),
-        ("common-a", "machine"),
+        ("z", "a"),
+        ("a", "machine"),
     ]
     assert links[home / ".config/tool"] == repo / "machine/dotfiles/.config/tool"
 
 
 def test_file_builder_strips_dotfiles_prefix(tree):
     repo, home, _ = tree
-    links = dict(workflow.build_symlink_list(repo, home, "common-z"))
-    assert links[home / ".config/tool"] == repo / "common-z/dotfiles/.config/tool"
+    links = dict(workflow.build_symlink_list(repo, home, "common/z"))
+    assert links[home / ".config/tool"] == repo / "common/z/dotfiles/.config/tool"
     assert home / ".claude/CLAUDE.md" in links
     assert not any(".agents" in path.parts or ".claude-plugins" in path.parts for path in links)
     assert workflow.build_symlink_list(repo, home, "absent") == []
@@ -106,18 +106,18 @@ def test_selection_rejects_unsafe_names(tree, name):
         workflow.collect_links(repo, home, (name,))
 
 
-def test_selection_accepts_dotfiles_only_and_json_only_targets(tree):
+def test_selection_accepts_targets_with_only_dotfiles_or_only_nix(tree):
     repo, home, _ = tree
     write(repo / "dotfile/dotfiles/.tool")
-    write(repo / "manifest/sync.json", "{}")
-    links, _ = workflow.collect_links(repo, home, ("dotfile", "manifest"))
+    write(repo / "bare/configuration.nix", "{}")
+    links, _ = workflow.collect_links(repo, home, ("dotfile", "bare"))
     assert home / ".tool" in links
     with pytest.raises(ValueError, match="Unknown sync layer"):
         workflow.collect_links(repo, home, ("nope",))
     with pytest.raises(ValueError, match="at least one"):
         workflow.collect_links(repo, home, ())
     with pytest.raises(FileNotFoundError, match="Configuration file"):
-        workflow.collect_links(repo, home, ("manifest",), nixos_root=tree[2])
+        workflow.collect_links(repo, home, ("dotfile",), nixos_root=tree[2])
     with pytest.raises(ValueError, match="must not overlap"):
         workflow.collect_links(repo, home, ("machine",), nixos_root=home / "system")
 
@@ -130,11 +130,11 @@ def test_sources_are_canonical_and_cannot_escape_repo(tree, tmp_path):
     with pytest.raises(ValueError, match="Source escapes repository"):
         workflow.collect_links(repo, home, ("machine",))
     skill.unlink()
-    skill.symlink_to(repo / "common-z/dotfiles/.agents/skills/work", target_is_directory=True)
+    skill.symlink_to(repo / "common/z/dotfiles/.agents/skills/work", target_is_directory=True)
     alias = tmp_path / "repo-alias"
     alias.symlink_to(repo, target_is_directory=True)
     links, _ = workflow.collect_links(alias, home, ("machine",))
-    assert links[home / ".agents/skills/escape"] == repo / "common-z/dotfiles/.agents/skills/work"
+    assert links[home / ".agents/skills/escape"] == repo / "common/z/dotfiles/.agents/skills/work"
     assert all(
         source == source.resolve()
         for destination, source in links.items()
@@ -161,7 +161,7 @@ def plan_for(tree, operations=(), **kwargs):
         target="machine",
         home=home,
         repo=repo,
-        layers=("common-z", "common-a", "machine"),
+        layers=("common/z", "common/a", "machine"),
         exclusions=(),
         operations=tuple(operations),
         overrides=(),
@@ -175,7 +175,7 @@ def plan_for(tree, operations=(), **kwargs):
 def selected_plan(tree, *, system=False):
     repo, home, root = tree
     selected, overrides = workflow.collect_links(
-        repo, home, ("common-z", "common-a", "machine"), nixos_root=root if system else None
+        repo, home, ("common/z", "common/a", "machine"), nixos_root=root if system else None
     )
     return plan_for(
         tree, [Operation(path, source) for path, source in selected.items()], overrides=overrides
@@ -195,7 +195,7 @@ def test_view_has_legacy_categories_relative_paths_and_optional_system(tree):
         assert title in text
     for group in ("agents-skills", "claude-skills", "claude-plugins", "machine"):
         assert f"  {group} (" in text
-    assert "Imported layers: common-z common-a\n" in text
+    assert "Imported layers: common/z common/a\n" in text
     assert "~/.config/tool [create]" in text
     assert "~/.claude/skills -> ~/.agents/skills [create]" in text
     assert "NixOS configuration" not in text
@@ -223,7 +223,7 @@ def test_exclusions_conflicts_stale_protection_and_overrides(tree):
         ],
         exclusions=(".secret", ".config/private"),
         warnings=(f"Preserve modified object: {home / '.changed'}",),
-        overrides=((home / ".config/tool", repo / "common-a/dotfiles/.config/tool", source),),
+        overrides=((home / ".config/tool", repo / "common/a/dotfiles/.config/tool", source),),
     )
     text = workflow.describe_sync_plan(plan, footer=("Startup remains disabled.",), full=True)
     inventory, exclusions = text.split("Exclusions", 1)
@@ -234,7 +234,7 @@ def test_exclusions_conflicts_stale_protection_and_overrides(tree):
     assert "protected: unsafe parent" in text
     assert "Stale symlinks to remove (1):\n  ~/.old" in text
     assert "~/.old-modified: stale object changed (skipped; left untouched)" in text
-    assert "~/.config/tool: common-a -> machine" in text
+    assert "~/.config/tool: common/a -> machine" in text
     assert text.endswith("Startup remains disabled.")
     assert "~/.changed" in text
     assert str(home) not in text and str(repo) not in text
@@ -243,7 +243,7 @@ def test_exclusions_conflicts_stale_protection_and_overrides(tree):
 def test_default_view_lists_only_changes(tree):
     repo, home, _ = tree
     source = repo / "machine/dotfiles/.config/tool"
-    older = repo / "common-a/dotfiles/.config/tool"
+    older = repo / "common/a/dotfiles/.config/tool"
     kept = Operation(home / ".kept", source, "keep")
     excluded = Operation(home / ".secret", source, "protected", protection="exclusion")
     overrides = ((home / ".kept", older, source), (home / ".new", older, source))
@@ -260,7 +260,7 @@ def test_default_view_lists_only_changes(tree):
     text = workflow.describe_sync_plan(plan)
     assert "Dotfiles (1):" in text and "~/.new [create]" in text
     assert "Stale symlinks to remove (1):\n  ~/.old" in text
-    assert "Layer overrides (1):\n  ~/.new: common-a -> machine" in text
+    assert "Layer overrides (1):\n  ~/.new: common/a -> machine" in text
     assert ".kept" not in text and ".secret" not in text
     assert "Not shown: 1 unchanged, 1 excluded (use --full to list)." in text
     assert "No link changes." not in text

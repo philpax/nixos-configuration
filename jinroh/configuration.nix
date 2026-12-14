@@ -2,8 +2,8 @@
 
 {
   imports = [
-    ../common-all/configuration.nix
-    ../common-desktop/configuration.nix
+    ../common/all/configuration.nix
+    ../common/desktop/configuration.nix
   ];
 
   system.stateVersion = "24.11";

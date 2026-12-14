@@ -1,5 +1,5 @@
 ---
-description: Use when creating a new agent skill. Discovers the current skill targets (the repo-root dirs with a dotfiles/ subdir, defaulting to common-dev, plus the local .agents/skills store), asks which one the skill should live in, then scaffolds SKILL.md in the house format and verifies it will be picked up.
+description: Use when creating a new agent skill. Discovers the current skill targets (the machines and shared layers with a dotfiles/ subdir, defaulting to common/ai-use, plus the local .agents/skills store), asks which one the skill should live in, then scaffolds SKILL.md in the house format and verifies it will be picked up.
 ---
 
 # Creating a new skill
@@ -13,9 +13,9 @@ This repo keeps agent skills in two kinds of places, and a new skill needs to la
 1. **Understand the ask.** What should the skill do, and when should it trigger? Propose a kebab-case `<name>` for the skill folder from the user's description, plus a one-line description containing the trigger phrases. If the request doesn't give you enough to name it, say what you'll call it and let the user correct you.
 
 2. **Discover, then ask which target.** The target list changes as machines and layers come and go, so don't rely on a remembered list — enumerate the current targets at runtime:
-   - List the repo-root dirs that own a `dotfiles/` subdir (`find . -maxdepth 1 -type d ! -name '.*' -exec test -d {}/dotfiles \; -print` or `ls -d */dotfiles`). Each one is a skill target: skills live at `<layer>/dotfiles/.agents/skills/<name>/SKILL.md`. sync.py scans every layer's `dotfiles/.agents/skills` subdirectory, so any existing folder is a valid target with no further wiring. Only list what's actually there — don't invent machines or layers that don't have a `dotfiles/` folder.
+   - List the machines and shared layers that own a `dotfiles/` subdir (`ls -d */dotfiles common/*/dotfiles`). Each one is a skill target: skills live at `<layer>/dotfiles/.agents/skills/<name>/SKILL.md`. sync.py scans every layer's `dotfiles/.agents/skills` subdirectory, so any existing folder is a valid target with no further wiring. Only list what's actually there — don't invent machines or layers that don't have a `dotfiles/` folder.
    - Add the one fixed target: `.agents/skills/<name>/SKILL.md` (this repo only — Claude Code project skills via the `.claude/skills` → `.agents/skills` symlink).
-   - Default to `common-dev` when it's among the discovered folders — it holds the shared dev-workflow skills (committing, GitHub issues, contributing docs, prose). Present all targets: in Polytoken, use `ask_user_question` with common-dev as the recommended selectable option and `.agents/skills` as the second, free text for anything else; in Claude Code, present the list plainly and wait for the answer. If the user wants a target that has no `dotfiles/` folder yet, offer to create it as part of the scaffold.
+   - Default to `common/ai-use` when it's among the discovered folders — it holds the shared dev-workflow skills (committing, GitHub issues, contributing docs, prose). Present all targets: in Polytoken, use `ask_user_question` with common/ai-use as the recommended selectable option and `.agents/skills` as the second, free text for anything else; in Claude Code, present the list plainly and wait for the answer. If the user wants a target that has no `dotfiles/` folder yet, offer to create it as part of the scaffold.
    - If the repo isn't this one (no `<target>/dotfiles/` tree), say so and ask where the user keeps their skills instead of guessing.
 
 3. **Check for collisions.** If the target dir already has a `<name>/`, stop and propose a different name or ask before overwriting anything.

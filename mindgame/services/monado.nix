@@ -53,7 +53,7 @@
   # / 0282 Bigeye DFU / 0105 audio strap. The usb rule isn't redundant with the
   # hidraw one — /dev/bus/usb/... is 0664 root:root with no uaccess ACL, so
   # anything going through libusb rather than hidraw can read but not write.
-  # `wheel` because common-all lists plugdev but no such group exists here.
+  # `wheel` because common/all lists plugdev but no such group exists here.
   services.udev.extraRules = ''
     KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="35bd", MODE="0660", GROUP="wheel"
     SUBSYSTEM=="usb", ATTRS{idVendor}=="35bd", MODE="0660", GROUP="wheel"

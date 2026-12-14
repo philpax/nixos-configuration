@@ -5,7 +5,7 @@ import pytest
 from frame.niri_config import adapt_config
 
 ROOT = Path(__file__).resolve().parents[1]
-SHARED_CONFIG = ROOT / "common-dev-desktop/dotfiles/.config/niri/config.kdl"
+SHARED_CONFIG = ROOT / "common/dev-desktop/dotfiles/.config/niri/config.kdl"
 
 
 def test_adapt_shared_config_for_nested_frame() -> None:

@@ -2,7 +2,7 @@
 
 let
   folders = import ../folders.nix;
-  topology = import ../../common-all/syncthing-topology.nix;
+  topology = import ../../common/all/services/syncthing/topology.nix;
   gamesDir = "${folders.installers}/Games";
   gameFolder = name: {
     path = "${gamesDir}/${name}";

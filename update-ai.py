@@ -11,11 +11,11 @@ manual drift surfaces as a diff on the next run.
 
 Sources:
   mindgame/services/ananke.nix   -> ananke-mindgame provider
-  redline/ai/ananke.nix          -> ananke-redline provider
+  redline/services/ananke.nix    -> ananke-redline provider
 
 Outputs:
-  common-dev/dotfiles/.config/makima/providers.toml
-  common-all/dotfiles/.config/polytoken/config.yaml
+  common/ai-use/dotfiles/.config/makima/providers.toml
+  common/ai-use/dotfiles/.config/polytoken/config.yaml
 """
 
 from __future__ import annotations
@@ -65,8 +65,9 @@ PT_STATIC_MODELS = [
     },
 ]
 
-MAKI_PATH = REPO_DIR / "common-dev" / "dotfiles" / ".config" / "makima" / "providers.toml"
-PT_PATH = REPO_DIR / "common-all" / "dotfiles" / ".config" / "polytoken" / "config.yaml"
+AI_CONFIG = REPO_DIR / "common/ai-use/dotfiles/.config"
+MAKI_PATH = AI_CONFIG / "makima/providers.toml"
+PT_PATH = AI_CONFIG / "polytoken/config.yaml"
 
 # Templates live beside their targets as `<name>.j2` (e.g. providers.toml.j2),
 # so the generation source for each file is obvious from its location. The

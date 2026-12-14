@@ -2,7 +2,7 @@
 """slurp — move file(s) or director(ies) into a target's dotfiles/ and symlink them back.
 
 The repository is target-first: each machine or shared layer ("target") owns a
-directory at the repo root (common-all/, common-desktop/, ..., redline/)
+directory (redline/, common/all/, common/desktop/, ...)
 containing its Nix files directly, plus a ``dotfiles/`` subdirectory where it
 has dotfiles.
 
@@ -174,10 +174,12 @@ def prompt_choice(prompt: str, choices: str, default: str) -> str:
 
 
 def target_candidates(dotfiles_root: Path) -> list[Path]:
-    """Repo-root dirs that own a dotfiles/ subdirectory (sorted)."""
-    if not dotfiles_root.is_dir():
-        return []
-    return sorted(d for d in dotfiles_root.iterdir() if d.is_dir() and (d / "dotfiles").is_dir())
+    """Machines and shared layers that own a dotfiles/ subdirectory (sorted)."""
+    return sorted(
+        d.parent
+        for pattern in ("*/dotfiles", "common/*/dotfiles")
+        for d in dotfiles_root.glob(pattern)
+    )
 
 
 def choose_target(dotfiles_root: Path) -> str:
@@ -192,7 +194,7 @@ def choose_target(dotfiles_root: Path) -> str:
         raise SystemExit("Error: no targets available.")
     print("Available targets:")
     for i, d in enumerate(candidates, 1):
-        print(f"  {i}. {d.name}")
+        print(f"  {i}. {d.relative_to(dotfiles_root)}")
     print()
     while True:
         try:
@@ -200,7 +202,7 @@ def choose_target(dotfiles_root: Path) -> str:
         except EOFError:
             raise SystemExit("Error: no target selected.")
         if raw.isdigit() and 1 <= int(raw) <= len(candidates):
-            return candidates[int(raw) - 1].name
+            return str(candidates[int(raw) - 1].relative_to(dotfiles_root))
         print(f"  {red('Invalid selection.')}")
 
 
@@ -560,7 +562,7 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=(
             "examples:\n"
             "  slurp ~/.config/nvim\n"
-            "  slurp -t common-all ~/.ssh\n"
+            "  slurp -t common/all ~/.ssh\n"
             "  slurp -t redline ~/my-custom-config\n"
             "  slurp --dry-run ~/.config/telescope\n"
             "  slurp --reverse ~/.config/nvim"

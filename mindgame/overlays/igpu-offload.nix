@@ -3,7 +3,7 @@
 #
 # The displays are on the 5090, so a client drawing here still hands its
 # buffers back across — fine for these two, not for the compositor or
-# anything that games. Machine-specific: common-dev-desktop declares both
+# anything that games. Machine-specific: common/dev-desktop declares both
 # packages, but paprika imports that layer and has no iGPU at this address.
 _final: prev:
 let

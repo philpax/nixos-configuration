@@ -1,4 +1,5 @@
 {
+  _class,
   config,
   lib,
   pkgs,
@@ -10,15 +11,12 @@ let
 in
 {
   imports = [
-    ../common-all/configuration.nix
-    ../common-ai/configuration.nix
-    ../common-desktop/nvidia.nix
-    ../common-dev/configuration.nix
-    ./ssd0.nix
-    (import ./ai { inherit config pkgs; })
-    (import ./services { inherit config lib pkgs; })
-    (import ./programs { inherit config pkgs; })
-  ];
+    ../common/all/configuration.nix
+    ../common/ai-inference/configuration.nix
+    ../common/ai-use/configuration.nix
+    ../common/dev/configuration.nix
+  ]
+  ++ import ../lib/modules.nix _class ./.;
 
   system.stateVersion = "24.11";
 
@@ -138,6 +136,10 @@ in
   hardware.graphics.enable32Bit = true;
   hardware.nvidia.open = true;
   hardware.nvidia.modesetting.enable = false;
+
+  # Both GPUs are RTX 3090s (sm_86). nixpkgs builds its own CUDA packages for them too.
+  ai.cudaCapabilities = [ "8.6" ];
+  nixpkgs.config = { inherit (config.ai) cudaCapabilities; };
   services.xserver.videoDrivers = [ "nvidia" ];
 
   # Podman owns the declarative workloads on this host.

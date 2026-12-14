@@ -23,20 +23,27 @@ def tree(tmp_path, monkeypatch):
     repo, home, nixos = tmp_path / "repo", tmp_path / "home", tmp_path / "nixos"
     home.mkdir()
     nixos.mkdir()
-    for name in ("common-all", "common-dev", "common-desktop", "aardvark", "redline"):
-        imports = "../common-all ../common-dev" if name == "aardvark" else "{}"
+    for name in ("common/all", "common/dev", "common/desktop", "aardvark", "redline"):
+        imports = (
+            "../common/all/configuration.nix ../common/dev/configuration.nix"
+            if name == "aardvark"
+            else "{}"
+        )
         write(repo / name / "configuration.nix", imports)
         write(repo / name / "dotfiles/.tool", name)
-    write(repo / "common-all/dotfiles/.gitconfig")
-    write(repo / "common-dev/dotfiles/.agents/skills/alpha/SKILL.md")
-    write(repo / "common-dev/dotfiles/.agents/skills/alpha/.work-compatible")
-    write(repo / "common-dev/dotfiles/.claude-plugins/plugin/.claude-plugin/plugin.json", "{}")
+    write(repo / "common/all/dotfiles/.gitconfig")
+    write(repo / "common/dev/dotfiles/.agents/skills/alpha/SKILL.md")
+    write(repo / "common/dev/dotfiles/.agents/skills/alpha/.work-compatible")
+    write(repo / "common/dev/dotfiles/.claude-plugins/plugin/.claude-plugin/plugin.json", "{}")
     write(
         repo / "frame/sync.json",
         json.dumps({"exclusions": []}),
     )
     write(repo / "frame/dotfiles/.tool", "frame")
-    write(repo / "frame/configuration.nix", "../common-all ../common-dev")
+    write(
+        repo / "frame/configuration.nix",
+        "../common/all/configuration.nix ../common/dev/configuration.nix",
+    )
     monkeypatch.setattr(sync, "TARGETS_ROOT", repo)
     monkeypatch.setattr(sync, "DOTFILES_TARGET", home)
     monkeypatch.setattr(sync, "NIXOS_TARGET", nixos)
@@ -61,12 +68,12 @@ def forbid(*args, **kwargs):
 @pytest.mark.parametrize(
     "content,expected",
     [
-        ("../common-all/configuration.nix", ["common-all"]),
+        ("../common/all/configuration.nix", ["common/all"]),
         (
-            "../common-dev/x.nix ../common-all/configuration.nix ../common-dev/y.nix",
-            ["common-all", "common-dev"],
+            "../common/dev/configuration.nix ../common/all/configuration.nix",
+            ["common/all", "common/dev"],
         ),
-        ("../../common-dev/programs/development.nix", ["common-dev"]),
+        ("../../common/ai-inference/lib/ananke.nix", []),
         ("./services/default.nix <nixos-hardware/lenovo> ../redline/x.nix", []),
         ("imports = [];", []),
         ("", []),
@@ -78,11 +85,14 @@ def test_parse_imported_layers(content, expected):
 
 def test_imports_include_transitive_submodules_and_deduplicate(tree):
     repo, _, _ = tree
-    write(repo / "aardvark/programs/dev.nix", "../../common-desktop ../common-all")
+    write(
+        repo / "aardvark/programs/dev.nix",
+        "../../common/desktop/configuration.nix ../common/all/configuration.nix",
+    )
     assert sync.get_imported_layers(repo / "aardvark/configuration.nix") == [
-        "common-all",
-        "common-desktop",
-        "common-dev",
+        "common/all",
+        "common/desktop",
+        "common/dev",
     ]
     assert sync.get_imported_layers(repo / "absent/configuration.nix") == []
 
@@ -92,12 +102,13 @@ def test_discover_targets_and_modes(tree):
     write(repo / ".agents/not-a-target")
     write(repo / "stray.txt")
     (repo / "alias").symlink_to(repo / "aardvark", target_is_directory=True)
-    targets = {directory.name for directory in sync.discover_targets()}
-    assert targets == {"common-all", "common-dev", "common-desktop", "aardvark", "redline", "frame"}
+    write(repo / "lib/modules.nix")
+    targets = set(sync.discover_targets())
+    assert targets == {"common/all", "common/dev", "common/desktop", "aardvark", "redline", "frame"}
     listing = sync.list_available_targets()
-    assert "aardvark (layers: common-all common-dev)" in listing
+    assert "aardvark (layers: common/all common/dev)" in listing
     assert "redline (no layers)" in listing
-    assert "frame (home only; layers: common-all common-dev)" in listing
+    assert "frame (home only; layers: common/all common/dev)" in listing
     assert sync.target_dir("aardvark") == repo / "aardvark"
 
 
@@ -111,12 +122,12 @@ def test_full_plan_uses_one_inventory_and_shared_renderer(tree):
     assert selected[home / ".claude/skills"] == home / ".agents/skills"
     assert (
         selected[home / ".claude-work/skills/alpha"]
-        == repo / "common-dev/dotfiles/.agents/skills/alpha"
+        == repo / "common/dev/dotfiles/.agents/skills/alpha"
     )
     assert plan.roots == (nixos,)
-    assert plan.layers == ("common-all", "common-dev", "aardvark")
+    assert plan.layers == ("common/all", "common/dev", "aardvark")
     assert plan.state_path == repo / ".sync-state.json"
-    assert "Imported layers: common-all common-dev" in sync.describe_sync_plan(plan)
+    assert "Imported layers: common/all common/dev" in sync.describe_sync_plan(plan)
 
 
 def test_main_applies_shared_engine_without_sudo_on_writable_system_root(tree, monkeypatch, capsys):
@@ -210,26 +221,26 @@ def test_unsettled_sync_still_asks(tree, monkeypatch, disturbance):
 
 def test_machine_switch_replaces_owned_entrypoint_and_removes_owned_stale_links(tree, monkeypatch):
     repo, home, nixos = tree
-    write(repo / "common-dev/dotfiles/.config/dev/config", "dev")
+    write(repo / "common/dev/dotfiles/.config/dev/config", "dev")
     assert main(monkeypatch, "aardvark") == 0
-    write(repo / "redline/configuration.nix", "../common-all")
+    write(repo / "redline/configuration.nix", "../common/all/configuration.nix")
     assert main(monkeypatch, "redline") == 0
     assert (nixos / "configuration.nix").readlink() == repo / "redline/configuration.nix"
     assert not (nixos / "aardvark").exists()
-    assert not (nixos / "common-dev").exists()
+    assert not (nixos / "common/dev").exists()
     assert not (home / ".config/dev").exists()
-    assert (home / ".gitconfig").readlink() == repo / "common-all/dotfiles/.gitconfig"
+    assert (home / ".gitconfig").readlink() == repo / "common/all/dotfiles/.gitconfig"
     assert (home / ".tool").readlink() == repo / "redline/dotfiles/.tool"
 
 
 def test_init_state_records_all_layers_but_only_matching_existing_links(tree, monkeypatch, capsys):
     repo, home, nixos = tree
-    desktop_source = write(repo / "common-desktop/dotfiles/.config/desktop")
+    desktop_source = write(repo / "common/desktop/dotfiles/.config/desktop")
     desktop = home / ".config/desktop"
     desktop.parent.mkdir()
     desktop.symlink_to(desktop_source)
     git = home / ".gitconfig"
-    git.symlink_to(repo / "common-all/dotfiles/.gitconfig")
+    git.symlink_to(repo / "common/all/dotfiles/.gitconfig")
     modified = write(home / ".tool", "mine")
     missing = home / ".agents/skills/alpha"
     before = (desktop.lstat().st_ino, git.lstat().st_ino)
@@ -237,13 +248,13 @@ def test_init_state_records_all_layers_but_only_matching_existing_links(tree, mo
     assert main(monkeypatch, "redline", "--init-state") == 0
     assert read_manifest() == {
         str(desktop): str(desktop_source),
-        str(git): str(repo / "common-all/dotfiles/.gitconfig"),
+        str(git): str(repo / "common/all/dotfiles/.gitconfig"),
     }
     assert json.loads((repo / ".sync-state.json").read_text())["schema_version"] == 2
     assert before == (desktop.lstat().st_ino, git.lstat().st_ino)
     assert modified.read_text() == "mine" and not os.path.lexists(missing)
     assert "no symlinks are changed" in capsys.readouterr().out
-    write(repo / "redline/configuration.nix", "../common-all")
+    write(repo / "redline/configuration.nix", "../common/all/configuration.nix")
     assert main(monkeypatch, "redline", "--force") == 0
     assert not os.path.lexists(desktop)
     assert git.is_symlink()
@@ -251,7 +262,7 @@ def test_init_state_records_all_layers_but_only_matching_existing_links(tree, mo
 
 def test_init_state_records_skills_wiring_and_work_only_when_matching(tree, monkeypatch):
     repo, home, _ = tree
-    source = repo / "common-dev/dotfiles/.agents/skills/alpha"
+    source = repo / "common/dev/dotfiles/.agents/skills/alpha"
     paths = (home / ".agents/skills/alpha", home / ".claude-work/skills/alpha")
     for destination in paths:
         destination.parent.mkdir(parents=True)
@@ -312,4 +323,4 @@ def test_mode_help_and_no_target_listing(tree, monkeypatch, capsys):
     assert main(monkeypatch) == 1
     output = capsys.readouterr().out
     assert "Available targets:" in output
-    assert "frame (home only; layers: common-all common-dev)" in output
+    assert "frame (home only; layers: common/all common/dev)" in output

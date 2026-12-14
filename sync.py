@@ -18,7 +18,7 @@ TARGETS_ROOT = REPO_DIR
 NIXOS_TARGET = Path("/etc/nixos")
 DOTFILES_TARGET = Path.home()
 STATE_FILE = REPO_DIR / ".sync-state.json"
-LAYER_IMPORT_RE = re.compile(r"\.\./(common-[a-z-]+)")
+LAYER_IMPORT_RE = re.compile(r"\.\./(common/[a-z-]+)/configuration\.nix")
 
 
 def target_dir(name: str) -> Path:
@@ -26,30 +26,28 @@ def target_dir(name: str) -> Path:
     return TARGETS_ROOT / name
 
 
-def discover_targets() -> list[Path]:
-    """Find target directories with Nix configuration, dotfiles, or sync metadata."""
-    if not TARGETS_ROOT.is_dir():
-        return []
-    return sorted(
-        directory
-        for directory in TARGETS_ROOT.iterdir()
+def discover_targets() -> list[str]:
+    """Name the machines, and the shared layers as ``common/<layer>``."""
+    return [
+        str(directory.relative_to(TARGETS_ROOT))
+        for directory in sorted([*TARGETS_ROOT.glob("[!.]*"), *TARGETS_ROOT.glob("common/*")])
         if directory.is_dir()
         and not directory.is_symlink()
-        and (
-            (directory / "configuration.nix").is_file()
-            or (directory / "dotfiles").is_dir()
-            or (directory / "sync.json").is_file()
-        )
-    )
+        and ((directory / "configuration.nix").is_file() or (directory / "dotfiles").is_dir())
+    ]
+
+
+def is_layer(name: str) -> bool:
+    return name.startswith("common/")
 
 
 def parse_imported_layers(content: str) -> list[str]:
-    """Extract sorted unique common-* layer names from Nix import paths."""
+    """Extract the sorted unique shared layers that Nix import paths name."""
     return sorted(set(LAYER_IMPORT_RE.findall(content)))
 
 
 def get_imported_layers(config_path: Path) -> list[str]:
-    """Include common-* imports in the machine's configuration and Nix submodules."""
+    """Include shared layers imported by the machine's configuration and Nix submodules."""
     if not config_path.is_file():
         return []
     layers: set[str] = set()
@@ -65,21 +63,14 @@ def is_home_target(name: str) -> bool:
 
 def list_available_targets() -> list[str]:
     """List machine targets and their selection mode or imported layers."""
-    if not TARGETS_ROOT.is_dir():
-        print(f"  Error: targets directory not found at {TARGETS_ROOT}")
-        return []
     targets = []
-    for entry in discover_targets():
-        if entry.name.startswith("common"):
+    for name in discover_targets():
+        if is_layer(name):
             continue
-        config = entry / "configuration.nix"
-        notes = ["home only"] if is_home_target(entry.name) else []
-        if config.is_file():
-            layers = get_imported_layers(config)
-            notes.append(f"layers: {' '.join(layers)}" if layers else "no layers")
-        else:
-            notes.append("no configuration.nix")
-        targets.append(f"{entry.name} ({'; '.join(notes)})")
+        notes = ["home only"] if is_home_target(name) else []
+        layers = get_imported_layers(target_dir(name) / "configuration.nix")
+        notes.append(f"layers: {' '.join(layers)}" if layers else "no layers")
+        targets.append(f"{name} ({'; '.join(notes)})")
     return targets
 
 
@@ -104,7 +95,7 @@ def plan_sync(target: str, *, force=False, initialize=False) -> sync_engine.Sync
         raise ValueError(f"Unsafe sync target: {target!r}")
     home_only = is_home_target(target)
     shared = (
-        [directory.name for directory in discover_targets() if directory.name.startswith("common-")]
+        filter(is_layer, discover_targets())
         if initialize
         else get_imported_layers(target_dir(target) / "configuration.nix")
     )
@@ -171,7 +162,7 @@ def main():
     parser.add_argument(
         "--init-state",
         action="store_true",
-        help="Record existing matching symlinks from all common-* layers and the target; "
+        help="Record existing matching symlinks from all shared layers and the target; "
         "never change links",
     )
     parser.add_argument(

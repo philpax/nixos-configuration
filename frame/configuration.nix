@@ -1,6 +1,11 @@
-# Steam Frame: SteamOS with Nix and system-manager. Shared layers come in
-# through their portable.nix; ./steamos.nix supplies the NixOS options they use.
-{ config, pkgs, ... }:
+# Steam Frame: SteamOS with Nix and system-manager. ./steamos.nix supplies the NixOS options that
+# the shared layers use outside their nixos/ directories.
+{
+  _class,
+  config,
+  pkgs,
+  ...
+}:
 
 let
   cursorPython = pkgs.python3.withPackages (python: [ (python.python-xlib or python.xlib) ]);
@@ -11,12 +16,13 @@ in
 {
   imports = [
     ./steamos.nix
-    ./niri.nix
-    ../common-all/portable.nix
-    ../common-dev/portable.nix
-    ../common-desktop/portable.nix
-    ../common-dev-desktop/portable.nix
-  ];
+    ../common/all/configuration.nix
+    ../common/ai-use/configuration.nix
+    ../common/desktop/configuration.nix
+    ../common/dev/configuration.nix
+    ../common/dev-desktop/configuration.nix
+  ]
+  ++ import ../lib/modules.nix _class ./.;
 
   mainUser = "steamos";
   philpax.syncthing.device = "frame";

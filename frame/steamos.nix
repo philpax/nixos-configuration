@@ -1,7 +1,7 @@
-# Implements, on SteamOS through system-manager, the NixOS options that the
-# shared layers use, so each layer's portable.nix means the same thing on Frame
-# as on the NixOS machines. Options are declared only as far as the layers need
-# them; anything else fails evaluation rather than being silently ignored.
+# Implements, on SteamOS through system-manager, the NixOS options that the shared layers use outside
+# their nixos/ directories, so those modules mean the same thing on Frame as on the NixOS machines.
+# Options are declared only as far as the layers need them; anything else fails evaluation rather
+# than being silently ignored.
 {
   config,
   lib,

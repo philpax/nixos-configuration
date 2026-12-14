@@ -29,7 +29,7 @@ def tree(tmp_path):
     repo, home = tmp_path / "repo", tmp_path / "home"
     repo.mkdir()
     home.mkdir()
-    layers = ("common-all", "common-dev", "common-desktop", "common-dev-desktop")
+    layers = ("common/all", "common/dev", "common/desktop", "common/dev-desktop")
     for layer in layers:
         put(repo / layer / "configuration.nix", "{}")
         (repo / layer / "dotfiles").mkdir()
@@ -138,14 +138,14 @@ def test_unsafe_or_unknown_home_target_is_rejected(tree, target):
 
 def test_home_sync_selection_and_overrides(tree, monkeypatch, capsys):
     repo, home = tree
-    put(repo / "common-all/dotfiles/.config/tool", "all")
-    put(repo / "common-dev-desktop/dotfiles/.config/tool", "desktop")
+    put(repo / "common/all/dotfiles/.config/tool", "all")
+    put(repo / "common/dev-desktop/dotfiles/.config/tool", "desktop")
     winner = put(repo / "frame/dotfiles/.config/tool", "frame")
     key = put(repo / "frame/dotfiles/.ssh/key", "synthetic-key")
     put(repo / "frame/dotfiles/.excluded/child", "never")
-    put(repo / "common-dev/dotfiles/.agents/skills/skill/SKILL.md")
-    put(repo / "common-dev/dotfiles/.agents/skills/skill/.work-compatible")
-    put(repo / "common-dev/dotfiles/.claude-plugins/plugin/.claude-plugin/plugin.json", "{}")
+    put(repo / "common/dev/dotfiles/.agents/skills/skill/SKILL.md")
+    put(repo / "common/dev/dotfiles/.agents/skills/skill/.work-compatible")
+    put(repo / "common/dev/dotfiles/.claude-plugins/plugin/.claude-plugin/plugin.json", "{}")
     proposal = plan(tree)
     assert proposal.layers[-1] == "frame"
     assert dict(proposal.symlinks)[home / ".config/tool"] == winner
@@ -176,7 +176,7 @@ def test_frame_passive_desktop_selection(tmp_path):
 @pytest.mark.parametrize("relative", FRAME_EXCLUSIONS)
 def test_home_sync_protected_paths(tree, monkeypatch, relative):
     repo, home = tree
-    source = put(repo / "common-all/dotfiles" / relative)
+    source = put(repo / "common/all/dotfiles" / relative)
     destination = home / relative
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.symlink_to(source)
@@ -198,7 +198,7 @@ def test_home_exclusions_come_only_from_declaration_and_control_paths(tree):
     selection["exclusions"] = []
     declaration.write_text(json.dumps(selection))
     sources = {
-        home / relative: put(repo / "common-all/dotfiles" / relative)
+        home / relative: put(repo / "common/all/dotfiles" / relative)
         for relative in (".bashrc", ".config/mimeapps.list", "nixos-clean.sh")
     }
     proposal = plan(tree)
@@ -224,7 +224,7 @@ def test_home_exclusions_come_only_from_declaration_and_control_paths(tree):
 )
 def test_declared_credentials_follow_shared_ownership_rules(tree, relative):
     repo, home = tree
-    source = put(repo / "common-all/dotfiles" / relative, "synthetic-repository-credential")
+    source = put(repo / "common/all/dotfiles" / relative, "synthetic-repository-credential")
     destination = home / relative
     first = plan(tree)
     assert dict(first.symlinks)[destination] == source
@@ -258,7 +258,7 @@ def test_declared_credentials_follow_shared_ownership_rules(tree, relative):
 )
 def test_declared_credentials_preserve_existing_unowned_files(tree, relative):
     repo, home = tree
-    put(repo / "common-all/dotfiles" / relative, "synthetic-repository-credential")
+    put(repo / "common/all/dotfiles" / relative, "synthetic-repository-credential")
     destination = put(home / relative, "synthetic-existing-credential")
     proposal = plan(tree)
     operation = next(op for op in proposal.operations if op.destination == destination)
@@ -270,7 +270,7 @@ def test_declared_credentials_preserve_existing_unowned_files(tree, relative):
 
 def test_ancestor_exclusion_covers_descendants_in_selection_and_stale(tree):
     repo, home = tree
-    source = put(repo / "common-desktop/dotfiles/.excluded/child")
+    source = put(repo / "common/desktop/dotfiles/.excluded/child")
     assert (home / ".excluded/child", source) not in plan(tree).symlinks
     destination = home / ".excluded/child"
     destination.parent.mkdir(parents=True)
@@ -302,7 +302,7 @@ def test_home_sync_state_isolation(tree):
 
 def test_home_sync_rejects_outside_and_symlink_escape(tree, tmp_path):
     repo, home = tree
-    source = put(repo / "common-all/dotfiles/.config/tool")
+    source = put(repo / "common/all/dotfiles/.config/tool")
     outside = tmp_path / "outside"
     outside.mkdir()
     escaped = put(outside / "keep", "keep")
@@ -351,7 +351,7 @@ def test_state_outside_home_rejected(tree, tmp_path):
 
 def test_home_dry_run_no_mutation(tree, monkeypatch, capsys):
     repo, home = tree
-    put(repo / "common-all/dotfiles/.config/tool")
+    put(repo / "common/all/dotfiles/.config/tool")
     put(home / ".config/tool", "conflict")
     before = snapshot(home)
     # The helper's confirmation sentinel fails the test if a dry-run prompts.
@@ -401,7 +401,7 @@ def test_home_resync_owned_stale_only(tree):
 @pytest.mark.parametrize("owned", [False, True])
 def test_home_selected_modified_or_unowned_symlink_survives(tree, owned):
     repo, home = tree
-    desired = put(repo / "common-all/dotfiles/tool")
+    desired = put(repo / "common/all/dotfiles/tool")
     old = put(repo / "old")
     destination = home / "tool"
     destination.symlink_to(old)
@@ -417,7 +417,7 @@ def test_home_selected_modified_or_unowned_symlink_survives(tree, owned):
 def test_owned_source_change_and_desired_noop(tree):
     repo, home = tree
     old = put(repo / "old")
-    desired = put(repo / "common-all/dotfiles/tool")
+    desired = put(repo / "common/all/dotfiles/tool")
     destination = home / "tool"
     destination.symlink_to(old)
     write_state(tree, {destination: old})
@@ -435,7 +435,7 @@ def test_owned_source_change_and_desired_noop(tree):
 
 def test_owned_links_follow_a_layer_that_moved(tree):
     repo, home = tree
-    source = put(repo / "common-all/dotfiles/tool")
+    source = put(repo / "common/all/dotfiles/tool")
     old = repo / "former-layer/dotfiles/tool"
     (home / "tool").symlink_to(old)
     write_state(tree, {home / "tool": old})
@@ -447,7 +447,7 @@ def test_home_failure_second_link_records_progress_and_retains_unvisited(tree, m
     repo, home = tree
     # Paths sort after the personal wiring, and the injected failure selects tool links only.
     for name in ("a", "b", "c"):
-        put(repo / "common-all/dotfiles" / name)
+        put(repo / "common/all/dotfiles" / name)
     old = put(repo / "old-c")
     (home / "c").symlink_to(old)
     write_state(tree, {home / "c": old})
@@ -464,17 +464,17 @@ def test_home_failure_second_link_records_progress_and_retains_unvisited(tree, m
         with pytest.raises(OSError, match="second link"):
             sync_engine.apply_sync(proposal, confirmed=True)
     manifest = read_manifest(proposal.state_path)
-    assert manifest[str(home / "a")] == str(repo / "common-all/dotfiles/a")
+    assert manifest[str(home / "a")] == str(repo / "common/all/dotfiles/a")
     assert manifest[str(home / "c")] == str(old)
     assert str(home / "b") not in manifest
     sync_engine.apply_sync(plan(tree), confirmed=True)
     assert (home / "b").is_symlink()
-    assert (home / "c").readlink() == repo / "common-all/dotfiles/c"
+    assert (home / "c").readlink() == repo / "common/all/dotfiles/c"
 
 
 def test_changed_object_and_parent_after_plan_preserved(tree, tmp_path):
     repo, home = tree
-    put(repo / "common-all/dotfiles/.config/tool")
+    put(repo / "common/all/dotfiles/.config/tool")
     proposal = plan(tree)
     outside = tmp_path / "outside"
     outside.mkdir()
@@ -508,7 +508,7 @@ def test_empty_selected_set_still_removes_stale_and_saves_state(tree):
 
 def test_first_sync_removes_old_cc_leaves_without_touching_agents_tree(tree):
     repo, home = tree
-    source = put(repo / "common-dev/dotfiles/.agents/skills/example/SKILL.md").parent
+    source = put(repo / "common/dev/dotfiles/.agents/skills/example/SKILL.md").parent
     old_source = put(repo / "old-skills/example/SKILL.md").parent
     old = home / ".claude/skills/example"
     old.parent.mkdir(parents=True)
@@ -531,7 +531,7 @@ def test_first_sync_removes_old_cc_leaves_without_touching_agents_tree(tree):
 
 def test_work_account_follows_winning_skill_marker(tree):
     repo, home = tree
-    base = put(repo / "common-dev/dotfiles/.agents/skills/skill/SKILL.md").parent
+    base = put(repo / "common/dev/dotfiles/.agents/skills/skill/SKILL.md").parent
     put(base / ".work-compatible")
     override = put(repo / "frame/dotfiles/.agents/skills/skill/SKILL.md").parent
     proposal = plan(tree)

@@ -18,18 +18,18 @@ This skill was written for one deployment. Everything below is a local value; su
 |---|---|
 | ananke source (and `dump-gguf`/`estimate` examples) | `/mnt/ssd0/ai/ananke` |
 | model files (GGUFs, `bench/` dirs) | `/mnt/ssd0/ai/llm` |
-| the model list config | `~/nixos-configuration/redline/ai/ananke.nix` |
-| ananke flake pin | `~/nixos-configuration/common-ai/ananke.nix` |
-| llama.cpp flake pin | `~/nixos-configuration/common-ai/llama-flake/flake.nix` |
+| the model list config | `~/nixos-configuration/redline/services/ananke.nix` |
+| ananke flake pin | `~/nixos-configuration/common/ai-inference/nixos/ananke.nix` |
+| llama.cpp flake pin | `~/nixos-configuration/common/ai-inference/llama-flake/flake.nix` |
 | llama.cpp source checkout | `~/programming/llama.cpp` |
-| ik_llama.cpp flake pin | `~/nixos-configuration/common-ai/ik-llama-flake/flake.nix` |
+| ik_llama.cpp flake pin | `~/nixos-configuration/common/ai-inference/ik-llama-flake/flake.nix` |
 | ik_llama.cpp source checkout | `~/programming/ik_llama.cpp` |
 
 Both llama-server binaries are on `PATH`: mainline as `llama-server`, the fork (ikawrakow's ik_llama.cpp) as `ik-llama-server` — prefixed so the names don't collide. See *Serving with ik_llama.cpp*.
 
 **Ports.** OpenAI-compatible API on **7070**; management API + dashboard on **7071**; each service also gets a raw llama-server reverse proxy on **8200 + its index** in the model list.
 
-**Deploy (NixOS-specific).** The systemd unit runs the ananke that `common-ai/ananke.nix` pins, not the source checkout: to deploy a change to ananke itself, push it and bump `rev` there. Apply config with `sudo nixos-rebuild switch`, restart with `sudo systemctl restart ananke`, drive with the `anankectl` CLI. A non-Nix deployment substitutes its own build/deploy/restart path here.
+**Deploy (NixOS-specific).** The systemd unit runs the ananke that `common/ai-inference/nixos/ananke.nix` pins, not the source checkout: to deploy a change to ananke itself, push it and bump `rev` there. Apply config with `sudo nixos-rebuild switch`, restart with `sudo systemctl restart ananke`, drive with the `anankectl` CLI. A non-Nix deployment substitutes its own build/deploy/restart path here.
 
 **Integrations.** `discordVisible` is a bespoke helper (yours may differ or be absent) — see *Vocabulary*.
 
@@ -256,7 +256,7 @@ Two halves: llama.cpp must support it, and ananke's estimator must size it. Chec
 
 ```
 cd ~/programming/llama.cpp
-REV=$(grep -oP 'llama.cpp/\K[0-9a-f]{40}' ~/nixos-configuration/common-ai/llama-flake/flake.nix)
+REV=$(grep -oP 'llama.cpp/\K[0-9a-f]{40}' ~/nixos-configuration/common/ai-inference/llama-flake/flake.nix)
 git fetch origin "$REV" && git checkout "$REV"
 ```
 

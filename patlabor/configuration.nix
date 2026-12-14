@@ -1,18 +1,21 @@
 # ASUS ROG Zephyrus G14 2026 (GU405AR): Intel Core Ultra 9 386H + RTX 5070 Ti
 # Mobile as PRIME offload. Not in nixos-hardware; settings mirror asus/zephyrus/gu605cw.
-{ config, pkgs, ... }:
+{
+  _class,
+  config,
+  pkgs,
+  ...
+}:
 
 {
   imports = [
-    ../common-all/configuration.nix
-    ../common-desktop/configuration.nix
-    ../common-desktop/nvidia.nix
-    ../common-dev/configuration.nix
-    ../common-dev-desktop/configuration.nix
-    ./power.nix
-    ./sleep.nix
-    ./slash-clock.nix
-  ];
+    ../common/all/configuration.nix
+    ../common/desktop/configuration.nix
+    ../common/ai-use/configuration.nix
+    ../common/dev/configuration.nix
+    ../common/dev-desktop/configuration.nix
+  ]
+  ++ import ../lib/modules.nix _class ./.;
 
   system.stateVersion = "26.05";
 
@@ -117,6 +120,6 @@
     enable = true;
     defaultNetwork.settings.dns_enabled = true;
   };
-  # Root-equivalent; see the note on extraGroups in ../common-all/configuration.nix.
+  # Root-equivalent; see the note on extraGroups in ../common/all/configuration.nix.
   users.users.${config.mainUser}.extraGroups = [ "docker" ];
 }

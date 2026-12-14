@@ -10,7 +10,7 @@ import pytest
 
 FISH = shutil.which("fish")
 FUNCTION = (
-    Path(__file__).resolve().parents[1] / "common-all/dotfiles/.config/fish/functions/zellij.fish"
+    Path(__file__).resolve().parents[1] / "common/all/dotfiles/.config/fish/functions/zellij.fish"
 )
 pytestmark = pytest.mark.skipif(FISH is None, reason="fish is not installed")
 

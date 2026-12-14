@@ -17,8 +17,7 @@ from contextlib import nullcontext
 from dataclasses import dataclass, fields, is_dataclass
 from pathlib import Path
 
-from sync_engine import NAME_RE
-
+LAYER_RE = re.compile(r"(?:common/)?[a-z][a-z0-9-]*\Z")
 AGENTS_SKILLS_SUBPATH = Path(".agents/skills")
 CLAUDE_PLUGINS_SUBPATH = Path(".claude-plugins")
 WORK_COMPATIBLE_MARKER = ".work-compatible"
@@ -108,16 +107,13 @@ def _absolute_root(path):
 
 
 def _validate_layer(repo, name):
-    if not isinstance(name, str) or not NAME_RE.fullmatch(name):
+    if not isinstance(name, str) or not LAYER_RE.fullmatch(name):
         raise ValueError(f"Unsafe sync layer name: {name!r}")
     folder = repo / name
     if (
         folder.is_symlink()
         or not folder.is_dir()
-        or not any(
-            (folder / entry).is_dir() if entry == "dotfiles" else (folder / entry).is_file()
-            for entry in ("configuration.nix", "dotfiles", "sync.json")
-        )
+        or not ((folder / "configuration.nix").is_file() or (folder / "dotfiles").is_dir())
     ):
         raise ValueError(f"Unknown sync layer: {name}")
 
@@ -254,7 +250,8 @@ def _source_layer(source, plan):
     if source is not None:
         source, repo = Path(source), Path(_get(plan, "repo"))
         if source.is_relative_to(repo) and source != repo:
-            return source.relative_to(repo).parts[0]
+            parts = source.relative_to(repo).parts
+            return "/".join(parts[: 2 if parts[0] == "common" else 1])
     return str(_get(plan, "target"))
 
 
@@ -480,7 +477,7 @@ def describe_sync_plan(plan, *, footer=(), full=False) -> str:
         "Claude Code plugins",
     ):
         for group in sorted(
-            inventory[title], key=lambda group: (not group.startswith("common-"), group)
+            inventory[title], key=lambda group: (not group.startswith("common/"), group)
         ):
             sections.append(Section(title, tuple(inventory[title][group]), group))
     lines.extend(_render_sections(sections, plan, tree=True))

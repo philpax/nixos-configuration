@@ -8,10 +8,10 @@
 
 let
   inherit (pkgs) lib;
-  anankeLib = import ../../common-all/ananke-lib.nix { inherit lib; };
+  anankeLib = import ../../common/ai-inference/lib/ananke.nix { inherit lib; };
   inherit (anankeLib) flagArgs roMount;
-  ninferAll = import ../../common-all/ninfer-all.nix { inherit pkgs; };
-  inherit (import ../../common-all/container-images.nix { inherit pkgs lib; })
+  ninferAll = import ../../common/ai-inference/lib/ninfer-all.nix { inherit pkgs; };
+  inherit (import ../../common/ai-inference/lib/container-images.nix { inherit pkgs lib; })
     mkSourceImage
     mkImageService
     ;
@@ -32,7 +32,7 @@ let
     # Its Dockerfile builds every supported architecture by default; only the
     # 5090's is needed. The entrypoint selects the build and takes `serve`
     # rather than the binary's name. The revision is shared with redline via
-    # common-all/ninfer-all.nix.
+    # common/ai-inference/lib/ninfer-all.nix.
     ninferAll =
       mkSourceImage {
         name = "ninfer-all";
