@@ -80,7 +80,13 @@ uv run ruff format --check
 uv run pytest -v
 ```
 
-Use `uv run ruff format` to format changes. CI runs lint and tests, and evaluates Frame's configuration on arm64 with `nix-instantiate frame` against the release recorded in `nixos-version` at the repository root; update that file when switching channels, and both the CI frame job and Frame's bootstrap commands follow it. Do not stage, commit, or deploy without operator consent.
+Use `uv run ruff format` to format changes.
+
+`./lint-nix.sh` checks the Nix files with `nixfmt`, `deadnix`, and `statix`; `./lint-nix.sh --fix` corrects them.
+
+CI runs all of these, and evaluates every machine against the release recorded in `nixos-version`. Update that file when switching channels; Frame's bootstrap commands follow it too. Evaluation must not build anything, so import Nix code from `builtins.fetchTarball` or `builtins.getFlake` rather than a fetcher in `pkgs`.
+
+Do not stage, commit, or deploy without operator consent.
 
 `uv run update-ai.py` regenerates provider configs from the Ananke definitions in `mindgame/services/ananke.nix` and `redline/ai/ananke.nix`. Run it before syncing model changes; `--check` detects drift.
 

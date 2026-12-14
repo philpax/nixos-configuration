@@ -2,46 +2,7 @@ name: ci
 
 on:
   push:
-    paths:
-      - "*.py"
-      - "*.md"
-      - "pyproject.toml"
-      - "uv.lock"
-      - "sync.sh"
-      - "nixos-version"
-      - "frame/**"
-      - "tests/**"
-      - ".github/workflows/ci.yml"
-      # Target-first layout: each target dir owns Nix files (+ dotfiles/).
-      - "common-all/**"
-      - "common-desktop/**"
-      - "common-dev/**"
-      - "common-dev-desktop/**"
-      - "jinroh/**"
-      - "mindgame/**"
-      - "paprika/**"
-      - "patlabor/**"
-      - "redline/**"
   pull_request:
-    paths:
-      - "*.py"
-      - "*.md"
-      - "pyproject.toml"
-      - "uv.lock"
-      - "sync.sh"
-      - "nixos-version"
-      - "frame/**"
-      - "tests/**"
-      - ".github/workflows/ci.yml"
-      - "common-all/**"
-      - "common-desktop/**"
-      - "common-dev/**"
-      - "common-dev-desktop/**"
-      - "jinroh/**"
-      - "mindgame/**"
-      - "paprika/**"
-      - "patlabor/**"
-      - "redline/**"
 
 jobs:
   lint:
@@ -62,27 +23,3 @@ jobs:
       - name: Install Fish for worktree helper tests
         run: sudo apt-get update && sudo apt-get install -y fish
       - run: uv run pytest -v
-
-  frame:
-    # Arm64 matches Frame's aarch64 host platform.
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: true
-      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31
-        with:
-          install_url: https://releases.nixos.org/nix/nix-2.28.5/install
-          extra_nix_config: |
-            experimental-features = nix-command flakes
-            sandbox = true
-            require-sigs = true
-      - name: Evaluate Frame's system-manager configuration
-        # The machines' channel release is recorded in nixos-version at the
-        # repository root.
-        run: >-
-          version=$(cat nixos-version);
-          nix-instantiate frame
-          -I nixos=channel:nixos-$version
-          -I system-manager=https://github.com/numtide/system-manager/archive/release-$version.tar.gz

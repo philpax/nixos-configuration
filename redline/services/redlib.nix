@@ -5,13 +5,14 @@
 
 let
   # The fork requires Rust 1.98; keep its toolchain local to this package.
-  rustOverlaySrc = pkgs.fetchFromGitHub {
-    owner = "oxalica";
-    repo = "rust-overlay";
-    rev = "6ecf534a7c16e7c969f26838fdd8c93597ae93f3";
-    hash = "sha256-+sgVNI2c67di+XIeMaz5KSei4T65kX68s5Nl0E5Gzbc=";
-  };
-  rustPkgs = pkgs.extend (import rustOverlaySrc);
+  rustPkgs = pkgs.extend (
+    import (
+      builtins.fetchTarball {
+        url = "https://github.com/oxalica/rust-overlay/archive/6ecf534a7c16e7c969f26838fdd8c93597ae93f3.tar.gz";
+        sha256 = "sha256-+sgVNI2c67di+XIeMaz5KSei4T65kX68s5Nl0E5Gzbc=";
+      }
+    )
+  );
   rustToolchain = rustPkgs.rust-bin.stable."1.98.0".minimal;
   redlibRustPlatform = pkgs.makeRustPlatform {
     rustc = rustToolchain;

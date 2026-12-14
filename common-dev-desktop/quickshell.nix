@@ -7,11 +7,9 @@ let
   # Bumped from 3e90700 for sendRawAction (arbitrary niri actions) and
   # WorkspaceModel.get/indexOfId, both needed by the draggable workspace bar.
   qml-niri-rev = "4b31c331eccd9c99a7d97c778e374672b4a39c29";
-  qml-niri-src = pkgs.fetchFromGitHub {
-    owner = "imiric";
-    repo = "qml-niri";
-    rev = qml-niri-rev;
-    hash = "sha256-c3bZ2cfMBMkxuADzkZn0jJJsgDXan4p43wBSAju1n0g=";
+  qml-niri-src = builtins.fetchTarball {
+    url = "https://github.com/imiric/qml-niri/archive/${qml-niri-rev}.tar.gz";
+    sha256 = "sha256-c3bZ2cfMBMkxuADzkZn0jJJsgDXan4p43wBSAju1n0g=";
   };
   qml-niri = pkgs.callPackage (qml-niri-src + "/default.nix") {
     version = "main-${builtins.substring 0 7 qml-niri-rev}";
