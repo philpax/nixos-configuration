@@ -17,7 +17,7 @@ REPO_DIR = Path(__file__).resolve().parent
 TARGETS_ROOT = REPO_DIR
 NIXOS_TARGET = Path("/etc/nixos")
 DOTFILES_TARGET = Path.home()
-STATE_FILE = REPO_DIR / ".sync-state.json"
+STATE_FILE = REPO_DIR / sync_engine.STATE_FILE_NAME
 LAYER_IMPORT_RE = re.compile(r"\.\./(common/[a-z-]+)/configuration\.nix")
 
 

@@ -1,7 +1,7 @@
 """Shared link selection, plan display, and confirmed sync workflow.
 
-Callers supply destinations, planning, mutation, and any lock they require. This
-module does not choose ownership, privilege, or generated-file policies.
+Callers supply destinations, planning, and mutation. This module does not choose
+ownership or privilege.
 """
 
 from __future__ import annotations
@@ -12,14 +12,15 @@ import sys
 import termios
 import tty
 from collections import defaultdict
-from collections.abc import Mapping
-from contextlib import nullcontext
-from dataclasses import dataclass, fields, is_dataclass
+from dataclasses import dataclass
 from pathlib import Path
 
+from sync_engine import AGENTS_SKILLS, CLAUDE_SKILLS
+
 LAYER_RE = re.compile(r"(?:common/)?[a-z][a-z0-9-]*\Z")
-AGENTS_SKILLS_SUBPATH = Path(".agents/skills")
-CLAUDE_PLUGINS_SUBPATH = Path(".claude-plugins")
+CLAUDE_WORK_SKILLS = Path(".claude-work/skills")
+CLAUDE_PLUGINS_HOME = Path(".local/share/claude-plugins")
+REPO_CLAUDE_PLUGINS = Path(".claude-plugins")
 WORK_COMPATIBLE_MARKER = ".work-compatible"
 CONFIRM_PROMPT = "Are these changes OK? (y/n) "
 
@@ -67,7 +68,7 @@ def build_symlink_list(
     source_dir = targets_root / folder_name / "dotfiles"
     if not source_dir.is_dir():
         return []
-    whole = {AGENTS_SKILLS_SUBPATH.parts[0], str(CLAUDE_PLUGINS_SUBPATH)}
+    whole = {AGENTS_SKILLS.parts[0], str(REPO_CLAUDE_PLUGINS)}
     return [
         (target_dir / source.relative_to(source_dir), source)
         for source in sorted(source_dir.rglob("*"))
@@ -96,7 +97,7 @@ def build_layered_plugin_symlinks(
     targets_root: Path, target_dir: Path, folder_name: str
 ) -> list[tuple[Path, Path]]:
     return _directory_links(
-        targets_root / folder_name / "dotfiles" / CLAUDE_PLUGINS_SUBPATH,
+        targets_root / folder_name / "dotfiles" / REPO_CLAUDE_PLUGINS,
         target_dir,
         ".claude-plugin/plugin.json",
     )
@@ -157,22 +158,22 @@ def collect_links(
         for destination, source in build_symlink_list(repo, home, layer):
             add(destination, source)
         for destination, source in build_skill_symlinks(
-            repo / layer / "dotfiles" / AGENTS_SKILLS_SUBPATH, home / AGENTS_SKILLS_SUBPATH
+            repo / layer / "dotfiles" / AGENTS_SKILLS, home / AGENTS_SKILLS
         ):
             add(destination, source)
         for destination, source in build_layered_plugin_symlinks(
-            repo, home / ".local/share/claude-plugins", layer
+            repo, home / CLAUDE_PLUGINS_HOME, layer
         ):
             add(destination, source)
 
     # Opt-in follows the winning personal skill, never a shadowed shared skill.
     for destination, source in tuple(selected.items()):
         if (
-            destination.parent == home / AGENTS_SKILLS_SUBPATH
+            destination.parent == home / AGENTS_SKILLS
             and (source / WORK_COMPATIBLE_MARKER).is_file()
         ):
-            add(home / ".claude-work/skills" / destination.name, source)
-    add(home / ".claude/skills", home / AGENTS_SKILLS_SUBPATH, wiring=True)
+            add(home / CLAUDE_WORK_SKILLS / destination.name, source)
+    add(home / CLAUDE_SKILLS, home / AGENTS_SKILLS, wiring=True)
     if system is not None:
         entry = repo / layers[-1] / "configuration.nix"
         if not entry.is_file():
@@ -190,28 +191,15 @@ class Section:
     group: str | None = None
 
 
-def _get(value, name, default=None):
-    return value.get(name, default) if isinstance(value, Mapping) else getattr(value, name, default)
-
-
-def _roots(plan):
-    roots = _get(plan, "roots", ())
-    if isinstance(roots, Mapping):
-        roots = roots.values()
-    elif isinstance(roots, (str, Path)):
-        roots = (roots,)
-    return tuple(Path(root) for root in roots if root is not None)
-
-
 def _system_root(plan, destination):
-    home = Path(_get(plan, "home"))
+    home = plan.home
     return next(
-        (root for root in _roots(plan) if root != home and destination.is_relative_to(root)), None
+        (root for root in plan.roots if root != home and destination.is_relative_to(root)), None
     )
 
 
 def _display_path(path, plan):
-    path, home, repo = Path(path), Path(_get(plan, "home")), Path(_get(plan, "repo"))
+    path, home, repo = Path(path), plan.home, plan.repo
     if path == home:
         return "~"
     if path.is_relative_to(home):
@@ -226,7 +214,7 @@ def _display_path(path, plan):
 
 def _shorten_text(text, plan):
     text = str(text)
-    home = Path(_get(plan, "home"))
+    home = plan.home
     home_aliases = [home]
     # Planning may preserve a lexical home path while diagnostics resolve it.
     # Shortening both spellings is display-only; destinations remain untouched.
@@ -235,60 +223,58 @@ def _shorten_text(text, plan):
         home_aliases.append(resolved_home)
     # Replace complete path prefixes, not similarly named neighbouring homes.
     for root, replacement in (
-        (Path(_get(plan, "repo")), ""),
+        (plan.repo, ""),
         *((alias, "~/") for alias in home_aliases),
     ):
         text = text.replace(str(root) + "/", replacement)
         text = re.sub(re.escape(str(root)) + r"(?=$|[\s,;:)])", replacement.rstrip("/"), text)
-    for root in _roots(plan):
-        if root != Path(_get(plan, "home")):
+    for root in plan.roots:
+        if root != plan.home:
             text = text.replace(str(root) + "/", "NixOS/")
     return text
 
 
 def _source_layer(source, plan):
     if source is not None:
-        source, repo = Path(source), Path(_get(plan, "repo"))
+        source, repo = Path(source), plan.repo
         if source.is_relative_to(repo) and source != repo:
             parts = source.relative_to(repo).parts
             return "/".join(parts[: 2 if parts[0] == "common" else 1])
-    return str(_get(plan, "target"))
+    return plan.target
 
 
 def _category(op, plan):
-    destination, home = Path(_get(op, "destination")), Path(_get(plan, "home"))
+    destination, home = op.destination, plan.home
     if _system_root(plan, destination) is not None:
-        return "NixOS configuration", _source_layer(_get(op, "desired_source"), plan)
+        return "NixOS configuration", _source_layer(op.desired_source, plan)
     for subpath, title, group in (
-        (".agents/skills", "Agent skills (personal)", "agents-skills"),
-        (".claude/skills", "Claude Code personal wiring", "claude-skills"),
-        (".claude-work/skills", "Claude Code skills (work)", "agents-skills"),
-        (".local/share/claude-plugins", "Claude Code plugins", "claude-plugins"),
+        (AGENTS_SKILLS, "Agent skills (personal)", "agents-skills"),
+        (CLAUDE_SKILLS, "Claude Code personal wiring", "claude-skills"),
+        (CLAUDE_WORK_SKILLS, "Claude Code skills (work)", "agents-skills"),
+        (CLAUDE_PLUGINS_HOME, "Claude Code plugins", "claude-plugins"),
     ):
         if destination.is_relative_to(home / subpath):
             return title, group
-    return "Dotfiles", _source_layer(_get(op, "desired_source"), plan)
+    return "Dotfiles", _source_layer(op.desired_source, plan)
 
 
 def _excluded(op, plan):
-    if _get(op, "action") in {"protected", "excluded"}:
+    if op.action == "protected":
         return True
-    destination, home = Path(_get(op, "destination")), Path(_get(plan, "home"))
-    if not destination.is_relative_to(home):
+    destination = op.destination
+    if not destination.is_relative_to(plan.home):
         return False
-    relative = destination.relative_to(home)
+    relative = destination.relative_to(plan.home)
     return any(
         relative.is_relative_to(Path(exclusion)) or Path(exclusion).is_relative_to(relative)
-        for exclusion in _get(plan, "exclusions", ())
+        for exclusion in plan.exclusions
     )
 
 
 _ACTION_NOTES = {
     "keep": "",
-    "unchanged": "",
     "create": " [create]",
     "replace": " [update]",
-    "update": " [update]",
     "backup": " [back up and replace]",
     "skip": " [skipped]",
 }
@@ -415,7 +401,7 @@ def _action_note(action):
 
 def _adopts(op):
     """True when a link already matches but its ownership is not yet recorded."""
-    return _get(op, "action") in {"keep", "unchanged"} and not _get(op, "owned", True)
+    return op.action == "keep" and not op.owned
 
 
 def describe_sync_plan(plan, *, footer=(), full=False) -> str:
@@ -425,24 +411,21 @@ def describe_sync_plan(plan, *, footer=(), full=False) -> str:
     them, and shows layer overrides only for destinations that change. Conflicts
     and warnings are always listed.
     """
-    imported = [str(layer) for layer in _get(plan, "layers", ()) if layer != _get(plan, "target")]
+    imported = [str(layer) for layer in plan.layers if layer != plan.target]
     lines = [f"{bold('Imported layers:')} {cyan(' '.join(imported) or 'none')}", ""]
     inventory = defaultdict(lambda: defaultdict(list))
     conflicts, stale, excluded = [], [], {}
     changed, unchanged = set(), 0
-    for op in sorted(_get(plan, "operations", ()), key=lambda op: str(_get(op, "destination"))):
-        destination = Path(_get(op, "destination"))
-        source, action = _get(op, "desired_source"), _get(op, "action")
+    for op in sorted(plan.operations, key=lambda op: str(op.destination)):
+        destination, source, action = op.destination, op.desired_source, op.action
         path = _display_path(destination, plan)
         if _excluded(op, plan):
-            protection = _get(op, "protection") or "exclusion"
+            protection = op.protection or "exclusion"
             excluded[path] = f" (protected: {protection})"
-            if _get(op, "conflict"):
-                conflicts.append(
-                    f"{path}: {_get(op, 'conflict')} (protected: {protection}; left untouched)"
-                )
+            if op.conflict:
+                conflicts.append(f"{path}: {op.conflict} (protected: {protection}; left untouched)")
             continue
-        if not full and action in {"keep", "unchanged"} and not _adopts(op):
+        if not full and action == "keep" and not _adopts(op):
             unchanged += 1
             continue
         changed.add(destination)
@@ -454,11 +437,10 @@ def describe_sync_plan(plan, *, footer=(), full=False) -> str:
                 path += f" -> {_display_path(source, plan)}"
             note = _ADOPT_NOTE if not full and _adopts(op) else _action_note(action)
             inventory[title][group].append(path + note)
-        if _get(op, "conflict"):
-            reason = str(_get(op, "conflict"))
-            protection = _get(op, "protection")
-            if protection and protection not in reason:
-                reason += f"; protected: {protection}"
+        if op.conflict:
+            reason = str(op.conflict)
+            if op.protection and op.protection not in reason:
+                reason += f"; protected: {op.protection}"
             disposition = (
                 "back up and replace"
                 if action == "backup"
@@ -502,14 +484,14 @@ def describe_sync_plan(plan, *, footer=(), full=False) -> str:
     overrides = tuple(
         f"{_display_path(destination, plan)}: "
         f"{_source_layer(old, plan)} -> {_source_layer(new, plan)}"
-        for destination, old, new in _get(plan, "overrides", ())
-        if full or Path(destination) in changed
+        for destination, old, new in plan.overrides
+        if full or destination in changed
     )
     lines.extend(
         _render_sections(
             [
                 Section("Layer overrides", overrides),
-                Section("Warnings", tuple(_get(plan, "warnings", ()))),
+                Section("Warnings", tuple(plan.warnings)),
             ],
             plan,
             count_color=yellow,
@@ -530,10 +512,10 @@ def describe_sync_plan(plan, *, footer=(), full=False) -> str:
     return "\n".join(lines).rstrip()
 
 
-def ask_confirmation(message=CONFIRM_PROMPT, *, input_fn=None) -> bool:
-    """Read one key on a TTY, or one line from an injected/non-TTY reader."""
-    if input_fn is not None or not sys.stdin.isatty():
-        return (input_fn or input)(message).strip().lower() in {"y", "yes"}
+def ask_confirmation(message=CONFIRM_PROMPT) -> bool:
+    """Read one key on a TTY, or one line when input is not a terminal."""
+    if not sys.stdin.isatty():
+        return input(message).strip().lower() in {"y", "yes"}
     print(message, end="", flush=True)
     fd = sys.stdin.fileno()
     previous = termios.tcgetattr(fd)
@@ -547,46 +529,28 @@ def ask_confirmation(message=CONFIRM_PROMPT, *, input_fn=None) -> bool:
 
 
 def render_sync_result(plan, result) -> str:
-    """Summarize mutation results without repeating the desired inventory.
-
-    Explicit result counters take precedence. For ownership-only results, count
-    retained desired links and check whether stale destinations remain. Adapters
-    can supply counters for generated files or more precise operation outcomes.
-    """
-    plan = _get(result, "plan", plan)
+    """Summarize mutation results without repeating the desired inventory."""
     counts = dict.fromkeys(("created", "updated", "unchanged", "removed", "skipped"), 0)
-    ownership = _get(result, "ownership")
-    for op in _get(plan, "operations", ()):
-        action = _get(op, "action")
+    for op in plan.operations:
+        action = op.action
         bucket = {
             "create": "created",
             "replace": "updated",
-            "update": "updated",
             "backup": "updated",
             "keep": "unchanged",
-            "unchanged": "unchanged",
             "remove": "removed",
         }.get(action, "skipped")
-        source, destination = _get(op, "desired_source"), _get(op, "destination")
+        source, destination = op.desired_source, op.destination
         if _excluded(op, plan):
             bucket = "skipped"
-        elif action == "remove" and ownership is not None and os.path.lexists(destination):
+        elif action == "remove" and os.path.lexists(destination):
             bucket = "skipped"
-        elif source is not None and ownership is not None and bucket != "skipped":
-            recorded = ownership.get(str(destination), ownership.get(destination))
+        elif source is not None and bucket != "skipped":
+            recorded = result.ownership.get(str(destination))
             if recorded is None or str(recorded) != str(source):
                 bucket = "skipped"
         counts[bucket] += 1
-    for name in counts:
-        value = _get(result, name)
-        if value is not None:
-            counts[name] = value if isinstance(value, int) else len(value)
-    backups = tuple(_get(result, "backups", ()))
-    errors = tuple(_get(result, "errors", ()))
-    warnings = tuple(_get(result, "warnings", ()))
-    conflicts = tuple(_get(result, "conflicts", ()))
-    if conflicts and _get(result, "skipped") is None:
-        counts["skipped"] = max(counts["skipped"], len(conflicts))
+    backups, warnings = tuple(result.backups), tuple(result.warnings)
     lines = [
         bold("Sync result:")
         + " "
@@ -596,88 +560,41 @@ def render_sync_result(plan, result) -> str:
     ]
     lines.extend(_render_sections([Section("Backups", tuple(map(str, backups)))], plan, tree=True))
     lines.extend(_render_sections([Section("Warnings", warnings)], plan, count_color=yellow))
-    lines.extend(
-        _render_sections(
-            [Section("Preserved conflicts", tuple(map(str, conflicts)))],
-            plan,
-            count_color=yellow,
-            tree=True,
-        )
-    )
-    lines.extend(_render_sections([Section("Errors", errors)], plan, count_color=red))
-    generation = _get(result, "generation")
-    if generation is not None:
-        lines.append(f"Generation: {_shorten_text(generation, plan)}")
-    if _get(result, "complete") is False:
+    if result.complete is False:
         lines.append("Sync is partial; resolve the reported conflicts before retrying.")
     return "\n".join(lines).rstrip()
 
 
-def _freeze(value):
-    if is_dataclass(value) and not isinstance(value, type):
-        return tuple((field.name, _freeze(getattr(value, field.name))) for field in fields(value))
-    if isinstance(value, Mapping):
-        return tuple(sorted(((str(key), _freeze(item)) for key, item in value.items())))
-    if isinstance(value, (tuple, list)):
-        return tuple(map(_freeze, value))
-    if isinstance(value, (set, frozenset)):
-        return tuple(sorted(map(_freeze, value), key=repr))
-    if hasattr(value, "__dict__"):
-        return _freeze(vars(value))
-    return value
-
-
-def run_sync(
-    *,
-    planner,
-    applier,
-    dry_run=False,
-    confirm=None,
-    input_fn=None,
-    output=print,
-    describe=None,
-    lock=None,
-    signature=None,
-    cancelled_status=1,
-) -> int:
-    """Plan, display once, obtain consent, recheck under a lock, then apply.
+def run_sync(*, planner, applier, dry_run=False, describe=None, cancelled_status=1) -> int:
+    """Plan, display once, obtain consent, recheck, then apply.
 
     A plan that reports itself ``settled`` succeeds without consent or applying.
-    ``confirm`` receives exactly the description sent to ``output``. ``lock``
-    may be a context manager or a no-argument context-manager factory. A custom
-    ``signature(plan)`` can include additional caller-managed filesystem state;
-    otherwise all stored plan fields are compared, including operation identity.
+    After consent the plan is replanned and must be unchanged before applying.
     """
     try:
         plan = planner()
         description = (describe or describe_sync_plan)(plan)
-        expected = _freeze((signature or _freeze)(plan)) if not dry_run else None
     except (OSError, ValueError, RuntimeError) as exc:
-        output(f"Error: {exc}")
+        print(f"Error: {exc}")
         return 1
-    output(description)
+    print(description)
     if dry_run:
-        output("Dry-run: no changes made.")
+        print("Dry-run: no changes made.")
         return 0
-    if _get(plan, "settled", False):
-        output("Already in sync; nothing to do.")
+    if plan.settled:
+        print("Already in sync; nothing to do.")
         return 0
-    accepted = confirm(description) if confirm is not None else ask_confirmation(input_fn=input_fn)
-    if not accepted:
-        output("Operation cancelled.")
+    if not ask_confirmation():
+        print("Operation cancelled.")
         return cancelled_status
     try:
-        context = (
-            lock if hasattr(lock, "__enter__") else lock() if lock is not None else nullcontext()
-        )
-        with context:
-            current = planner()
-            if _freeze((signature or _freeze)(current)) != expected:
-                output("Sync plan changed after confirmation; review a fresh dry-run.")
-                return 1
-            result = applier(current)
-        output(render_sync_result(current, result))
-        return 1 if _get(result, "errors") or _get(result, "complete") is False else 0
+        current = planner()
+        if current != plan:
+            print("Sync plan changed after confirmation; review a fresh dry-run.")
+            return 1
+        result = applier(current)
+        print(render_sync_result(current, result))
+        return 0 if result.complete else 1
     except (OSError, ValueError, RuntimeError) as exc:
-        output(f"Error: {exc}")
+        print(f"Error: {exc}")
         return 1

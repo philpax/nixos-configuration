@@ -1,10 +1,9 @@
-from contextlib import contextmanager
-from dataclasses import dataclass, replace
-from pathlib import Path
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
 
+import sync_engine
 import sync_workflow as workflow
 
 
@@ -145,14 +144,8 @@ def test_sources_are_canonical_and_cannot_escape_repo(tree, tmp_path):
         workflow.collect_links(repo, home, ("layer-alias",))
 
 
-@dataclass(frozen=True)
-class Operation:
-    destination: Path
-    desired_source: Path | None
-    action: str = "create"
-    conflict: str | None = None
-    protection: str | None = None
-    identity: tuple = ()
+def operation(destination, source, action="create", conflict=None, protection=None, owned=False):
+    return sync_engine.SyncOperation(destination, source, None, action, owned, protection, conflict)
 
 
 def plan_for(tree, operations=(), **kwargs):
@@ -161,15 +154,18 @@ def plan_for(tree, operations=(), **kwargs):
         target="machine",
         home=home,
         repo=repo,
+        state_path=home / ".sync-state.json",
         layers=("common/z", "common/a", "machine"),
         exclusions=(),
         operations=tuple(operations),
         overrides=(),
         warnings=(),
+        ownership={},
+        state_bytes=None,
         roots=(home, system),
     )
     values.update(kwargs)
-    return SimpleNamespace(**values)
+    return sync_engine.SyncPlan(**values)
 
 
 def selected_plan(tree, *, system=False):
@@ -178,7 +174,7 @@ def selected_plan(tree, *, system=False):
         repo, home, ("common/z", "common/a", "machine"), nixos_root=root if system else None
     )
     return plan_for(
-        tree, [Operation(path, source) for path, source in selected.items()], overrides=overrides
+        tree, [operation(path, source) for path, source in selected.items()], overrides=overrides
     )
 
 
@@ -214,12 +210,12 @@ def test_exclusions_conflicts_stale_protection_and_overrides(tree):
     plan = plan_for(
         tree,
         [
-            Operation(home / ".secret", source, "protected", protection="exclusion"),
-            Operation(home / ".config/keep", source, "skip", "existing directory"),
-            Operation(home / ".config/backup", source, "backup", "unowned file"),
-            Operation(home / "unsafe/child", source, "skip", "redirected parent", "unsafe parent"),
-            Operation(home / ".old", None, "remove"),
-            Operation(home / ".old-modified", None, "skip", "stale object changed"),
+            operation(home / ".secret", source, "protected", protection="exclusion"),
+            operation(home / ".config/keep", source, "skip", "existing directory"),
+            operation(home / ".config/backup", source, "backup", "unowned file"),
+            operation(home / "unsafe/child", source, "skip", "redirected parent", "unsafe parent"),
+            operation(home / ".old", None, "remove"),
+            operation(home / ".old-modified", None, "skip", "stale object changed"),
         ],
         exclusions=(".secret", ".config/private"),
         warnings=(f"Preserve modified object: {home / '.changed'}",),
@@ -244,16 +240,16 @@ def test_default_view_lists_only_changes(tree):
     repo, home, _ = tree
     source = repo / "machine/dotfiles/.config/tool"
     older = repo / "common/a/dotfiles/.config/tool"
-    kept = Operation(home / ".kept", source, "keep")
-    excluded = Operation(home / ".secret", source, "protected", protection="exclusion")
+    kept = operation(home / ".kept", source, "keep", owned=True)
+    excluded = operation(home / ".secret", source, "protected", protection="exclusion")
     overrides = ((home / ".kept", older, source), (home / ".new", older, source))
     plan = plan_for(
         tree,
         [
             kept,
             excluded,
-            Operation(home / ".new", source),
-            Operation(home / ".old", None, "remove"),
+            operation(home / ".new", source),
+            operation(home / ".old", None, "remove"),
         ],
         overrides=overrides,
     )
@@ -271,21 +267,15 @@ def test_default_view_lists_only_changes(tree):
 
 def test_default_view_shows_matching_links_whose_ownership_is_unrecorded(tree):
     repo, home, _ = tree
-    op = SimpleNamespace(
-        destination=home / ".tool",
-        desired_source=repo / "machine/dotfiles/.config/tool",
-        action="keep",
-        owned=False,
-    )
+    op = operation(home / ".tool", repo / "machine/dotfiles/.config/tool", "keep")
     text = workflow.describe_sync_plan(plan_for(tree, [op]))
     assert "~/.tool [adopt]" in text and "Not shown" not in text
-    op.owned = True
-    assert ".tool" not in workflow.describe_sync_plan(plan_for(tree, [op]))
+    assert ".tool" not in workflow.describe_sync_plan(plan_for(tree, [replace(op, owned=True)]))
 
 
 def test_describe_sync_plan_keeps_a_bare_home_leaf(tree):
     repo, home, _ = tree
-    plan = plan_for(tree, [Operation(home, None, "remove")])
+    plan = plan_for(tree, [operation(home, None, "remove")])
     text = workflow.describe_sync_plan(plan)
     assert text.endswith("Stale symlinks to remove (1):\n  ~")
 
@@ -296,10 +286,10 @@ def test_describe_sync_plan_renders_shared_folders_as_subtrees(tree):
     plan = plan_for(
         tree,
         [
-            Operation(home / ".bashrc", source / ".bashrc"),
-            Operation(home / ".config/git/config", source / ".config/git/config"),
-            Operation(home / ".config/git/ignore", source / ".config/git/ignore"),
-            Operation(home / ".config/nvim/init.lua", source / ".config/nvim/init.lua"),
+            operation(home / ".bashrc", source / ".bashrc"),
+            operation(home / ".config/git/config", source / ".config/git/config"),
+            operation(home / ".config/git/ignore", source / ".config/git/ignore"),
+            operation(home / ".config/nvim/init.lua", source / ".config/nvim/init.lua"),
         ],
     )
     text = workflow.describe_sync_plan(plan)
@@ -319,8 +309,8 @@ def test_describe_sync_plan_groups_a_folder_and_keeps_free_text_flat(tree):
     plan = plan_for(
         tree,
         [
-            Operation(home / ".config/keep", source, "skip", "existing directory"),
-            Operation(home / ".config/backup", source, "backup", "unowned file"),
+            operation(home / ".config/keep", source, "skip", "existing directory"),
+            operation(home / ".config/backup", source, "backup", "unowned file"),
         ],
         warnings=(f"Preserve modified object: {home / '.changed'}",),
     )
@@ -336,8 +326,8 @@ def test_describe_sync_plan_renders_ancestor_pair_flat(tree):
     plan = plan_for(
         tree,
         [
-            Operation(home / ".config", source),
-            Operation(home / ".config/tool", source),
+            operation(home / ".config", source),
+            operation(home / ".config/tool", source),
         ],
     )
     text = workflow.describe_sync_plan(plan)
@@ -353,8 +343,8 @@ def test_describe_sync_plan_groups_exclusions_under_shared_folder(tree):
     plan = plan_for(
         tree,
         [
-            Operation(home / ".config/a", source, "protected", protection="exclusion"),
-            Operation(home / ".config/b", source, "protected", protection="exclusion"),
+            operation(home / ".config/a", source, "protected", protection="exclusion"),
+            operation(home / ".config/b", source, "protected", protection="exclusion"),
         ],
     )
     text = workflow.describe_sync_plan(plan, full=True)
@@ -366,9 +356,8 @@ def test_describe_sync_plan_groups_exclusions_under_shared_folder(tree):
 
 def test_describe_sync_plan_names_the_nixos_entry_point(tree):
     repo, _, system = tree
-    plan = plan_for(
-        tree, [Operation(system / "configuration.nix", repo / "machine/configuration.nix")]
-    )
+    entry = repo / "machine/configuration.nix"
+    plan = plan_for(tree, [operation(system / "configuration.nix", entry)])
     text = workflow.describe_sync_plan(plan)
     assert "NixOS configuration" in text
     assert "NixOS/configuration.nix [create]" in text
@@ -377,11 +366,10 @@ def test_describe_sync_plan_names_the_nixos_entry_point(tree):
 def test_render_sync_result_groups_backups_sharing_a_directory(tree):
     repo, home, _ = tree
     plan = plan_for(tree)
-    result = SimpleNamespace(
+    result = sync_engine.SyncResult(
         ownership={},
         backups=(home / ".config/a.backup", home / ".config/b.backup"),
         warnings=(),
-        errors=(),
     )
     text = workflow.render_sync_result(plan, result)
     assert "Backups (2):" in text
@@ -411,21 +399,7 @@ def test_colors_follow_stdout_tty_and_no_color(monkeypatch, tty_enabled, no_colo
         assert formatter("text") == (f"\033[{code}mtext\033[0m" if enabled else "text")
 
 
-@pytest.mark.parametrize(
-    "response,accepted",
-    [("y", True), (" YES ", True), ("n", False), ("", False), ("yes please", False)],
-)
-def test_injected_confirmation_is_used_even_on_tty(monkeypatch, response, accepted):
-    monkeypatch.setattr(workflow.sys.stdin, "isatty", lambda: True)
-    prompts = []
-    assert (
-        workflow.ask_confirmation(input_fn=lambda prompt: prompts.append(prompt) or response)
-        is accepted
-    )
-    assert prompts == ["Are these changes OK? (y/n) "]
-
-
-def test_confirmation_uses_normal_non_tty_input(monkeypatch):
+def test_confirmation_reads_a_line_when_not_a_tty(monkeypatch):
     monkeypatch.setattr(workflow.sys.stdin, "isatty", lambda: False)
     prompts = []
     monkeypatch.setattr("builtins.input", lambda prompt: prompts.append(prompt) or "yes")
@@ -461,8 +435,6 @@ def test_confirmation_does_not_swallow_input_errors_and_restores_tty(monkeypatch
     def interrupted(*args):
         raise KeyboardInterrupt
 
-    with pytest.raises(KeyboardInterrupt):
-        workflow.ask_confirmation(input_fn=interrupted)
     restored = []
     monkeypatch.setattr(
         workflow.sys,
@@ -477,12 +449,13 @@ def test_confirmation_does_not_swallow_input_errors_and_restores_tty(monkeypatch
     assert restored == [(9, workflow.termios.TCSADRAIN, "original")]
 
 
-def test_dry_run_plans_renders_once_without_signature_prompt_lock_or_apply(tree):
-    events, outputs = [], []
-    plan = selected_plan(tree)
+def forbidden(*args, **kwargs):
+    pytest.fail("Forbidden mutation, runner, or prompt reached")
 
-    def forbidden(*args):
-        pytest.fail("dry-run performed a mutation or confirmation step")
+
+def test_dry_run_renders_once_without_prompt_or_apply(tree, monkeypatch, capsys):
+    events, plan = [], selected_plan(tree)
+    monkeypatch.setattr(workflow, "ask_confirmation", forbidden)
 
     def planner():
         events.append("plan")
@@ -494,146 +467,87 @@ def test_dry_run_plans_renders_once_without_signature_prompt_lock_or_apply(tree)
         return "shared view"
 
     assert (
-        workflow.run_sync(
-            planner=planner,
-            applier=forbidden,
-            dry_run=True,
-            confirm=forbidden,
-            input_fn=forbidden,
-            output=outputs.append,
-            describe=describe,
-            lock=forbidden,
-            signature=forbidden,
-        )
-        == 0
+        workflow.run_sync(planner=planner, applier=forbidden, dry_run=True, describe=describe) == 0
     )
     assert events == ["plan", "describe"]
-    assert outputs == ["shared view", "Dry-run: no changes made."]
+    assert capsys.readouterr().out == "shared view\nDry-run: no changes made.\n"
 
 
-def test_confirmation_receives_exact_rendered_description_and_cancel_does_not_lock(tree):
-    plan, outputs = selected_plan(tree), []
-    seen = []
-
-    def forbidden(*args):
-        pytest.fail("cancelled sync attempted mutation")
-
-    assert (
-        workflow.run_sync(
-            planner=lambda: plan,
-            applier=forbidden,
-            confirm=lambda text: seen.append(text) or False,
-            output=outputs.append,
-            lock=forbidden,
-            cancelled_status=0,
-        )
-        == 0
+def test_confirmation_follows_the_rendered_description_and_cancel_applies_nothing(
+    tree, monkeypatch, capsys
+):
+    plan, seen = selected_plan(tree), []
+    monkeypatch.setattr(
+        workflow, "ask_confirmation", lambda: seen.append(capsys.readouterr().out) or False
     )
-    assert seen == [outputs[0]]
-    assert outputs[-1] == "Operation cancelled."
+    assert workflow.run_sync(planner=lambda: plan, applier=forbidden, cancelled_status=0) == 0
+    assert seen == [workflow.describe_sync_plan(plan) + "\n"]
+    assert capsys.readouterr().out == "Operation cancelled.\n"
 
 
-def test_locked_replan_applies_the_replanned_plan(tree):
-    outputs = []
+def test_replan_after_confirmation_applies_the_replanned_plan(tree, monkeypatch, capsys):
     plan = selected_plan(tree)
-    plans, locked = [], []
+    plans, seen = [], []
 
     def planner():
-        chosen = plan_for(tree, plan.operations)
+        chosen = plan_for(tree, plan.operations, overrides=plan.overrides)
         plans.append(chosen)
         return chosen
 
-    @contextmanager
-    def lock():
-        locked.append("enter")
-        yield
-        locked.append("exit")
-
     def apply(chosen):
-        # The confirmed plan is replanned and checked while the lock is held.
-        assert chosen is plans[-1] and chosen is not plans[0]
-        assert locked == ["enter"]
-        return SimpleNamespace(
+        # The confirmed plan is replanned and checked before applying.
+        assert chosen is plans[-1]
+        assert chosen == plans[0]
+        return sync_engine.SyncResult(
             ownership={str(op.destination): str(op.desired_source) for op in chosen.operations},
             warnings=(),
             backups=(),
         )
 
-    def confirm(text):
-        assert text == outputs[0] == "same view"
+    def confirm():
+        seen.append(capsys.readouterr().out)
         return True
 
+    monkeypatch.setattr(workflow, "ask_confirmation", confirm)
     assert (
-        workflow.run_sync(
-            planner=planner,
-            applier=apply,
-            confirm=confirm,
-            output=outputs.append,
-            describe=lambda chosen: "same view",
-            lock=lock,
-            signature=lambda chosen: chosen.operations,
-        )
-        == 0
+        workflow.run_sync(planner=planner, applier=apply, describe=lambda chosen: "same view") == 0
     )
-    assert locked == ["enter", "exit"]
-    assert len(outputs) == 2 and outputs[-1].startswith("Sync result:")
+    assert seen == ["same view\n"]
+    assert len(plans) == 2
+    assert capsys.readouterr().out.startswith("Sync result:")
 
 
 @pytest.mark.parametrize("changed", ["action", "identity", "warning"])
-def test_replan_refuses_changed_plan_without_apply(tree, changed):
-    first = plan_for(tree, [Operation(tree[1] / "tool", tree[0] / "machine/configuration.nix")])
-    second = plan_for(tree, first.operations)
+def test_replan_refuses_changed_plan_without_apply(tree, monkeypatch, capsys, changed):
+    first = plan_for(tree, [operation(tree[1] / "tool", tree[0] / "machine/configuration.nix")])
     if changed == "warning":
-        second.warnings = ("new warning",)
+        second = replace(first, warnings=("new warning",))
     else:
-        second.operations = (
-            replace(first.operations[0], **{changed: "skip" if changed == "action" else (123,)}),
+        second = replace(
+            first,
+            operations=(
+                replace(
+                    first.operations[0],
+                    **{changed: "skip" if changed == "action" else (123,)},
+                ),
+            ),
         )
     plans = iter((first, second))
-    outputs = []
+    monkeypatch.setattr(workflow, "ask_confirmation", lambda: True)
 
-    def forbidden(chosen):
+    def reject(chosen):
         pytest.fail("changed plan was applied")
 
-    assert (
-        workflow.run_sync(
-            planner=lambda: next(plans),
-            applier=forbidden,
-            confirm=lambda text: True,
-            output=outputs.append,
-        )
-        == 1
+    assert workflow.run_sync(planner=lambda: next(plans), applier=reject) == 1
+    assert capsys.readouterr().out.endswith(
+        "Sync plan changed after confirmation; review a fresh dry-run.\n"
     )
-    assert outputs[-1] == "Sync plan changed after confirmation; review a fresh dry-run."
-
-
-def test_common_workflow_uses_injected_reader_and_existing_context_manager(tree):
-    plan, prompts = plan_for(tree), []
-    with_context = []
-
-    @contextmanager
-    def context():
-        with_context.append(True)
-        yield
-
-    assert (
-        workflow.run_sync(
-            planner=lambda: plan,
-            applier=lambda chosen: {"complete": True},
-            input_fn=lambda prompt: prompts.append(prompt) or "yes",
-            output=lambda text: None,
-            lock=context(),
-        )
-        == 0
-    )
-    assert prompts == ["Are these changes OK? (y/n) "]
-    assert with_context == [True]
 
 
 def test_result_summary_uses_ownership_counters_backups_and_relative_warnings(tree):
     repo, home, _ = tree
     operations = [
-        Operation(home / name, repo / "machine/configuration.nix", action)
+        operation(home / name, repo / "machine/configuration.nix", action)
         for name, action in (
             ("new", "create"),
             ("updated", "replace"),
@@ -642,23 +556,24 @@ def test_result_summary_uses_ownership_counters_backups_and_relative_warnings(tr
             ("blocked", "skip"),
         )
     ]
-    operations.append(Operation(home / "old", None, "remove"))
+    operations.append(operation(home / "old", None, "remove"))
     plan = plan_for(tree, operations)
-    result = SimpleNamespace(
+    result = sync_engine.SyncResult(
         ownership={str(op.destination): str(op.desired_source) for op in operations[:3]},
         backups=(home / "updated.backup",),
         warnings=(f"Preserved {home / 'blocked'}",),
-        errors=(),
     )
     text = workflow.render_sync_result(plan, result)
     assert "1 created, 1 updated, 1 unchanged, 1 removed, 2 skipped, 1 backups." in text
     assert "~/updated.backup" in text and "Preserved ~/blocked" in text
     assert str(home) not in text
-    explicit = workflow.render_sync_result(
-        plan, {"created": 7, "removed": 0, "complete": False, "errors": ("failed",)}
-    )
-    assert "7 created" in explicit and "0 removed" in explicit
-    assert "Errors (1):" in explicit and "Sync is partial" in explicit
+
+
+def test_incomplete_result_is_reported_as_partial(tree):
+    plan = plan_for(tree)
+    result = sync_engine.SyncResult(ownership={}, warnings=(), backups=(), complete=False)
+    text = workflow.render_sync_result(plan, result)
+    assert "0 created" in text and "Sync is partial" in text
 
 
 def test_protected_conflict_reason_remains_visible(tree):
@@ -666,7 +581,7 @@ def test_protected_conflict_reason_remains_visible(tree):
     plan = plan_for(
         tree,
         [
-            Operation(
+            operation(
                 home / "protected",
                 repo / "machine/configuration.nix",
                 "protected",
@@ -686,7 +601,7 @@ def test_view_shortens_resolved_home_alias_without_changing_destinations(tree, t
     alias.symlink_to(home, target_is_directory=True)
     plan = plan_for(
         (repo, alias, system),
-        [Operation(alias / "tool", repo / "machine/configuration.nix")],
+        [operation(alias / "tool", repo / "machine/configuration.nix")],
         warnings=(f"Preserve {home / 'changed'}",),
     )
     text = workflow.describe_sync_plan(plan)
@@ -699,72 +614,22 @@ def test_result_does_not_report_preserved_stale_objects_as_removed(tree):
     repo, home, _ = tree
     stale = home / "stale"
     stale.symlink_to(repo / "missing")
-    plan = plan_for(tree, [Operation(stale, None, "remove")])
-    result = SimpleNamespace(ownership={}, backups=(), warnings=(f"Preserve {stale}",))
+    plan = plan_for(tree, [operation(stale, None, "remove")])
+    result = sync_engine.SyncResult(ownership={}, backups=(), warnings=(f"Preserve {stale}",))
     text = workflow.render_sync_result(plan, result)
     assert "0 removed, 1 skipped" in text
 
 
-def test_generated_result_adapter_conflicts_and_generation_are_visible(tree):
-    text = workflow.render_sync_result(
-        plan_for(tree),
-        {"complete": False, "conflicts": [str(tree[1] / "terminal")], "generation": "profile-7"},
-    )
-    assert "1 skipped" in text
-    assert "Preserved conflicts (1):\n  ~/terminal" in text
-    assert "Generation: profile-7" in text
-    assert "Sync is partial" in text
-
-
-def test_mutated_signature_object_cannot_bypass_recheck(tree):
-    plan = plan_for(tree)
-    signature = {"generation": 1}
-    outputs = []
-
-    def confirm(description):
-        signature["generation"] = 2
-        return True
-
-    def forbidden(chosen):
-        pytest.fail("changed signature was applied")
-
-    assert (
-        workflow.run_sync(
-            planner=lambda: plan,
-            applier=forbidden,
-            confirm=confirm,
-            signature=lambda chosen: signature,
-            output=outputs.append,
-        )
-        == 1
-    )
-    assert "changed after confirmation" in outputs[-1]
-
-
-@pytest.mark.parametrize("stage", ["plan", "apply"])
-def test_workflow_reports_errors_and_partial_result(tree, stage):
-    outputs = []
+def test_workflow_reports_errors_and_partial_result(tree, monkeypatch, capsys):
+    plan = selected_plan(tree)
+    monkeypatch.setattr(workflow, "ask_confirmation", lambda: True)
 
     def failing(*args):
         raise ValueError("fixture failure")
 
-    plan = plan_for(tree)
-    assert (
-        workflow.run_sync(
-            planner=failing if stage == "plan" else lambda: plan,
-            applier=failing,
-            confirm=lambda text: True,
-            output=outputs.append,
-        )
-        == 1
-    )
-    assert outputs[-1] == "Error: fixture failure"
-    assert (
-        workflow.run_sync(
-            planner=lambda: plan,
-            applier=lambda chosen: {"complete": False},
-            confirm=lambda text: True,
-            output=outputs.append,
-        )
-        == 1
-    )
+    assert workflow.run_sync(planner=failing, applier=lambda plan: None) == 1
+    assert capsys.readouterr().out.endswith("Error: fixture failure\n")
+    assert workflow.run_sync(planner=lambda: plan, applier=failing) == 1
+    assert capsys.readouterr().out.endswith("Error: fixture failure\n")
+    partial = sync_engine.SyncResult(ownership={}, warnings=(), backups=(), complete=False)
+    assert workflow.run_sync(planner=lambda: plan, applier=lambda chosen: partial) == 1

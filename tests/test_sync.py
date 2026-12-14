@@ -48,7 +48,7 @@ def tree(tmp_path, monkeypatch):
     monkeypatch.setattr(sync, "DOTFILES_TARGET", home)
     monkeypatch.setattr(sync, "NIXOS_TARGET", nixos)
     monkeypatch.setattr(sync, "STATE_FILE", repo / ".sync-state.json")
-    monkeypatch.setattr(sync_workflow, "ask_confirmation", lambda input_fn=None: True)
+    monkeypatch.setattr(sync_workflow, "ask_confirmation", lambda: True)
     return repo, home, nixos
 
 
@@ -162,7 +162,7 @@ def test_full_dry_run_never_writes_prompts_or_runs_commands(tree, monkeypatch, c
 
 def test_cancelled_sync_is_success_and_read_only(tree, monkeypatch, capsys):
     repo, home, nixos = tree
-    monkeypatch.setattr(sync_workflow, "ask_confirmation", lambda input_fn=None: False)
+    monkeypatch.setattr(sync_workflow, "ask_confirmation", lambda: False)
     monkeypatch.setattr(sync.sync_engine, "apply_sync", forbid)
     assert main(monkeypatch, "aardvark") == 0
     assert "Operation cancelled." in capsys.readouterr().out
@@ -212,9 +212,7 @@ def test_unsettled_sync_still_asks(tree, monkeypatch, disturbance):
     else:
         write(repo / ".sync-state.json.worker-request", "{}")
     asked = []
-    monkeypatch.setattr(
-        sync_workflow, "ask_confirmation", lambda input_fn=None: asked.append(True) and False
-    )
+    monkeypatch.setattr(sync_workflow, "ask_confirmation", lambda: asked.append(True) and False)
     main(monkeypatch, "aardvark")
     assert asked == [True]
 

@@ -110,7 +110,8 @@ def test_home_and_extra_root_share_one_manifest(tree, monkeypatch):
     assert metadata["mode"] == "sync"
     assert metadata["roots"] == [str(system)]
     assert proposal.state_path.stat().st_uid == os.getuid()
-    assert not plan(tree, {home / "tool": source}, state_path=home / "other-state").conflicts
+    other = plan(tree, {home / "tool": source}, state_path=home / "other-state")
+    assert all(op.conflict is None for op in other.operations)
 
 
 @pytest.mark.parametrize(
