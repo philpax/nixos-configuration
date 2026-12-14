@@ -45,8 +45,7 @@
   services.xserver.videoDrivers = [ "nvidia" ];
 
   # Restrict the SDDM greeter to the MSI ultrawide — the Dell portrait's
-  # hotplug churn crashes the weston greeter. Connector names can change;
-  # each output entry below is annotated with the device it matches.
+  # hotplug churn crashes the weston greeter. Connector names can change.
   services.displayManager.sddm.wayland.compositorCommand =
     let
       # Written by hand: the nixpkgs INI generator can't emit repeated
@@ -80,7 +79,7 @@
   swapDevices = [
     {
       device = "/swapfile";
-      size = 128 * 1024; # 128 GB
+      size = 128 * 1024;
     }
   ];
 

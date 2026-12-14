@@ -4,7 +4,6 @@
 
   services.displayManager.sddm.enable = true;
 
-  # Audio with pipewire
   services.pulseaudio.enable = false;
   security.rtkit.enable = true;
   services.pipewire = {
@@ -17,7 +16,7 @@
   services.printing.enable = true;
   services.avahi = {
     enable = true;
-    nssmdns4 = true; # for .local hostname resolution
+    nssmdns4 = true;
   };
 
   # Headers for building against CUPS.

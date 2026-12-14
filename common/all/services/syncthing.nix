@@ -1,4 +1,3 @@
-# Syncthing peers and folders derived from ./syncthing/topology.nix.
 { config, lib, ... }:
 
 let

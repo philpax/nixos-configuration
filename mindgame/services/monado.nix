@@ -59,7 +59,7 @@
   '';
 
   # OpenVR -> OpenXR shim so SteamVR-only games (VRChat, Resonite, ...) run on
-  # Monado. From nixpkgs-xr (see ../nixpkgs-xr.nix).
+  # Monado. From nixpkgs-xr (see ../nixos/nixpkgs-xr.nix).
   environment.systemPackages = [ pkgs.xrizer ];
 
   # Make *every* OpenVR game route through xrizer -> OpenXR -> the active runtime

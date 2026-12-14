@@ -89,7 +89,7 @@
   swapDevices = [
     {
       device = "/swapfile";
-      size = 32 * 1024; # 32 GB, sized for hibernation
+      size = 32 * 1024; # Sized for hibernation
     }
   ];
   # Leave system.autoUpgrade off here. A kernel upgrade while running makes the next boot unable to

@@ -39,7 +39,6 @@ in
       # Keyboard configurator (Kaleidoscope)
       chrysalis
 
-      # Games
       prismlauncher
     ]
   );
