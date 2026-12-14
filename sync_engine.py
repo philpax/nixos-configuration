@@ -69,6 +69,26 @@ class SyncPlan:
             if op.desired_source is not None and op.action != "protected"
         ]
 
+    @property
+    def settled(self) -> bool:
+        """True when applying would change no link and only refresh the state timestamp."""
+        if self.state_bytes is None or os.path.lexists(_control_paths(self.state_path)[3]):
+            # A leftover worker request still needs apply_sync to revoke it.
+            return False
+        if any(
+            op.conflict
+            or op.action not in ("keep", "protected")
+            or (
+                op.action == "keep"
+                and self.ownership.get(str(op.destination)) != str(op.desired_source)
+            )
+            for op in self.operations
+        ):
+            return False
+        recorded = json.loads(self.state_bytes)
+        recorded.pop("timestamp", None)
+        return recorded == _state_record(self, self.ownership)
+
 
 @dataclass(frozen=True)
 class SyncResult:
@@ -683,18 +703,22 @@ def _request_digest(request: dict) -> str:
     return hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
 
 
-def _persist(plan: SyncPlan, ownership: dict[str, str]) -> None:
-    _control_file(plan.state_path, plan.home, repo=plan.repo)
-    state = {
+def _state_record(plan: SyncPlan, ownership: dict[str, str]) -> dict:
+    """Everything recorded about a sync except when it happened."""
+    return {
         "schema_version": 2,
         "mode": "sync",
         "home": str(plan.home),
         "repo": str(plan.repo),
         "roots": [str(root) for root in plan.roots],
         "target": plan.target,
-        "timestamp": datetime.now(UTC).isoformat(),
         "symlinks": ownership,
     }
+
+
+def _persist(plan: SyncPlan, ownership: dict[str, str]) -> None:
+    _control_file(plan.state_path, plan.home, repo=plan.repo)
+    state = _state_record(plan, ownership) | {"timestamp": datetime.now(UTC).isoformat()}
     root = _control_root(plan.state_path, plan.home, plan.repo)
     with _parent_fd(plan.state_path, root, create=True, user_home=plan.home) as parent:
         temp = f".{plan.state_path.name}.{uuid.uuid4().hex}.tmp"

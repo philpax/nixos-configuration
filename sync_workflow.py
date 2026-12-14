@@ -665,6 +665,7 @@ def run_sync(
 ) -> int:
     """Plan, display once, obtain consent, recheck under a lock, then apply.
 
+    A plan that reports itself ``settled`` succeeds without consent or applying.
     ``confirm`` receives exactly the description sent to ``output``. ``lock``
     may be a context manager or a no-argument context-manager factory. A custom
     ``signature(plan)`` can include additional caller-managed filesystem state;
@@ -680,6 +681,9 @@ def run_sync(
     output(description)
     if dry_run:
         output("Dry-run: no changes made.")
+        return 0
+    if _get(plan, "settled", False):
+        output("Already in sync; nothing to do.")
         return 0
     accepted = confirm(description) if confirm is not None else ask_confirmation(input_fn=input_fn)
     if not accepted:

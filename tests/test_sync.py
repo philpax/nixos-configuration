@@ -160,6 +160,55 @@ def test_cancelled_sync_is_success_and_read_only(tree, monkeypatch, capsys):
     assert list(home.iterdir()) == [] and list(nixos.iterdir()) == []
 
 
+@pytest.mark.parametrize("target", ["aardvark", "frame"])
+def test_settled_sync_exits_without_prompting_or_writing(tree, monkeypatch, capsys, target):
+    repo, home, _ = tree
+    assert main(monkeypatch, target) == 0
+    state = (
+        repo / ".sync-state.json"
+        if target == "aardvark"
+        else home / ".local/state/nixos-configuration/sync-home.json"
+    )
+    before = state.read_bytes()
+    capsys.readouterr()
+    with monkeypatch.context() as patch:
+        patch.setattr(sync_workflow, "ask_confirmation", forbid)
+        patch.setattr(sync.sync_engine, "apply_sync", forbid)
+        assert main(patch, target) == 0
+    assert "Already in sync; nothing to do." in capsys.readouterr().out
+    assert state.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "disturbance", ["missing link", "conflict", "unrecorded", "target", "no state", "request"]
+)
+def test_unsettled_sync_still_asks(tree, monkeypatch, disturbance):
+    repo, home, _ = tree
+    assert main(monkeypatch, "aardvark") == 0
+    assert sync._plan_nixos_sync("aardvark").settled
+    state = repo / ".sync-state.json"
+    record = json.loads(state.read_text())
+    if disturbance in ("missing link", "conflict"):
+        (home / ".tool").unlink()
+        if disturbance == "conflict":
+            write(home / ".tool", "mine")
+    elif disturbance == "unrecorded":
+        del record["symlinks"][str(home / ".tool")]
+        state.write_text(json.dumps(record))
+    elif disturbance == "target":
+        state.write_text(json.dumps(record | {"target": "redline"}))
+    elif disturbance == "no state":
+        state.unlink()
+    else:
+        write(repo / ".sync-state.json.worker-request", "{}")
+    asked = []
+    monkeypatch.setattr(
+        sync_workflow, "ask_confirmation", lambda input_fn=None: asked.append(True) and False
+    )
+    main(monkeypatch, "aardvark")
+    assert asked == [True]
+
+
 def test_machine_switch_replaces_owned_entrypoint_and_removes_owned_stale_links(tree, monkeypatch):
     repo, home, nixos = tree
     write(repo / "common-dev/dotfiles/.config/dev/config", "dev")
