@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ pkgs, ... }:
 
 # Monado OpenXR runtime for the wired Lighthouse headsets — Valve Index and
 # Bigscreen Beyond 2e.

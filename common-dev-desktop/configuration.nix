@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ pkgs, ... }:
 
 let
   # Tracking the upstream flake directly rather than the nixpkgs channel build

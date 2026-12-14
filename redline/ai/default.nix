@@ -1,5 +1,5 @@
 # Both GPUs are RTX 3090s (sm_86).
-{ ... }:
+_:
 let
   cudaCapabilities = [ "8.6" ];
 in

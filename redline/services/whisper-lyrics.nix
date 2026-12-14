@@ -8,8 +8,6 @@
 # The model (~1.6GB) is downloaded from HuggingFace into the state dir on the
 # first request, which therefore needs network and a few minutes.
 {
-  config,
-  lib,
   pkgs,
   ...
 }:

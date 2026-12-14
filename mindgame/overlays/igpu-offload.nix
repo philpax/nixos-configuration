@@ -5,7 +5,7 @@
 # buffers back across — fine for these two, not for the compositor or
 # anything that games. Machine-specific: common-dev-desktop declares both
 # packages, but paprika imports that layer and has no iGPU at this address.
-final: prev:
+_final: prev:
 let
   # By PCI id: renderD* numbering is not stable across boots.
   igpu = "pci-0000_79_00_0";

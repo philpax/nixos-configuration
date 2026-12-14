@@ -2,7 +2,7 @@
 
 let
   folders = import ../folders.nix;
-  lib = pkgs.lib;
+  inherit (pkgs) lib;
   anankeLib = import ../../common-all/ananke-lib.nix { inherit lib; };
   inherit (anankeLib) mkLlamaModel ninferName;
   inherit (anankeLib) flagArgs;
@@ -357,17 +357,17 @@ let
       inherit name artifact;
       gpuIndex = gpu;
       description = name;
-      upstreamModel = upstreamModel;
+      inherit upstreamModel;
       vramGb = reserveGb;
-      perGpuMib = perGpuMib;
+      inherit perGpuMib;
       maxContext = context;
-      kvCapacity = kvCapacity;
+      inherit kvCapacity;
       maxConcurrency = c;
       kvDtype = kv;
-      gdnStateFp16 = gdnStateFp16;
-      spec = spec;
-      draftTokens = draftTokens;
-      vision = vision;
+      inherit gdnStateFp16;
+      inherit spec;
+      inherit draftTokens;
+      inherit vision;
       client = anankeLib.mkClient { };
     }
     // lib.optionalAttrs (modelId != null) { inherit modelId; };
@@ -418,7 +418,7 @@ let
       ];
       tensorParallel = true;
       vramGb = reserveGb;
-      perGpuMib = perGpuMib;
+      inherit perGpuMib;
       maxContext = context;
       kvCapacity = context * c;
       maxConcurrency = c;
@@ -459,7 +459,7 @@ let
       kind = "strata";
       inherit name vramMib;
       maxContext = context;
-      vision = vision;
+      inherit vision;
       client = anankeLib.mkClient { };
     }
     // lib.optionalAttrs (c > 2) { parallelPerReplica = c / 2; };
@@ -482,7 +482,7 @@ let
       kind = "maya";
       inherit name vramMib;
       maxContext = context;
-      vision = vision;
+      inherit vision;
       client = anankeLib.mkClient { };
     }
     // lib.optionalAttrs (c > 1) { parallel = c; };
@@ -505,7 +505,7 @@ let
       kind = "xolotl";
       inherit name vramMib;
       maxContext = context;
-      vision = vision;
+      inherit vision;
       client = anankeLib.mkClient { };
     };
 

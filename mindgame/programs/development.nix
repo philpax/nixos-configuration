@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ pkgs, ... }:
 
 let
   unstable = import ../../common-all/nixpkgs-unstable.nix {

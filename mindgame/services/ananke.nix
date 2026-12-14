@@ -7,7 +7,7 @@
 { config, pkgs, ... }:
 
 let
-  lib = pkgs.lib;
+  inherit (pkgs) lib;
   anankeLib = import ../../common-all/ananke-lib.nix { inherit lib; };
   inherit (anankeLib) flagArgs roMount;
   ninferAll = import ../../common-all/ninfer-all.nix { inherit pkgs; };
@@ -120,14 +120,14 @@ let
     {
       kind = "ninfer";
       inherit name artifact;
-      upstreamModel = upstreamModel;
+      inherit upstreamModel;
       vramGb = reserveGb;
-      perGpuMib = perGpuMib;
+      inherit perGpuMib;
       maxContext = context;
-      spec = spec;
-      draftTokens = draftTokens;
-      vision = vision;
-      extraFlags = extraFlags;
+      inherit spec;
+      inherit draftTokens;
+      inherit vision;
+      inherit extraFlags;
       description = name;
       client = anankeLib.mkClient { };
     }
@@ -171,14 +171,14 @@ let
     {
       kind = "basalt";
       inherit name pack;
-      upstreamModel = upstreamModel;
+      inherit upstreamModel;
       vramGb = reserveGb;
-      perGpuMib = perGpuMib;
+      inherit perGpuMib;
       maxContext = context;
       maxRunning = c;
-      kv = kv;
-      vision = vision;
-      vramReserveMib = vramReserveMib;
+      inherit kv;
+      inherit vision;
+      inherit vramReserveMib;
       description = name;
       client = anankeLib.mkClient client;
     };

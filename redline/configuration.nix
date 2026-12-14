@@ -189,9 +189,9 @@ in
   # temporary until https://github.com/NixOS/nixpkgs/pull/601538 reaches nixos-26.11:
   # openexr pins newer Python build tools than the channel ships, which breaks immich-ml
   nixpkgs.overlays = [
-    (final: prev: {
+    (_final: prev: {
       pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
-        (pfinal: pprev: {
+        (_pfinal: pprev: {
           openexr = pprev.openexr.overridePythonAttrs (_: {
             postPatch = ''
               sed -i 's/==[^"]*"/"/g' pyproject.toml

@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, ... }:
 
 {
   # The `ai` user owns every service under `/mnt/ssd0/ai/*` (ananke,

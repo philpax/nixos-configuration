@@ -52,7 +52,7 @@ let
 
   createShare = share: {
     ${share.name} = {
-      path = share.path;
+      inherit (share) path;
       comment = share.name;
       browsable = true;
       "read only" = false;

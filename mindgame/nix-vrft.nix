@@ -1,4 +1,4 @@
-{ lib, config, ... }:
+_:
 
 # VR facial tracking packages from the nix-vrft flake
 # (github.com/Naraenda/nix-vrft): Baballonia (eye/face tracking for social

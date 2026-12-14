@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, ... }:
 let
   watts = 250;
   # Lock the GPU clock range to the 3090's base clock so it never boosts.

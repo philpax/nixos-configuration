@@ -1,4 +1,4 @@
-{ config, ... }:
+_:
 
 {
   # No OpenRGB SDK server: it holds the SMBus open, and concurrent SMBus

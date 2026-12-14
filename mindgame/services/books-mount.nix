@@ -1,4 +1,4 @@
-{ ... }:
+_:
 
 let
   src = import ./lib/books-source.nix;

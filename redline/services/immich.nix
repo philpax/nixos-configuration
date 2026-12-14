@@ -73,7 +73,7 @@ in
 {
   services.immich = {
     enable = true;
-    port = port;
+    inherit port;
     package = pkgs.immich;
     host = "0.0.0.0";
     accelerationDevices = null;

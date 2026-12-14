@@ -1,8 +1,8 @@
 # Override xdg-desktop-portal with the 1.21.1 prerelease, which is supposed
 # to fix the Realtime-portal memory leak (flatpak/xdg-desktop-portal#1416)
 # that pegs a CPU and burns >100G of swap before getting OOM-killed.
-final: prev: {
-  xdg-desktop-portal = prev.xdg-desktop-portal.overrideAttrs (old: rec {
+_final: prev: {
+  xdg-desktop-portal = prev.xdg-desktop-portal.overrideAttrs (_old: rec {
     version = "1.21.1";
 
     src = prev.fetchFromGitHub {

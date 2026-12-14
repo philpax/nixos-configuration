@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+_:
 
 {
   services.tailscale.enable = true;

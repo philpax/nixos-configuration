@@ -12,10 +12,10 @@ let
   mkTarget = refId: expr: legend: {
     datasource = ds;
     editorMode = "code";
-    expr = expr;
+    inherit expr;
     legendFormat = legend;
     range = true;
-    refId = refId;
+    inherit refId;
   };
 
   # Default field config for line charts. Callers can override
@@ -46,7 +46,7 @@ let
         }
       ];
     };
-    unit = unit;
+    inherit unit;
   };
 
   # Build a timeseries panel. `mappings` adds value→text/color mappings
@@ -78,8 +78,8 @@ let
         );
         inherit overrides;
       };
-      gridPos = gridPos;
-      id = id;
+      inherit gridPos;
+      inherit id;
       options = {
         legend = {
           calcs = [ "lastNotNull" ];
@@ -92,8 +92,8 @@ let
           sort = "none";
         };
       };
-      targets = targets;
-      title = title;
+      inherit targets;
+      inherit title;
       type = "timeseries";
     };
 
@@ -199,8 +199,8 @@ let
         };
         overrides = [ ];
       };
-      gridPos = gridPos;
-      id = id;
+      inherit gridPos;
+      inherit id;
       options = {
         mergeValues = true;
         rowHeight = 0.9;
@@ -210,8 +210,8 @@ let
           sort = "none";
         };
       };
-      targets = targets;
-      title = title;
+      inherit targets;
+      inherit title;
       type = "state-timeline";
     };
 in

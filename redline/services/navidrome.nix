@@ -90,7 +90,7 @@ let
   # (container-internal 8000 is taken on the host by python -m http.server).
   pluginConfig = builtins.toJSON {
     apiUrl = "http://127.0.0.1:8800";
-    apiToken = audiomuseSecrets.apiToken;
+    inherit (audiomuseSecrets) apiToken;
   };
   # Track the wrapped package rather than the plugin attr: the latter's
   # meta.platforms is wasi, which fails the host-platform check when its

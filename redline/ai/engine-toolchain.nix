@@ -24,7 +24,7 @@ let
         config.cudaSupport = true;
       };
   cudaPackages = pinned.cudaPackages_13_0;
-  glibc = pinned.glibc;
+  inherit (pinned) glibc;
   libraryPath = pkgs.lib.concatStringsSep ":" [
     "${glibc}/lib"
     "${pinned.stdenv.cc.cc.lib}/lib"
