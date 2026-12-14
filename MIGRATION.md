@@ -1,28 +1,23 @@
 # Moving a machine to the nested layers
 
-In December 2026 the shared layers moved from `common-*/` to `common/*/`, and the AI parts of `common-all`, `common-dev`, and `common-ai` became `common/ai-inference` and `common/ai-use`. Links that point at the old paths dangle until the machine is synced. For this move, take each machine through these steps by hand rather than with `./deploy.sh`, which rebuilds straight after syncing.
+In December 2026 the shared layers moved from `common-*/` to `common/*/`, and the AI parts of `common-all`, `common-dev`, and `common-ai` became `common/ai-inference` and `common/ai-use`. Links that point at the old paths dangle until the machine is synced.
 
-1. Pull, then sync. Sync repoints the links it recorded, and removes the ones it recorded under `/etc/nixos` other than `configuration.nix`:
-
-   ```bash
-   git pull --ff-only
-   ./sync.sh <machine>
-   ```
-
-2. Repoint or remove links that sync does not own. Most belong to root:
+1. On each NixOS machine, delete root's nixpkgs config link before pulling:
 
    ```bash
-   sudo find /root /etc /home -xtype l -lname '*nixos-configuration*'
+   sudo rm -f /root/.config/nixpkgs/config.nix
    ```
 
-   On mindgame, `/root/.config/nixpkgs/config.nix` must be fixed before rebuilding. nixpkgs reads that path when a module imports another nixpkgs without a `config`, and evaluation fails if the link dangles:
+   `sudo nixos-rebuild` evaluates as root, and nixpkgs reads that path whenever a flake or module imports nixpkgs without a `config`. If it is a link into the old layout, evaluation fails on every machine except jinroh. No machine needs the file. Frame rebuilds as its own user, whose link sync repoints.
+
+2. Deploy with `./deploy.sh <machine>`, or pull, sync, and rebuild on the machine. Sync repoints the links it recorded, and removes the ones it recorded under `/etc/nixos` other than `configuration.nix`. The rebuild stops before activating if the main user's uid is not the declared one; set `users.users.<name>.uid` for that machine if so.
+
+3. Start new shells. Ones that were open keep the old layout's environment.
+
+4. Delete links that sync never recorded. They are left over from older layouts and nothing reads them:
 
    ```bash
-   sudo ln -sfn ~/nixos-configuration/common/all/dotfiles/.config/nixpkgs/config.nix /root/.config/nixpkgs/config.nix
+   sudo find /root /etc /home -xtype l -lname '*nixos-configuration*' -print -delete
    ```
 
-3. Rebuild. This stops before activating if the main user's uid is not the declared one; set `users.users.<name>.uid` for that machine if so.
-
-4. Start new shells. Ones that were open keep the old layout's environment.
-
-redline's secrets stay in `redline/secrets`. A checkout from before August 2026 has them in `nixos/redline/secrets`, and they must be moved before step 3.
+redline's secrets stay in `redline/secrets`. A checkout from before August 2026 has them in `nixos/redline/secrets`, and they must be moved before rebuilding.
