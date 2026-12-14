@@ -112,9 +112,6 @@ in {
   hardware.nvidia.open = true;
   hardware.nvidia.modesetting.enable = false;
   services.xserver.videoDrivers = [ "nvidia" ];
-  services.immich.machine-learning = {
-    environment.LD_LIBRARY_PATH = "${pkgs.python312Packages.onnxruntime}/lib/python3.12/site-packages/onnxruntime/capi";
-  };
 
   # Podman owns the declarative workloads on this host.
   virtualisation.podman = {
