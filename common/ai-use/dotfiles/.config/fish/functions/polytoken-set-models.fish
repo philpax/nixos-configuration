@@ -5,15 +5,22 @@ function polytoken-set-models --description 'Set polytoken full/mini/nano defaul
         return 1
     end
 
+    # The config links into the repository, where update-ai.py renders it from a template. Both
+    # change, or the next render would undo the switch.
     python3 -c '
 import re, sys, pathlib
-p = pathlib.Path(sys.argv[1])
-t = p.read_text()
-for key, value in (("full", sys.argv[2]), ("mini", sys.argv[3]), ("nano", sys.argv[4])):
-    t, count = re.subn(r"^  " + key + r": .*$", lambda m: "  " + key + ": " + value, t, flags=re.M)
-    if count != 1:
-        sys.exit(f"no exactly-one \"{key}:\" defaults line in {p}; config format changed?")
-p.write_text(t)
+config = pathlib.Path(sys.argv[1]).resolve()
+template = config.parents[3] / "templates/.config/polytoken/config.yaml.j2"
+changed = {}
+for p in (config, template):
+    t = p.read_text()
+    for key, value in (("full", sys.argv[2]), ("mini", sys.argv[3]), ("nano", sys.argv[4])):
+        t, count = re.subn(r"^  " + key + r": .*$", lambda m: "  " + key + ": " + value, t, flags=re.M)
+        if count != 1:
+            sys.exit(f"no exactly-one \"{key}:\" defaults line in {p}; config format changed?")
+    changed[p] = t
+for p, t in changed.items():
+    p.write_text(t)
 ' "$HOME/.config/polytoken/config.yaml" "$argv[1]" "$argv[2]" "$argv[3]"
     if test $status -ne 0
         echo "polytoken-set-models: failed to update config" >&2
