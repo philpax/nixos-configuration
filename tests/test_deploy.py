@@ -7,10 +7,16 @@ import shlex
 import pytest
 
 import deploy
+import sync
 from deploy import HOSTS, Host, Outcome, PromptResponder, Session
 
 FRAME = next(host for host in HOSTS if host.frame)
 REDLINE = Host("redline")
+
+
+def test_every_machine_in_the_repository_is_deployed():
+    machines = {name for name in sync.discover_targets() if not sync.is_layer(name)}
+    assert {host.name for host in HOSTS} == machines
 
 
 def test_rebuild_and_sync_step_commands():

@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ pkgs, ... }:
 
 {
   # MakeMKV talks to the BW-16D1HT through SCSI generic devices

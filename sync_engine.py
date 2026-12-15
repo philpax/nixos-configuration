@@ -23,6 +23,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 NAME_RE = re.compile(r"[a-z][a-z0-9-]*\Z")
+# Home skill/plugin layout and the repository state file name, shared with the
+# link collector in sync_workflow.py.
+AGENTS_SKILLS = Path(".agents/skills")
+CLAUDE_SKILLS = Path(".claude/skills")
+STATE_FILE_NAME = ".sync-state.json"
 LOCK_TIMEOUT = 30.0
 WORKER_TIMEOUT = 120.0
 MAX_STATE_BYTES = 8 * 1024 * 1024
@@ -56,10 +61,6 @@ class SyncPlan:
     state_bytes: bytes | None = field(repr=False)
     force: bool = False
     roots: tuple[Path, ...] = ()
-
-    @property
-    def conflicts(self) -> tuple[SyncOperation, ...]:
-        return tuple(op for op in self.operations if op.conflict)
 
     @property
     def symlinks(self) -> list[tuple[Path, Path]]:
@@ -372,7 +373,7 @@ def read_state(path: Path, *, home: Path, repo: Path, roots=()) -> tuple[dict, b
     elif version is None:
         valid = (
             valid
-            and path == repo / ".sync-state.json"
+            and path == repo / STATE_FILE_NAME
             and set(state) == {"machine", "timestamp", "symlinks"}
             and isinstance(state.get("machine"), str)
             and NAME_RE.fullmatch(state["machine"])
@@ -393,7 +394,7 @@ def _link_source(path: Path) -> Path | None:
 
 
 def _valid_old_source(destination: Path, source: str, home: Path, repo: Path) -> Path:
-    if destination == home / ".claude/skills" and source == str(home / ".agents/skills"):
+    if destination == home / CLAUDE_SKILLS and source == str(home / AGENTS_SKILLS):
         return Path(source)
     path = _absolute(source, repo)
     if not path.resolve().is_relative_to(repo):
@@ -561,7 +562,7 @@ def plan_links(
             action = "keep"
         elif identity is None:
             pass
-        elif owned and current == old and old.exists():
+        elif owned and current == old:
             action = "replace"
         elif _migration_directory(destination, removals):
             action = "create"
@@ -811,7 +812,7 @@ def _mutate_operation(
     if op.desired_source is not None:
         with _source_access(op.desired_source):
             source = _valid_old_source(destination, str(op.desired_source), home, repo)
-            available = source == home / ".agents/skills" or source.exists()
+            available = source == home / AGENTS_SKILLS or source.exists()
         if not available:
             progress.owned = (
                 None if (op.owned and _link_source(destination) == op.previous_source) else False
@@ -864,9 +865,6 @@ def _mutate_operation(
                         and not stat.S_ISDIR(identity[2])
                     )
                 )
-                if allowed and op.action == "replace":
-                    with _source_access(op.previous_source):
-                        allowed = op.previous_source.exists()
             if not allowed:
                 progress.owned = False
                 progress.warnings.append(f"Preserve object changed after planning: {destination}")

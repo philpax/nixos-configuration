@@ -1,0 +1,39 @@
+{
+  _class,
+  lib,
+  pkgs,
+  ...
+}:
+{
+  imports = import ../../lib/modules.nix _class ./.;
+
+  options.mainUser = lib.mkOption {
+    type = lib.types.str;
+    default = "philpax";
+    description = "The primary human user account: the one with sudo, the interactive desktop session, and the personal files under /home/<name>. Modules derive home paths from this rather than hardcoding them.";
+  };
+
+  config = {
+    nixpkgs.config.allowUnfree = true;
+
+    environment.systemPackages = lib.concatMap (list: import list { inherit pkgs; }) [
+      ./packages/development.nix
+      ./packages/helix.nix
+      ./packages/media.nix
+      ./packages/network.nix
+      ./packages/system.nix
+    ];
+
+    programs.fish.enable = true;
+
+    programs.ssh.startAgent = true;
+    programs.ssh.extraConfig = ''
+      AddKeysToAgent yes
+
+      ServerAliveInterval 60
+      ServerAliveCountMax 3
+
+      IdentityAgent SSH_AUTH_SOCK
+    '';
+  };
+}

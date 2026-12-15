@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ pkgs, ... }:
 
 let
   folders = import ../folders.nix;
@@ -29,7 +29,8 @@ let
     echo "iCloud sync completed successfully"
   '';
 
-in {
+in
+{
   users.users.${serviceUser} = {
     isSystemUser = true;
     group = serviceGroup;
@@ -38,20 +39,11 @@ in {
     createHome = true;
   };
 
-  users.groups.${serviceGroup} = {};
+  users.groups.${serviceGroup} = { };
 
   systemd.services.icloud-sync = {
     description = "iCloud Photo Sync Service";
     after = [ "multi-user.target" ];
-
-    # icloudDir lives on ssd0, and ProtectSystem=strict + ReadWritePaths makes systemd
-    # build the mount namespace BEFORE ExecStart — so if ssd0 is not mounted yet the
-    # unit dies with 226/NAMESPACE and the script's own `mkdir -p` never gets a chance
-    # to run. RequiresMountsFor makes systemd derive the right mount unit from the path
-    # and both order against it and pull it in. Without this the unit fails on every
-    # boot where the Persistent= catch-up run wins the race against mnt-ssd0.mount,
-    # which is how it failed during the 2026-08-01 ssd0 rebuild.
-    unitConfig.RequiresMountsFor = icloudDir;
 
     serviceConfig = {
       Type = "oneshot";
@@ -93,6 +85,18 @@ in {
     };
   };
 
+  # The photo sync target lives on ssd0. ProtectSystem=strict + ReadWritePaths makes
+  # systemd build the mount namespace BEFORE ExecStart, so without waiting for the drive
+  # the unit dies with 226/NAMESPACE and the script's own `mkdir -p` never gets a chance
+  # to run. That happened on every boot where the Persistent= catch-up run won the race
+  # against the mount, and during the 2026-08-01 ssd0 rebuild.
+  redline.ssd0 = {
+    services = [ "icloud-sync" ];
+    timers = [ "icloud-sync" ];
+  };
+
+  redline.manualJobs.icloud-sync.title = "iCloud Sync";
+
   environment.systemPackages = [
     (pkgs.writeShellScriptBin "icloud-auth" ''
       if [ "$(id -u)" -ne 0 ]; then
@@ -112,49 +116,5 @@ in {
       echo
       echo "Authentication complete. You can now run icloud-sync to start syncing."
     '')
-
-    (pkgs.writeShellScriptBin "icloud-sync" ''
-      if [ "$(id -u)" -ne 0 ]; then
-          echo "This command requires root privileges. Use: sudo icloud-sync"
-          exit 1
-      fi
-
-      echo "Starting manual iCloud sync..."
-      systemctl start icloud-sync.service --no-block
-      echo "iCloud sync started. Check status and progress with:"
-      echo "  icloud-sync-status"
-    '')
-
-    (pkgs.writeShellScriptBin "icloud-sync-status" ''
-      echo "=== iCloud Sync Status ==="
-      echo
-
-      if systemctl is-active --quiet icloud-sync.service; then
-          echo "🔄 Service is currently RUNNING"
-      elif systemctl is-failed --quiet icloud-sync.service; then
-          echo "❌ Service FAILED on last run"
-      else
-          echo "⭕ Service is not running"
-      fi
-      echo
-
-      echo "Timer status:"
-      systemctl status icloud-sync.timer --no-pager -l --lines=3
-      echo
-
-      echo "Next scheduled run:"
-      systemctl list-timers icloud-sync.timer --no-pager
-      echo
-
-      echo "Recent log entries (last 20 lines):"
-      journalctl -u icloud-sync.service -n 20 --no-pager
-      echo
-
-      echo "For live monitoring during sync:"
-      echo "  journalctl -fu icloud-sync.service"
-    '')
   ];
-
-
-  systemd.timers.icloud-sync.enable = true;
 }

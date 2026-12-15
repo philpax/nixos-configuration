@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 FISH = shutil.which("fish")
-FUNCTIONS = Path(__file__).resolve().parents[1] / "common-dev/dotfiles/.config/fish/functions"
+FUNCTIONS = Path(__file__).resolve().parents[1] / "common/dev/dotfiles/.config/fish/functions"
 pytestmark = pytest.mark.skipif(FISH is None, reason="fish is not installed")
 
 

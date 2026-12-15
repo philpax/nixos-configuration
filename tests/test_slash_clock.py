@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from patlabor import slash_clock as sc
+from patlabor.services import slash_clock as sc
 
 
 def glyph(v):

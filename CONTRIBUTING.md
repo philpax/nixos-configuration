@@ -20,37 +20,46 @@ The device needs a one-time `sudo frame/bootstrap.sh install` first. See [frame/
 
 `--dry-run` is read-only. Sync lists only what would change, with `[adopt]` marking links that already match but whose ownership is not yet recorded; `--full` also lists unchanged links and exclusions. When the links and recorded state already match, it exits successfully without prompting or writing. Sync preserves unowned or modified objects and removes stale links only when they still match recorded ownership. `--force` backs up non-directory conflicts; directories are never recursively replaced. `--init-state` applies only to NixOS targets. Unresolved conflicts return a nonzero status.
 
-`./deploy.sh [host...]` deploys every machine in sequence: it pulls `main` over SSH, syncs, and rebuilds, with the local machine last. It asks for the shared sudo password once and types it into sudo prompts, and auto-confirms sync unless `--confirm-sync` is given. Unreachable machines are skipped and reported as offline in the summary; any other failed step offers retry, a shell on the host, a forced sync, continue, skip host, or quit. `--build` builds instead of switching, but sync still applies. `--channel nixos-YY.MM` points root's `nixos` channel on every machine at that channel and updates it before rebuilding; on Frame it also sets the `system-manager` channel to the matching branch. If the matching system-manager branch is unavailable, the deploy offers to skip Frame and deploy the remaining hosts. A skipped Frame is reported as an unsuccessful deployment. Without it, machines keep their channels, which `system.autoUpgrade` and Frame's `frame-upgrade` timer update nightly. Patlabor, mindgame, and paprika disable `system.autoUpgrade`, so their channels update only through `--channel`. `--status` reports each machine's channel, whether the running system matches it, the last switch, the last nightly upgrade, and failed units, without changing anything. Host users and rebuild commands live in `HOSTS` in `deploy.py`.
+`./deploy.sh [host...]` deploys every machine in sequence: it pulls `main` over SSH, syncs, and rebuilds, with the local machine last. It asks for the shared sudo password once and types it into sudo prompts, and auto-confirms sync unless `--confirm-sync` is given. Unreachable machines are skipped and reported as offline in the summary; any other failed step offers retry, a shell on the host, a forced sync, continue, skip host, or quit. `--build` builds instead of switching, but sync still applies. `--channel nixos-YY.MM` points root's `nixos` channel on every machine at that channel and updates it before rebuilding; on Frame it also sets the `system-manager` channel to the matching branch. If the matching system-manager branch is unavailable, the deploy offers to skip Frame and deploy the remaining hosts. A skipped Frame is reported as an unsuccessful deployment. Without it, machines keep their channels. jinroh and Frame also update theirs nightly, through `system.autoUpgrade` and the `frame-upgrade` timer. `--status` reports each machine's channel, whether the running system matches it, the last switch, the last nightly upgrade, and failed units, without changing anything. Host users and rebuild commands live in `HOSTS` in `deploy.py`.
 
-Machines last synced before the target-first migration need [MIGRATION.md](MIGRATION.md).
+Machines last synced before the layers moved under `common/` need [MIGRATION.md](MIGRATION.md).
 
 ## Architecture
 
 ### Repository layout and layers
 
-Each machine or shared layer owns `<target>/configuration.nix` and `<target>/dotfiles/`. NixOS imports determine the dotfile layers; machine overrides win. Frame declares its layers and exclusions in `frame/sync.json`.
+Each machine and each shared layer under `common/` has the same structure:
 
-A layer's `portable.nix` holds what both NixOS and Frame's system-manager configuration accept: packages, fonts, fish, the SSH client and agent, and Syncthing. Its NixOS entry point imports `portable.nix` alongside NixOS-only settings, and Frame imports `portable.nix` directly. `frame/steamos.nix` implements the NixOS options portable modules use on SteamOS; anything it does not declare fails Frame's evaluation rather than being ignored.
+| Path | Contents |
+| --- | --- |
+| `configuration.nix` | Entry point: imports, identity, and settings |
+| `programs/`, `services/` | Modules, imported automatically |
+| `nixos/` | Modules that only NixOS can evaluate, imported automatically there |
+| `packages/` | Package functions and lists, imported where they are used |
+| `dotfiles/` | Files linked into the home directory |
+
+`lib/modules.nix` does the automatic imports, so a new module only needs to be in the right directory. It takes `.nix` files directly inside those directories; a module's own support files go in a subdirectory or beside it under another extension.
 
 | Layer | Contents |
 | --- | --- |
-| `common-all` | Users, SSH, Helix, packages, locale |
-| `common-ai` | AI packages and services |
-| `common-desktop` | KDE, fonts, audio, desktop applications |
-| `common-dev` | Development tools, shared skills and plugins |
-| `common-dev-desktop` | Niri, panels, terminals, Steam and Wine |
+| `common/all` | Users, SSH, shell, Helix, base packages, locale, NVIDIA defaults |
+| `common/ai-inference` | Serving models: Ananke, llama.cpp, container images |
+| `common/ai-use` | Using models: Makima, Paseo, Polytoken, Claude Code, skills and plugins |
+| `common/desktop` | Fonts, audio, desktop applications |
+| `common/dev` | Development tools and Docker |
+| `common/dev-desktop` | Niri, panels, terminals, Steam and Wine |
 
-Machine-specific configuration lives in `jinroh/`, `paprika/`, `patlabor/`, `mindgame/`, `redline/`, and `frame/`. Frame's declared sync includes repository `authorized_keys` and Makima authentication files.
+Frame imports the same layers as the NixOS machines. system-manager is not NixOS, so it skips their `nixos/` directories. `frame/steamos.nix` implements the NixOS options that the remaining modules use; anything it does not declare fails Frame's evaluation rather than being ignored. Put a setting in `nixos/` only when Frame cannot use it. Frame builds against root's `nixos` and `system-manager` channels, set to the same release.
+
+A machine gets the dotfiles of the layers it imports, and its own override them. Sync finds those imports by their text, so write them as `../common/<layer>/configuration.nix`. Nix resolves `/etc/nixos/configuration.nix` back into the checkout, so it is the only link there. A machine with a `sync.json`, such as Frame, is not NixOS: only its home is synced, without the paths the file excludes.
 
 Modules must use `config.mainUser` and `config.users.users.${config.mainUser}.home` rather than hardcoded user names or home paths.
 
-`programs/default.nix` and `services/default.nix` auto-import their directory's `.nix` files, so they hold NixOS-only modules. Shared package functions belong in `packages/`. NixOS supplies its existing `pkgs`; Frame builds against root's `nixos` and `system-manager` channels, set to the same release.
-
-Syncthing membership is declared in `common-all/syncthing-topology.nix`. Machines select `philpax.syncthing.device` and supply their folder paths; Frame runs the same NixOS module through system-manager. A null device ID marks an unprovisioned peer, excluded until the generated ID is recorded.
+Syncthing membership is declared in `common/all/services/syncthing/topology.nix`. Machines select `philpax.syncthing.device` and supply their folder paths. A null device ID marks an unprovisioned peer, excluded until the generated ID is recorded.
 
 ### Dotfiles and sync
 
-`sync_workflow.py` handles shared discovery, display, and confirmation; `sync_engine.py` handles ownership, state, and mutations. Target adapters supply destinations and exclusions.
+`sync.py` selects a machine's layers, destinations, and exclusions; `sync_workflow.py` collects the links and handles display and confirmation; `sync_engine.py` handles ownership, state, and mutations.
 
 NixOS records ownership in repository `.sync-state.json`; home-only sync uses `~/.local/state/nixos-configuration/sync-home.json`. Sudo is requested only after a permitted non-home write fails for lack of permission. Home and state writes never elevate. Do not delete lock or request files to bypass a stalled worker, or use independent manifests to manage overlapping destinations.
 
@@ -80,18 +89,24 @@ uv run ruff format --check
 uv run pytest -v
 ```
 
-Use `uv run ruff format` to format changes. CI runs lint and tests, and evaluates Frame's configuration on arm64 with `nix-instantiate frame` against the release recorded in `nixos-version` at the repository root; update that file when switching channels, and both the CI frame job and Frame's bootstrap commands follow it. Do not stage, commit, or deploy without operator consent.
+Use `uv run ruff format` to format changes.
 
-`uv run update-ai.py` regenerates provider configs from the Ananke definitions in `mindgame/services/ananke.nix` and `redline/ai/ananke.nix`. Run it before syncing model changes; `--check` detects drift.
+`./lint-nix.sh` checks the Nix files with `nixfmt`, `deadnix`, and `statix`; `./lint-nix.sh --fix` corrects them.
 
-### Current-host build-only verification
+CI runs all of these, and evaluates every machine against the release recorded in `nixos-version`. Update that file when switching channels; Frame's bootstrap commands follow it too. Evaluation must not build anything, so import Nix code from `builtins.fetchTarball` or `builtins.getFlake` rather than a fetcher in `pkgs`.
 
-Capture a baseline before changing shared NixOS package or font definitions:
+Do not stage, commit, or deploy without operator consent.
+
+`uv run update-ai.py` regenerates provider configs from the Ananke definitions in `mindgame/services/ananke.nix` and `redline/services/ananke.nix`. Run it before syncing model changes; `--check` detects drift.
+
+### Checking machine configurations
+
+`tests/check-hosts.py` evaluates every machine, including Frame, from any of them. Stubs under `tests/nix/stubs/` replace the hardware configuration and redline's secrets, which exist only on the machines.
 
 ```bash
-uv run tests/check-current-nixos.py baseline
-uv run tests/check-current-nixos.py evaluate --baseline <artifact>
-uv run tests/check-current-nixos.py build --baseline <artifact> --timeout 14400
+uv run tests/check-hosts.py                  # every machine evaluates
+uv run tests/check-hosts.py --against main   # which machines a change affects
+uv run tests/check-hosts.py --build          # build this machine's system without activating it
 ```
 
-The checker targets the current `mindgame` checkout with the existing host nixpkgs and hardware inputs. It builds without activating or syncing `/etc/nixos`, and verifies the running system is unchanged. A failed or changed baseline is an unresolved check; do not substitute Frame's pin or repair unrelated host inputs to pass it.
+A machine reported as `unchanged` has the same system derivation as the revision, so the change cannot affect it. For a changed one, the printed `nix-diff` command shows what differs. A new host-only input needs a stub there before the machine evaluates.

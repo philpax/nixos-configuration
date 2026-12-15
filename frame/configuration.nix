@@ -1,23 +1,28 @@
-# Steam Frame: SteamOS with Nix and system-manager. Shared layers come in
-# through their portable.nix; ./steamos.nix supplies the NixOS options they use.
-{ config, pkgs, ... }:
+# Steam Frame: SteamOS with Nix and system-manager. ./steamos.nix supplies the NixOS options that
+# the shared layers use outside their nixos/ directories.
+{
+  _class,
+  config,
+  pkgs,
+  ...
+}:
 
 let
-  cursorPython = pkgs.python3.withPackages (python: [ (python.python-xlib or python.xlib) ]);
+  cursorPython = pkgs.python3.withPackages (python: [ python.python-xlib ]);
   gamescopeScroll = pkgs.writeShellScriptBin "gamescope" ''
     exec /usr/bin/gamescope --vr-scroll-speed 0.25 "$@"
   '';
 in
 {
-  imports =
-    [
-      ./steamos.nix
-      ./niri.nix
-      ../common-all/portable.nix
-      ../common-dev/portable.nix
-      ../common-desktop/portable.nix
-      ../common-dev-desktop/portable.nix
-    ];
+  imports = [
+    ./steamos.nix
+    ../common/all/configuration.nix
+    ../common/ai-use/configuration.nix
+    ../common/desktop/configuration.nix
+    ../common/dev/configuration.nix
+    ../common/dev-desktop/configuration.nix
+  ]
+  ++ import ../lib/modules.nix _class ./.;
 
   mainUser = "steamos";
   philpax.syncthing.device = "frame";
@@ -40,7 +45,9 @@ in
     '';
     "systemd/user/gamescope-session.service.d/scroll.conf".text = ''
       [Service]
-      Environment="PATH=${gamescopeScroll}/bin:/run/wrappers/bin:/run/system-manager/sw/bin:${config.users.users.${config.mainUser}.home}/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/etc/profiles/per-user/${config.mainUser}/bin:/usr/local/sbin:/usr/local/bin:/usr/bin"
+      Environment="PATH=${gamescopeScroll}/bin:/run/wrappers/bin:/run/system-manager/sw/bin:${
+        config.users.users.${config.mainUser}.home
+      }/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/etc/profiles/per-user/${config.mainUser}/bin:/usr/local/sbin:/usr/local/bin:/usr/bin"
     '';
     # KWin starts with gamescope's 256 px cursor; reapply the kcminputrc size,
     # defaulting to 24 px.
@@ -65,7 +72,7 @@ in
     '';
   };
 
-  # Nightly upgrade, matching system.autoUpgrade on the NixOS machines: update
+  # Nightly upgrade, Frame's counterpart to NixOS's system.autoUpgrade: update
   # root's channels, then rebuild from the checkout. system-manager's own
   # system.autoUpgrade only supports flakes.
   systemd.services.frame-upgrade = {

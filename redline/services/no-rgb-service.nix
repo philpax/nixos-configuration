@@ -96,7 +96,8 @@ let
     # The AIO pump block/fan LEDs, via its own protocol rather than OpenRGB's.
     timeout 30 ${pkgs.liquidctl}/bin/liquidctl --match H150i set led color off || true
   '';
-in {
+in
+{
   config = {
     services.udev.packages = [ pkgs.openrgb ];
     boot.kernelModules = [ "i2c-dev" ];
@@ -108,7 +109,10 @@ in {
       # is cosmetic and takes ~35s (two openrgb detection passes), so gating
       # the target on it delayed every other service on the box by that much.
       # WantedBy still pulls it in at boot; After just stops it blocking.
-      after = [ "systemd-modules-load.service" "multi-user.target" ];
+      after = [
+        "systemd-modules-load.service"
+        "multi-user.target"
+      ];
       serviceConfig = {
         ExecStart = "${no-rgb}/bin/no-rgb";
         Type = "oneshot";

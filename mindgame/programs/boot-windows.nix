@@ -9,7 +9,10 @@
 let
   boot-windows = pkgs.writeShellApplication {
     name = "boot-windows";
-    runtimeInputs = with pkgs; [ systemd jq ];
+    runtimeInputs = with pkgs; [
+      systemd
+      jq
+    ];
     text = ''
       reboot_now=0
       for arg in "$@"; do

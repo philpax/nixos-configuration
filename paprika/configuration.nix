@@ -1,31 +1,30 @@
-{ config, pkgs, ... }:
+{ config, ... }:
 
 {
-  imports =
-    [
-      <nixos-hardware/lenovo/thinkpad/t480s>
-      ../common-all/configuration.nix
-      ../common-desktop/configuration.nix
-      ../common-dev/configuration.nix
-      ../common-dev-desktop/configuration.nix
-    ];
+  imports = [
+    <nixos-hardware/lenovo/thinkpad/t480s>
+    ../common/all/configuration.nix
+    ../common/desktop/configuration.nix
+    ../common/ai-use/configuration.nix
+    ../common/dev/configuration.nix
+    ../common/dev-desktop/configuration.nix
+  ];
 
   system.stateVersion = "24.11";
 
-  swapDevices = [{
-    device = "/swapfile";
-    size = 16 * 1024; # 16 GB
-  }];
+  swapDevices = [
+    {
+      device = "/swapfile";
+      size = 16 * 1024;
+    }
+  ];
 
   # The socket is root:docker 0660, so this group is what lets the Overworld
   # Makefile targets run without sudo. Deliberate exception to the note on
-  # extraGroups in ../common-all/configuration.nix, which is right about the
+  # extraGroups in ../common/all/nixos/base.nix, which is right about the
   # cost — it is control equivalent to root over the engine.
   users.users.${config.mainUser}.extraGroups = [ "docker" ];
 
   networking.hostName = "paprika";
   philpax.syncthing.device = "paprika";
-
-  # Upgrade manually with deploy.sh rather than nightly.
-  system.autoUpgrade.enable = false;
 }

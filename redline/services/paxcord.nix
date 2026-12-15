@@ -1,8 +1,9 @@
-{ config, pkgs, ... }:
+_:
 
 let
   folders = import ../folders.nix;
-in {
+in
+{
   systemd.services.paxcord = {
     description = "paxcord";
     after = [ "ananke.service" ];
@@ -19,4 +20,7 @@ in {
       Environment = [ "RUST_BACKTRACE=1" ];
     };
   };
+
+  # Binary and working directory live on ssd0.
+  redline.ssd0.services = [ "paxcord" ];
 }

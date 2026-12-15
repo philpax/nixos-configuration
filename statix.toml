@@ -1,0 +1,2 @@
+# Options are grouped by concern here, so a module may set `services.foo` and `services.bar` apart.
+disabled = ["repeated_keys"]

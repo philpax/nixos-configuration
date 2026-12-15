@@ -36,14 +36,14 @@ class TestRelativePlacement:
 
 class TestSymlinkTargetFor:
     def test_relative_when_under_home(self):
-        dest = Path("/home/u/cfg/common-all/dotfiles/.config/nvim")
+        dest = Path("/home/u/cfg/common/all/dotfiles/.config/nvim")
         link = Path("/home/u/.config/nvim")
         target = slurp.symlink_target_for(dest, link, under_home=True)
         assert not os.path.isabs(target)
         assert (link.parent / target).resolve() == dest.resolve()
 
     def test_absolute_when_outside_home(self):
-        dest = Path("/repo/common-all/dotfiles/thing")
+        dest = Path("/repo/common/all/dotfiles/thing")
         link = Path("/srv/thing")
         assert slurp.symlink_target_for(dest, link, under_home=False) == str(dest)
 
@@ -273,7 +273,7 @@ class TestSlurpItem:
         (home / ".config").mkdir(parents=True)
         item = home / ".config" / "app"
         item.write_text("cfg")
-        target = tmp_path / "dots" / "common-all"
+        target = tmp_path / "dots" / "common/all"
         ok = self._run(item, target, home, tmp_path)
         assert ok is True
         dest = target / ".config" / "app"
@@ -291,7 +291,7 @@ class TestSlurpItem:
         (home / ".config").mkdir(parents=True)
         item = home / ".config" / "app"
         item.write_text("cfg")
-        target = tmp_path / "dots" / "common-all"
+        target = tmp_path / "dots" / "common/all"
         assert self._run(item, target, home, tmp_path) is True
         # Second run is a clean no-op skip.
         assert self._run(item, target, home, tmp_path) is True
@@ -302,7 +302,7 @@ class TestSlurpItem:
         (home / ".config").mkdir(parents=True)
         item = home / ".config" / "app"
         item.write_text("cfg")
-        target = tmp_path / "dots" / "common-all"
+        target = tmp_path / "dots" / "common/all"
         (target / ".config").mkdir(parents=True)
         (target / ".config" / "app").write_text("existing")
         monkeypatch.setattr(slurp.sys.stdin, "isatty", lambda: False)
@@ -315,7 +315,7 @@ class TestSlurpItem:
         (home / ".config").mkdir(parents=True)
         item = home / ".config" / "app"
         item.write_text("cfg")
-        target = tmp_path / "dots" / "common-all"
+        target = tmp_path / "dots" / "common/all"
         assert self._run(item, target, home, tmp_path, dry_run=True) is True
         assert item.read_text() == "cfg"
         assert not item.is_symlink()
@@ -409,12 +409,12 @@ class TestUnslurpItem:
         item = home / ".config" / "app"
         item.write_text("cfg")
         dots = tmp_path / "dots"
-        slurp.slurp_item(str(item), dots / "common-all", home, tmp_path, force=False, dry_run=False)
+        slurp.slurp_item(str(item), dots / "common/all", home, tmp_path, force=False, dry_run=False)
         assert item.is_symlink()
-        assert self._run(item, home, tmp_path, dots / "common-all") is True
+        assert self._run(item, home, tmp_path, dots / "common/all") is True
         assert item.is_file() and not item.is_symlink()
         assert item.read_text() == "cfg"
-        assert not (dots / "common-all" / ".config" / "app").exists()
+        assert not (dots / "common/all" / ".config" / "app").exists()
 
     def test_reverses_when_given_the_dotfiles_copy(self, tmp_path):
         # Passing the in-repo copy reverses the same as passing the home link.
@@ -423,10 +423,10 @@ class TestUnslurpItem:
         item = home / ".config" / "app"
         item.write_text("cfg")
         dots = tmp_path / "dots"
-        slurp.slurp_item(str(item), dots / "common-all", home, tmp_path, force=False, dry_run=False)
-        copy = dots / "common-all" / ".config" / "app"
+        slurp.slurp_item(str(item), dots / "common/all", home, tmp_path, force=False, dry_run=False)
+        copy = dots / "common/all" / ".config" / "app"
         assert copy.is_file()
-        assert self._run(copy, home, tmp_path, dots / "common-all") is True
+        assert self._run(copy, home, tmp_path, dots / "common/all") is True
         assert item.is_file() and not item.is_symlink()
         assert item.read_text() == "cfg"
         assert not copy.exists()
@@ -452,8 +452,8 @@ class TestUnslurpItem:
         item = home / "plain"
         item.write_text("x")
         dots = tmp_path / "dots"
-        (dots / "common-all").mkdir(parents=True)
-        assert self._run(item, home, tmp_path, dots / "common-all") is False
+        (dots / "common/all").mkdir(parents=True)
+        assert self._run(item, home, tmp_path, dots / "common/all") is False
         assert item.read_text() == "x"
 
     def test_skips_link_outside_dotfiles(self, tmp_path):
@@ -465,8 +465,8 @@ class TestUnslurpItem:
         link.symlink_to(outside)
         # dotfiles dir is a different subtree, so the link must not be reversed.
         dots = tmp_path / "dots"
-        (dots / "common-all").mkdir(parents=True)
-        assert self._run(link, home, tmp_path, dots / "common-all") is False
+        (dots / "common/all").mkdir(parents=True)
+        assert self._run(link, home, tmp_path, dots / "common/all") is False
         assert link.is_symlink()
         assert outside.read_text() == "x"
 
@@ -476,11 +476,11 @@ class TestUnslurpItem:
         item = home / ".config" / "app"
         item.write_text("cfg")
         dots = tmp_path / "dots"
-        slurp.slurp_item(str(item), dots / "common-all", home, tmp_path, force=False, dry_run=False)
-        assert self._run(item, home, tmp_path, dots / "common-all", dry_run=True) is True
+        slurp.slurp_item(str(item), dots / "common/all", home, tmp_path, force=False, dry_run=False)
+        assert self._run(item, home, tmp_path, dots / "common/all", dry_run=True) is True
         # Still the symlink mirror; nothing moved back.
         assert item.is_symlink()
-        assert (dots / "common-all" / ".config" / "app").read_text() == "cfg"
+        assert (dots / "common/all" / ".config" / "app").read_text() == "cfg"
 
 
 class TestMain:
@@ -488,32 +488,32 @@ class TestMain:
         self, tmp_path, monkeypatch, capsys
     ):
         root = tmp_path / "repo"
-        (root / "common-all" / "dotfiles").mkdir(parents=True)
+        (root / "common/all" / "dotfiles").mkdir(parents=True)
         home = tmp_path / "home"
         home.mkdir()
         f = home / "thing"
         f.write_text("x")
         monkeypatch.setenv("HOME", str(home))
         monkeypatch.chdir(home)
-        assert slurp.main(["-t", "common-all", "-d", str(root), "-n", str(f)]) == 0
-        target_dir = root / "common-all" / "dotfiles"
+        assert slurp.main(["-t", "common/all", "-d", str(root), "-n", str(f)]) == 0
+        target_dir = root / "common/all" / "dotfiles"
         assert f"Target: {target_dir}" in capsys.readouterr().out
 
     def test_reverse_uses_per_target_dotfiles_dir_as_root(self, tmp_path, monkeypatch):
         """main('-r') treats -d as the per-target dotfiles dir, so reversing the
         in-repo copy of .config/app restores to home/.config/app."""
         root = tmp_path / "repo"
-        (root / "common-all" / "dotfiles").mkdir(parents=True)
+        (root / "common/all" / "dotfiles").mkdir(parents=True)
         home = tmp_path / "home"
         item = home / ".config" / "app"
         item.parent.mkdir(parents=True)
         item.write_text("cfg")
         monkeypatch.setenv("HOME", str(home))
         monkeypatch.chdir(home)
-        slurp.main(["-t", "common-all", "-d", str(root), str(item)])
-        copy = root / "common-all" / "dotfiles" / ".config" / "app"
+        slurp.main(["-t", "common/all", "-d", str(root), str(item)])
+        copy = root / "common/all" / "dotfiles" / ".config" / "app"
         assert copy.is_file()
-        rc = slurp.main(["-r", "-d", str(root / "common-all" / "dotfiles"), str(copy)])
+        rc = slurp.main(["-r", "-d", str(root / "common/all" / "dotfiles"), str(copy)])
         assert rc == 0
         assert item.is_file() and not item.is_symlink()
         assert item.read_text() == "cfg"

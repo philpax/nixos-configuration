@@ -1,4 +1,8 @@
-{ config, lib, pkgs, ... }:
+{
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   folders = import ../folders.nix;
@@ -114,13 +118,13 @@ let
 
   # A quote, semicolon or newline in a secret would end its cfg value early and
   # leave the remainder to be executed as a console command.
-  secretsAreCfgSafe = lib.all
-    (s: !(lib.hasInfix "\"" s) && !(lib.hasInfix ";" s) && !(lib.hasInfix "\n" s))
-    [
-      fivemSecrets.rconPassword
-      fivemSecrets.joinPassword
-      fivemSecrets.licenseKey
-    ];
+  secretsAreCfgSafe =
+    lib.all (s: !(lib.hasInfix "\"" s) && !(lib.hasInfix ";" s) && !(lib.hasInfix "\n" s))
+      [
+        fivemSecrets.rconPassword
+        fivemSecrets.joinPassword
+        fivemSecrets.licenseKey
+      ];
 
   serverCfgText = ''
     endpoint_add_tcp "0.0.0.0:${toString port}"
@@ -256,14 +260,6 @@ in
 
   users.groups.${fivemGroup} = { };
 
-  # ReadWritePaths below has to resolve before systemd sets up the unit's mount
-  # namespace, which happens before any ExecStartPre — including a `+` one — so
-  # the service can't create its own data directory. tmpfiles gets there first.
-  systemd.tmpfiles.rules = [
-    "d ${fivemDir} 0750 ${fivemUser} ${fivemGroup} -"
-    "d ${fivemDir}/cache 0750 ${fivemUser} ${fivemGroup} -"
-  ];
-
   systemd.services.fivem-server = {
     description = "FiveM (FXServer) sandbox server";
     wantedBy = [ "multi-user.target" ];
@@ -340,4 +336,16 @@ in
 
   networking.firewall.allowedTCPPorts = [ port ];
   networking.firewall.allowedUDPPorts = [ port ];
+
+  # Server data lives on ssd0.
+  redline.ssd0 = {
+    services = [ "fivem-server" ];
+    # ReadWritePaths above has to resolve before systemd sets up the unit's mount
+    # namespace, which happens before any ExecStartPre — including a `+` one — so
+    # the service can't create its own data directory.
+    tmpfiles = [
+      "d ${fivemDir} 0750 ${fivemUser} ${fivemGroup} -"
+      "d ${fivemDir}/cache 0750 ${fivemUser} ${fivemGroup} -"
+    ];
+  };
 }

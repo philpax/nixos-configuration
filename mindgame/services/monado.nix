@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ pkgs, ... }:
 
 # Monado OpenXR runtime for the wired Lighthouse headsets — Valve Index and
 # Bigscreen Beyond 2e.
@@ -53,14 +53,13 @@
   # / 0282 Bigeye DFU / 0105 audio strap. The usb rule isn't redundant with the
   # hidraw one — /dev/bus/usb/... is 0664 root:root with no uaccess ACL, so
   # anything going through libusb rather than hidraw can read but not write.
-  # `wheel` because common-all lists plugdev but no such group exists here.
   services.udev.extraRules = ''
     KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="35bd", MODE="0660", GROUP="wheel"
     SUBSYSTEM=="usb", ATTRS{idVendor}=="35bd", MODE="0660", GROUP="wheel"
   '';
 
   # OpenVR -> OpenXR shim so SteamVR-only games (VRChat, Resonite, ...) run on
-  # Monado. From nixpkgs-xr (see ../nixpkgs-xr.nix).
+  # Monado. From nixpkgs-xr (see ../nixos/nixpkgs-xr.nix).
   environment.systemPackages = [ pkgs.xrizer ];
 
   # Make *every* OpenVR game route through xrizer -> OpenXR -> the active runtime

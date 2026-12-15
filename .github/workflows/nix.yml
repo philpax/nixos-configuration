@@ -1,0 +1,29 @@
+name: nix
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  nix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: astral-sh/setup-uv@v6
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31
+        with:
+          # Evaluation must not build anything: the runner cannot build for Frame's aarch64.
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            allow-import-from-derivation = false
+      - name: Use the release the machines run
+        run: echo "NIX_PATH=nixpkgs=channel:nixos-$(cat nixos-version)" >> "$GITHUB_ENV"
+      - run: ./lint-nix.sh
+      - run: uv run tests/check-hosts.py
+      - name: Check the generated client configs against the model rosters
+        run: |
+          sudo install -D -m 644 tests/nix/stubs/hardware-configuration.nix /etc/nixos/hardware-configuration.nix
+          uv run update-ai.py --check

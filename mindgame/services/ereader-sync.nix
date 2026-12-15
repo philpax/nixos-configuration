@@ -5,9 +5,17 @@ let
   targetFsLabel = "KOBOeReader";
   src = import ./lib/books-source.nix;
 
+  mountOptions = "uid=${
+    toString config.users.users.${config.mainUser}.uid
+  },gid=${toString config.users.groups.users.gid},iocharset=utf8,flush";
+
   syncScript = pkgs.writeShellApplication {
     name = "ereader-sync";
-    runtimeInputs = with pkgs; [ util-linux rsync coreutils ];
+    runtimeInputs = with pkgs; [
+      util-linux
+      rsync
+      coreutils
+    ];
     text = ''
       DEV="''${1:?missing device path}"
       DEVICE_MOUNT="/run/media/ereader"
@@ -19,12 +27,12 @@ let
         else
           echo "Stale mount at $DEVICE_MOUNT (source: $current_source) — replacing..."
           umount -l "$DEVICE_MOUNT" 2>/dev/null || true
-          mount -o "uid=1000,gid=100,iocharset=utf8,flush" "$DEV" "$DEVICE_MOUNT"
+          mount -o "${mountOptions}" "$DEV" "$DEVICE_MOUNT"
         fi
       else
         mkdir -p "$DEVICE_MOUNT"
         echo "Mounting $DEV at $DEVICE_MOUNT..."
-        mount -o "uid=1000,gid=100,iocharset=utf8,flush" "$DEV" "$DEVICE_MOUNT"
+        mount -o "${mountOptions}" "$DEV" "$DEVICE_MOUNT"
       fi
 
       echo "Syncing top-level files: ${src.booksSubdir}/ -> device root"

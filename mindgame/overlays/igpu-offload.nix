@@ -3,9 +3,9 @@
 #
 # The displays are on the 5090, so a client drawing here still hands its
 # buffers back across — fine for these two, not for the compositor or
-# anything that games. Machine-specific: common-dev-desktop declares both
+# anything that games. Machine-specific: common/dev-desktop declares both
 # packages, but paprika imports that layer and has no iGPU at this address.
-final: prev:
+_final: prev:
 let
   # By PCI id: renderD* numbering is not stable across boots.
   igpu = "pci-0000_79_00_0";
@@ -19,12 +19,18 @@ let
   # Restricting the loader to RADV leaves nothing else to enumerate.
   vulkanFlags = "--set VK_DRIVER_FILES ${radvIcd}";
 
-  onIgpu = { package, binary, flags }: prev.symlinkJoin {
-    name = "${package.pname or package.name}-igpu";
-    paths = [ package ];
-    nativeBuildInputs = [ prev.makeWrapper ];
-    postBuild = "wrapProgram $out/bin/${binary} ${flags}";
-  };
+  onIgpu =
+    {
+      package,
+      binary,
+      flags,
+    }:
+    prev.symlinkJoin {
+      name = "${package.pname or package.name}-igpu";
+      paths = [ package ];
+      nativeBuildInputs = [ prev.makeWrapper ];
+      postBuild = "wrapProgram $out/bin/${binary} ${flags}";
+    };
 in
 {
   ghostty = onIgpu {

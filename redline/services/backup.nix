@@ -6,41 +6,94 @@ let
 
   backupMappings = [
     # Primary SSD -> secondary SSD (local backup)
-    { src = folders.music; dst = "${folders.backups.data}/music"; }
-    { src = folders.written; dst = "${folders.backups.data}/written"; }
+    {
+      src = folders.music;
+      dst = "${folders.backups.data}/music";
+    }
+    {
+      src = folders.written;
+      dst = "${folders.backups.data}/written";
+    }
     # Primary SSD -> ZFS pool (local backup)
-    { src = folders.photos; dst = folders.storageBackup.photos; }
-    { src = folders.music; dst = folders.storageBackup.music; }
-    { src = folders.written; dst = folders.storageBackup.written; }
-    { src = folders.notes; dst = folders.storageBackup.notes; }
+    {
+      src = folders.photos;
+      dst = folders.storageBackup.photos;
+    }
+    {
+      src = folders.music;
+      dst = folders.storageBackup.music;
+    }
+    {
+      src = folders.written;
+      dst = folders.storageBackup.written;
+    }
+    {
+      src = folders.notes;
+      dst = folders.storageBackup.notes;
+    }
     # Primary SSD -> ZFS backup pool (also picked up by restic -> external)
-    { src = folders.minecraft; dst = "${folders.backup}/Minecraft Servers/2026-05-create"; }
+    {
+      src = folders.minecraft;
+      dst = "${folders.backup}/Minecraft Servers/2026-05-create";
+    }
     # Back up the workspace and its generated data, including records that
     # cannot be reproduced. The repository has no remote.
-    { src = folders.ai.workspace; dst = "${folders.backup}/vertas-train"; }
+    {
+      src = folders.ai.workspace;
+      dst = "${folders.backup}/vertas-train";
+    }
     # The workspace links into this archive with absolute symlinks, which rsync
     # copies as links, so the archive needs its own mapping.
-    { src = folders.ai.workspaceArchive; dst = "${folders.backup}/vertas-train-archive"; }
+    {
+      src = folders.ai.workspaceArchive;
+      dst = "${folders.backup}/vertas-train-archive";
+    }
     # Primary SSD -> external drive (offsite backup)
-    { src = folders.photos; dst = "${folders.backups.external}/Photos"; }
-    { src = folders.music; dst = "${folders.backups.external}/Music"; }
-    { src = folders.written; dst = "${folders.backups.external}/Written"; }
+    {
+      src = folders.photos;
+      dst = "${folders.backups.external}/Photos";
+    }
+    {
+      src = folders.music;
+      dst = "${folders.backups.external}/Music";
+    }
+    {
+      src = folders.written;
+      dst = "${folders.backups.external}/Written";
+    }
     # ZFS pool -> external drive (offsite backup)
     # `excludes` are rsync --exclude patterns, relative to the source root.
-    { src = folders.downloads; dst = "${folders.backups.external}/Downloads"; }
-    { src = folders.documents; dst = "${folders.backups.external}/Documents"; }
-    { src = folders.games; dst = "${folders.backups.external}/Games";
+    {
+      src = folders.downloads;
+      dst = "${folders.backups.external}/Downloads";
+    }
+    {
+      src = folders.documents;
+      dst = "${folders.backups.external}/Documents";
+    }
+    {
+      src = folders.games;
+      dst = "${folders.backups.external}/Games";
       # Re-downloadable from Steam / the MSFS store
-      excludes = [ "/Steam/" "/Flight Simulator/" ]; }
-    { src = folders.videos; dst = "${folders.backups.external}/Videos";
+      excludes = [
+        "/Steam/"
+        "/Flight Simulator/"
+      ];
+    }
+    {
+      src = folders.videos;
+      dst = "${folders.backups.external}/Videos";
       # Re-obtainable media; the external drive is for irreplaceable data
-      excludes = [ "/Movies/" "/TV Shows/" ]; }
+      excludes = [
+        "/Movies/"
+        "/TV Shows/"
+      ];
+    }
     # TODO: consider backing up: others (immich, datasets, installers)
   ];
 
   # Serialise each mapping as src|dst|exclude,exclude,... for the shell loop
-  serialiseMapping = m:
-    "${m.src}|${m.dst}|${builtins.concatStringsSep "," (m.excludes or [])}";
+  serialiseMapping = m: "${m.src}|${m.dst}|${builtins.concatStringsSep "," (m.excludes or [ ])}";
 
   backupScript = pkgs.writeShellScript "backup-sync" ''
     set -euo pipefail
@@ -170,7 +223,8 @@ let
     echo "Backup sync process finished"
   '';
 
-in {
+in
+{
   systemd.services.backup-sync = {
     description = "Backup Sync Service";
     after = [ "multi-user.target" ];
@@ -190,7 +244,7 @@ in {
         folders.mounts.ssd0
         folders.mounts.storage
         "/var/run"
-        "/dev/pts"  # For write command
+        "/dev/pts" # For write command
       ];
       ProtectHome = true;
       NoNewPrivileges = true;
@@ -218,56 +272,26 @@ in {
     };
   };
 
+  # backup-sync reads ssd0 as its source: running it against a missing source would
+  # do nothing useful, and its rsync has no --delete so it cannot damage the
+  # destination, but there is no reason to let it fire.
+  redline.ssd0 = {
+    services = [ "backup-sync" ];
+    timers = [ "backup-sync" ];
+  };
+
+  redline.unitAlerts.units = [ "backup-sync" ];
+
+  redline.manualJobs.backup-sync.title = "Backup Sync";
+
   environment.systemPackages = [
-    pkgs.fuse  # For restic mount
-    (pkgs.writeShellScriptBin "backup-sync" ''
-      if [ "$(id -u)" -ne 0 ]; then
-          echo "This command requires root privileges. Use: sudo backup-sync"
-          exit 1
-      fi
-
-      echo "Starting manual backup sync..."
-      systemctl start backup-sync.service --no-block
-      echo "Backup sync started. Check status and progress with:"
-      echo "  backup-sync-status"
-    '')
-
-    (pkgs.writeShellScriptBin "backup-sync-status" ''
-      echo "=== Backup Sync Status ==="
-      echo
-
-      if systemctl is-active --quiet backup-sync.service; then
-          echo "🔄 Service is currently RUNNING"
-      elif systemctl is-failed --quiet backup-sync.service; then
-          echo "❌ Service FAILED on last run"
-      else
-          echo "⭕ Service is not running"
-      fi
-      echo
-
-      echo "Timer status:"
-      systemctl status backup-sync.timer --no-pager -l --lines=3
-      echo
-
-      echo "Next scheduled run:"
-      systemctl list-timers backup-sync.timer --no-pager
-      echo
-
-      echo "Recent log entries (last 20 lines):"
-      journalctl -u backup-sync.service -n 20 --no-pager
-      echo
-
-      echo "For live monitoring during backup:"
-      echo "  journalctl -fu backup-sync.service"
-    '')
+    pkgs.fuse # For restic mount
   ];
 
   # Only need to ensure run directory exists for lock file
   systemd.tmpfiles.rules = [
     "d /var/run 0755 root root -"
   ];
-
-  systemd.timers.backup-sync.enable = true;
 
   # Restic backup for storage/backup -> external drive
   services.restic.backups.external = {

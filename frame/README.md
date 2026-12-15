@@ -1,6 +1,6 @@
 # Steam Frame
 
-Frame runs SteamOS with a multi-user Nix install and [system-manager](https://github.com/numtide/system-manager). It reuses the shared `portable.nix` modules and dotfiles. `steamos.nix` provides the compatibility options that those modules need outside NixOS.
+Frame runs SteamOS with a multi-user Nix install and [system-manager](https://github.com/numtide/system-manager). It imports the same shared layers as the NixOS machines, without their `nixos/` directories. `steamos.nix` provides the NixOS options that the rest of those layers need.
 
 ## Setup
 
@@ -17,7 +17,7 @@ sudo $nix_channel --update
 frame/rebuild.sh switch
 ```
 
-Bootstrap is idempotent. It keeps the store and profiles in `/home/nix`, mounted at `/nix`. `sync.json` selects the dotfile layers and excludes settings that would interfere with SteamOS. nixpkgs and system-manager come from root's `nixos` and `system-manager` channels, which track the same release as the NixOS machines. The release is recorded in `nixos-version` at the repository root; the setup commands above and the CI frame evaluation read it from there. system-manager's `release-YY.MM` branch must match `nixos-YY.MM`, and `main` matches `nixos-unstable`. `rebuild.sh` refuses to build until both channels exist. `./deploy.sh --channel nixos-YY.MM` switches both along with the other machines. A nightly `frame-upgrade` timer updates the channels and switches, as `system.autoUpgrade` does on NixOS.
+Bootstrap is idempotent. It keeps the store and profiles in `/home/nix`, mounted at `/nix`. `sync.json` excludes dotfiles that would interfere with SteamOS. nixpkgs and system-manager come from root's `nixos` and `system-manager` channels, which track the same release as the NixOS machines. The release is recorded in `nixos-version` at the repository root; the setup commands above and CI read it from there. system-manager's `release-YY.MM` branch must match `nixos-YY.MM`, and `main` matches `nixos-unstable`. `rebuild.sh` refuses to build until both channels exist. `./deploy.sh --channel nixos-YY.MM` switches both along with the other machines. A nightly `frame-upgrade` timer updates the channels and switches, as `system.autoUpgrade` does on NixOS.
 
 For later changes, run sync and rebuild again. `frame/rebuild.sh build` builds without activation. `frame/bootstrap.sh check` diagnoses bootstrap problems; rerunning `install` repairs them.
 

@@ -1,10 +1,22 @@
-# Implements, on SteamOS through system-manager, the NixOS options that the
-# shared layers use, so each layer's portable.nix means the same thing on Frame
-# as on the NixOS machines. Options are declared only as far as the layers need
-# them; anything else fails evaluation rather than being silently ignored.
-{ config, lib, pkgs, utils, nixosModulesPath, ... }:
+# Implements, on SteamOS through system-manager, the NixOS options that the shared layers use outside
+# their nixos/ directories, so those modules mean the same thing on Frame as on the NixOS machines.
+# Options are declared only as far as the layers need them; anything else fails evaluation rather
+# than being silently ignored.
+{
+  config,
+  lib,
+  pkgs,
+  utils,
+  nixosModulesPath,
+  ...
+}:
 let
-  inherit (lib) mkEnableOption mkIf mkOption types;
+  inherit (lib)
+    mkEnableOption
+    mkIf
+    mkOption
+    types
+    ;
   user = config.mainUser;
 
   # system-manager has no user units, so render systemd.user.services with the
@@ -13,37 +25,58 @@ let
     (lib.evalModules {
       modules = [
         ({ config, ... }: {
-          options.services = mkOption { type = utils.systemdUtils.types.services; default = { }; };
-          options.units = mkOption { type = utils.systemdUtils.types.units; default = { }; };
-          config.units = lib.mapAttrs' (name: service:
-            lib.nameValuePair "${name}.service" (utils.systemdUtils.lib.serviceToUnit service)
+          options.services = mkOption {
+            type = utils.systemdUtils.types.services;
+            default = { };
+          };
+          options.units = mkOption {
+            type = utils.systemdUtils.types.units;
+            default = { };
+          };
+          config.units = lib.mapAttrs' (
+            name: service: lib.nameValuePair "${name}.service" (utils.systemdUtils.lib.serviceToUnit service)
           ) config.services;
         })
         { services = config.systemd.user.services; }
       ];
     }).config.units;
   enabledUserUnits = lib.filterAttrs (_: unit: unit.enable) userUnits;
-  userUnitFiles = lib.concatMapAttrs (name: unit:
-    { "systemd/user/${name}".source = "${unit.unit}/${name}"; }
-    // lib.listToAttrs (map (target:
-      lib.nameValuePair "systemd/user/${target}.wants/${name}" { source = "${unit.unit}/${name}"; }
-    ) unit.wantedBy)
+  userUnitFiles = lib.concatMapAttrs (
+    name: unit:
+    {
+      "systemd/user/${name}".source = "${unit.unit}/${name}";
+    }
+    // lib.listToAttrs (
+      map (
+        target:
+        lib.nameValuePair "systemd/user/${target}.wants/${name}" { source = "${unit.unit}/${name}"; }
+      ) unit.wantedBy
+    )
   ) enabledUserUnits;
 
-  fontAliases = lib.concatStrings (lib.mapAttrsToList (name: families:
-    let generic = { sansSerif = "sans-serif"; }.${name} or name; in
-    "  <alias><family>${generic}</family><prefer>"
-    + lib.concatMapStrings (family: "<family>${family}</family>") families
-    + "</prefer></alias>\n"
-  ) config.fonts.fontconfig.defaultFonts);
-  fontconfigFile = pkgs.writeText "52-nixos-default-fonts.conf" (''
-    <?xml version="1.0"?>
-    <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
-    <fontconfig>
-      <dir>/run/current-system/sw/share/fonts</dir>
-  '' + fontAliases + ''
-    </fontconfig>
-  '');
+  fontAliases = lib.concatStrings (
+    lib.mapAttrsToList (
+      name: families:
+      let
+        generic = { sansSerif = "sans-serif"; }.${name} or name;
+      in
+      "  <alias><family>${generic}</family><prefer>"
+      + lib.concatMapStrings (family: "<family>${family}</family>") families
+      + "</prefer></alias>\n"
+    ) config.fonts.fontconfig.defaultFonts
+  );
+  fontconfigFile = pkgs.writeText "52-nixos-default-fonts.conf" (
+    ''
+      <?xml version="1.0"?>
+      <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+      <fontconfig>
+        <dir>/run/current-system/sw/share/fonts</dir>
+    ''
+    + fontAliases
+    + ''
+      </fontconfig>
+    ''
+  );
 
   # NixOS gives every shell and session the same environment. system-manager
   # writes it, including environment.extraInit, only to profile.d, which login
@@ -195,10 +228,12 @@ in
 
     (mkIf config.hardware.graphics.enable {
       systemd.tmpfiles.rules = [
-        "L+ /run/opengl-driver - - - - ${pkgs.buildEnv {
-          name = "graphics-drivers";
-          paths = [ config.hardware.graphics.package ] ++ config.hardware.graphics.extraPackages;
-        }}"
+        "L+ /run/opengl-driver - - - - ${
+          pkgs.buildEnv {
+            name = "graphics-drivers";
+            paths = [ config.hardware.graphics.package ] ++ config.hardware.graphics.extraPackages;
+          }
+        }"
       ];
     })
   ];

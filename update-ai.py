@@ -2,20 +2,17 @@
 """Regenerate makima and Polytoken provider configs from the ananke Nix configs.
 
 The ananke service definitions are the source of truth for which models are
-served and at what context length. Each machine's ananke module exposes
-``config.ai.ananke.clientModels`` — the subset of models flagged for client
-exposure, with ``context_window`` and ``supports_vision`` derived from the
-runtime config (see ``anankeLib.mkClientModel``). This script evals that option
+served and at what context length. common/ai-inference exposes the ones meant for
+clients as ``config.ai.ananke.clientModels``. This script evals that option
 for each machine, then templates the two consumer config files in full so any
 manual drift surfaces as a diff on the next run.
 
 Sources:
   mindgame/services/ananke.nix   -> ananke-mindgame provider
-  redline/ai/ananke.nix          -> ananke-redline provider
+  redline/services/ananke.nix    -> ananke-redline provider
 
-Outputs:
-  common-dev/dotfiles/.config/makima/providers.toml
-  common-all/dotfiles/.config/polytoken/config.yaml
+Each template in common/ai-use/templates/ renders to the same path under
+common/ai-use/dotfiles/. Templates live apart so that sync does not link them into homes.
 """
 
 from __future__ import annotations
@@ -26,7 +23,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from jinja2 import ChoiceLoader, Environment, FileSystemLoader
+from jinja2 import Environment, FileSystemLoader
 
 REPO_DIR = Path(__file__).resolve().parent
 
@@ -38,6 +35,11 @@ MACHINES = ["mindgame", "redline"]
 # either consumer's side is a one-line change here rather than a Nix sweep.
 MAKI_TIER = {"large": "strong", "medium": "medium", "small": "weak"}
 PT_CLASS = {"large": "full", "medium": "mini", "small": "nano"}
+
+# What the `ai` and `aicmd` shell functions use unless told otherwise. This is not redline's
+# resident model, which its other services default to.
+AI_DEFAULTS_MACHINE = "redline"
+AI_DEFAULT_MODEL = "qwen4-35b-a3b-iq3s-dflash2-c1-1m"
 
 # Static services that are not hosted by ananke. These are kept here rather
 # than in the generated YAML so `update-ai.py --check` continues to detect
@@ -65,17 +67,11 @@ PT_STATIC_MODELS = [
     },
 ]
 
-MAKI_PATH = REPO_DIR / "common-dev" / "dotfiles" / ".config" / "makima" / "providers.toml"
-PT_PATH = REPO_DIR / "common-all" / "dotfiles" / ".config" / "polytoken" / "config.yaml"
-
-# Templates live beside their targets as `<name>.j2` (e.g. providers.toml.j2),
-# so the generation source for each file is obvious from its location. The
-# expander discovers every `*.j2` in these dirs and writes the `.j2`-stripped
-# sibling, so adding a consumer is just dropping a template next to its output.
-TEMPLATE_DIRS = [MAKI_PATH.parent, PT_PATH.parent]
+TEMPLATE_ROOT = REPO_DIR / "common/ai-use/templates"
+DOTFILES_ROOT = REPO_DIR / "common/ai-use/dotfiles"
 
 _env = Environment(
-    loader=ChoiceLoader([FileSystemLoader(d) for d in TEMPLATE_DIRS]),
+    loader=FileSystemLoader(TEMPLATE_ROOT),
     trim_blocks=True,
     lstrip_blocks=True,
     keep_trailing_newline=False,
@@ -107,11 +103,11 @@ def eval_machine(machine: str) -> dict:
     return json.loads(result.stdout)
 
 
-def build_providers() -> list[tuple[str, dict]]:
-    """Evaluate every machine and assemble per-provider info in output order."""
+def build_providers(machine_data: dict[str, dict]) -> list[tuple[str, dict]]:
+    """Assemble per-provider info from evaluated machine data, in output order."""
     providers: list[tuple[str, dict]] = []
     for machine in MACHINES:
-        data = eval_machine(machine)
+        data = machine_data[machine]
         provider_name = f"ananke-{machine}"
         providers.append(
             (
@@ -131,35 +127,36 @@ def gather_context() -> dict:
     """Gather every template's inputs into one shared context.
 
     ``providers`` comes from the ananke Nix eval; ``maki_tier`` and ``pt_class``
-    map our canonical classes to each consumer's vocabulary. Templates pick what
-    they need from this dict. Polytoken's ``defaults`` map is hand-maintained in
-    the template, not derived here.
+    map our canonical classes to each consumer's vocabulary. Polytoken's
+    ``defaults`` map is hand-maintained in the template, not derived here.
     """
-    providers = build_providers()
+    machine_data = {machine: eval_machine(machine) for machine in MACHINES}
+    providers = build_providers(machine_data)
+    ai = machine_data[AI_DEFAULTS_MACHINE]
+    if AI_DEFAULT_MODEL not in {model["name"] for model in ai["models"]}:
+        raise SystemExit(f"{AI_DEFAULTS_MACHINE} does not serve AI_DEFAULT_MODEL")
     return {
         "providers": providers,
         "maki_tier": MAKI_TIER,
         "pt_class": PT_CLASS,
         "pt_static_models": PT_STATIC_MODELS,
+        "ai_endpoint": f"http://{AI_DEFAULTS_MACHINE}:{ai['port']}/v1",
+        "ai_default_model": AI_DEFAULT_MODEL,
     }
 
 
 def discover_templates() -> list[Path]:
-    """Find every `*.j2` template in the template dirs (top-level only)."""
-    seen: list[Path] = []
-    for d in TEMPLATE_DIRS:
-        for path in sorted(d.glob("*.j2")):
-            if path not in seen:
-                seen.append(path)
-    return seen
+    """Find every `*.j2` template under TEMPLATE_ROOT."""
+    return sorted(TEMPLATE_ROOT.rglob("*.j2"))
 
 
 def render_all(context: dict) -> dict[Path, str]:
-    """Render every discovered template to its `.j2`-stripped sibling path."""
+    """Render every template to its mirrored path under dotfiles/."""
     rendered: dict[Path, str] = {}
     for template in discover_templates():
-        output = template.with_suffix("")
-        rendered[output] = _env.get_template(template.name).render(**context)
+        rel = template.relative_to(TEMPLATE_ROOT)
+        output = DOTFILES_ROOT / rel.with_suffix("")
+        rendered[output] = _env.get_template(str(rel)).render(**context)
     return rendered
 
 
