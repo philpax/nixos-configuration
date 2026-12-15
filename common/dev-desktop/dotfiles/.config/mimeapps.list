@@ -25,3 +25,4 @@ x-scheme-handler/discord=vesktop.desktop
 video/x-matroska=vlc.desktop
 text/markdown=inlyne.desktop
 text/x-markdown=inlyne.desktop
+application/x-rerun=rerun.desktop
