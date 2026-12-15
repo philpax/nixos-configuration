@@ -1,0 +1,3 @@
+[mcp.ida-pro-mcp]
+command = ["/run/current-system/sw/bin/ida-mcp", "--stdio"]
+timeout = 300000
