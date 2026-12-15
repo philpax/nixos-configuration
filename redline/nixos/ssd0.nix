@@ -133,6 +133,13 @@ in
       fileSystems = lib.optionals cfg.enable [ folders.mounts.ssd0 ];
     };
 
+    # Only root may create or rename entries at the top of the drive. Root processes follow paths
+    # there (backup-sync, the Immich bind mount, and the rules below), so anyone who could plant a
+    # symlink in their place could have root act on another file. systemd-tmpfiles refuses to work
+    # under a directory that someone else could change in this way. Inside, the directories keep
+    # their own owners and modes.
+    redline.ssd0.tmpfiles = [ "z ${folders.mounts.ssd0} 0755 root root -" ];
+
     # nixpkgs' template, which it instantiates for each scrubbed filesystem. It only exists when the
     # drive does.
     redline.unitAlerts.units = lib.optionals cfg.enable [
@@ -163,7 +170,7 @@ in
           # Systemd leaves services whose mount is missing inactive, not failed, so nothing would
           # show at login. This one wants the mount without requiring it, and fails in their place.
           ssd0-ready = {
-            description = "Check that ${folders.mounts.ssd0} is mounted and create directories on it";
+            description = "Check that ${folders.mounts.ssd0} is mounted and prepare its directories";
             after = [ mountUnit ];
             wants = [ mountUnit ];
             before = map (unit: "${unit}.service") cfg.services;
