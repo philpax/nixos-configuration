@@ -180,6 +180,28 @@ models:
       can_disable: true
     context_window: 720896
     supports_vision: true
+  ananke-mindgame/qwen4-35b-a3b-nvfp4-nvfp4kv-c4-262k:
+    provider_name: qwen4-35b-a3b-nvfp4-nvfp4kv-c4-262k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 262144
+    supports_vision: true
+  ananke-mindgame/qwen4-35b-a3b-nvfp4-nvfp4kv-c2-524k:
+    provider_name: qwen4-35b-a3b-nvfp4-nvfp4kv-c2-524k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 524288
+    supports_vision: true
   ananke-mindgame/qwen4-35b-a3b-nvfp4-c4-442k:
     provider_name: qwen4-35b-a3b-nvfp4-c4-442k
     variant: other

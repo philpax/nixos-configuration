@@ -171,6 +171,25 @@ in
       kv = "nvfp4";
       perGpuMib = 26300;
     })
+    # For VR sessions: with Monado active the desktop holds ~9 GiB instead of
+    # its standing ~4.3, leaving ~23 GiB free — below the 26,300 pledges of the
+    # variants above. Measured 2026-12-18 with the compositor running: c4
+    # 4x236k-token vision load peaked at 21,182 (idle 20,744), c2 2x472k at
+    # 21,226 (idle 20,826), so both pledge 21,700. Load overhead stays flat up
+    # to ~1.4M in-flight tokens; c4 442k lanes jump to +3.9 GiB and no longer
+    # fit beside the compositor.
+    (qwen4 {
+      context = 262144;
+      c = 4;
+      kv = "nvfp4";
+      perGpuMib = 21700;
+    })
+    (qwen4 {
+      context = 524288;
+      c = 2;
+      kv = "nvfp4";
+      perGpuMib = 21700;
+    })
     (qwen4 {
       context = 442368;
       c = 4;
