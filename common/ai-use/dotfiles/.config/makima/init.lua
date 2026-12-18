@@ -1,5 +1,3 @@
-require("code_review")
-
 local vortex = require("vortex")
 
 makima.store.register("splash", "vortex", {
