@@ -31,6 +31,25 @@ let
 
 in
 {
+  # temporary until nixpkgs ships icloudpd >= 1.36.2: since 2026-12-11 Apple answers
+  # signin/init with 503 unless X-Apple-Frame-Id is sent, so expired sessions can't log
+  # back in ("Apple iCloud is temporary refusing to serve icloudpd").
+  # https://github.com/icloud-photos-downloader/icloud_photos_downloader/issues/1557
+  nixpkgs.overlays = [
+    (_final: prev: {
+      icloudpd = prev.icloudpd.overrideAttrs (oldAttrs: {
+        patches = (oldAttrs.patches or [ ]) ++ [
+          (prev.fetchpatch {
+            name = "icloudpd-x-apple-frame-id.patch";
+            url = "https://github.com/icloud-photos-downloader/icloud_photos_downloader/commit/38536ce11d7a2c1482d80b278819f8ee4f517c90.patch";
+            includes = [ "src/pyicloud_ipd/base.py" ];
+            hash = "sha256-Hkg58t32U2zXRKNcUbIe1nUxwwj1y/PhfJFbzDNdiCU=";
+          })
+        ];
+      });
+    })
+  ];
+
   users.users.${serviceUser} = {
     isSystemUser = true;
     group = serviceGroup;
