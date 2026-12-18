@@ -1,10 +1,20 @@
 {
+  "debug": {
+    "adapters": {}
+  },
   "version": 1,
   "theme": "13-tokyo-neon",
+  "links": {
+    "native": false
+  },
   "appearance": {
     "icons": "nerd-font",
     "scrollbarGlyphs": "blocks",
-    "pointerShapes": true
+    "pointerShapes": true,
+    "highlightActiveGroupBorder": true,
+    "highlightDividers": true,
+    "animations": false,
+    "animationDuration": 150
   },
   "editor": {
     "autoClosing": {
@@ -15,13 +25,26 @@
       "inStrings": false,
       "plainText": false
     },
+    "autoSurround": {
+      "enabled": true
+    },
     "tabSize": 4,
     "insertSpaces": true,
     "wordWrap": true,
     "wordWrapColumn": 0,
+    "wordWrapBreak": "word",
+    "indentGuides": false,
+    "scrollLines": 0,
+    "languageOverrides": {
+      "markdown": {
+        "wordWrap": true
+      }
+    },
+    "mergeConflictView": "two-column",
+    "mergeToolbarPosition": "top-right",
     "diffMode": "split",
     "diffContext": "changes",
-    "diffWordWrap": false,
+    "diffWordWrap": true,
     "diffHighContrast": false,
     "diffEmphasizeCollapsedRows": false,
     "diffSigns": false,
@@ -39,9 +62,11 @@
     "gitGutter": true,
     "autoDedent": true,
     "autoIndent": true,
+    "tabBarStyle": "extended",
     "gutterStyle": "compact",
     "borderStyle": "default",
     "bracketPairColorization": false,
+    "fullLineSelection": false,
     "showTrailingNewline": true,
     "menuBar": true,
     "transparentBackground": true,
@@ -56,7 +81,11 @@
       }
     ],
     "saveAllOnQuit": false,
-    "saveAllOnQuitExceptUnnamed": false
+    "saveAllOnQuitExceptUnnamed": false,
+    "restoreTabs": false
+  },
+  "keyboard": {
+    "modifierKey": "control"
   },
   "quickOpen": {
     "showHidden": false,
@@ -71,7 +100,8 @@
     "gitStatusColors": true,
     "dimStagedGitColors": false,
     "autoReveal": false,
-    "compactFolders": true
+    "compactFolders": true,
+    "useTrash": true
   },
   "sidebar": {
     "tabStyle": "label"
@@ -83,7 +113,9 @@
     "scrollback": 1000,
     "selectionStyle": "background",
     "ctrlVPastes": true,
-    "padding_x": 1
+    "forwardShortcuts": false,
+    "padding_x": 1,
+    "shellIntegration": true
   },
   "lsp": {
     "saveOnRename": false,
@@ -92,11 +124,14 @@
   "autocomplete": {
     "enabled": true,
     "autoSuggest": true,
+    "pathCompletion": true,
+    "absolutePathCompletion": false,
     "debounce": 150,
     "signatureHelp": true
   },
   "markdown": {
-    "wrapWidth": 80
+    "wrapWidth": 80,
+    "rememberViewState": true
   },
   "image": {
     "protocol": "auto"
