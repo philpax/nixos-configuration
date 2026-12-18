@@ -18,6 +18,12 @@ providers:
     url: http://mindgame:7070/v1
     auth:
       type: no_auth
+  ananke-patlabor:
+    kind:
+      type: custom_open_ai_compatible
+    url: http://patlabor:7070/v1
+    auth:
+      type: no_auth
   ananke-redline:
     kind:
       type: custom_open_ai_compatible
@@ -221,6 +227,39 @@ models:
     reasoning:
       type: no_reasoning
     context_window: 120000
+    supports_vision: true
+  ananke-patlabor/qwen4-35b-a3b-nvfp4-nvfp4kv-c1-1m:
+    provider_name: qwen4-35b-a3b-nvfp4-nvfp4kv-c1-1m
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-patlabor
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 1048576
+    supports_vision: true
+  ananke-patlabor/qwen4-35b-a3b-nvfp4-nvfp4kv-c2-524k:
+    provider_name: qwen4-35b-a3b-nvfp4-nvfp4kv-c2-524k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-patlabor
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 524288
+    supports_vision: true
+  ananke-patlabor/qwen4-35b-a3b-nvfp4-nvfp4kv-c4-262k:
+    provider_name: qwen4-35b-a3b-nvfp4-nvfp4kv-c4-262k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-patlabor
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 262144
     supports_vision: true
   ananke-redline/gemma-4-31b-it-qat-q4kxl-mtp2-f16kv-c4-240k:
     provider_name: gemma-4-31b-it-qat-q4kxl-mtp2-f16kv-c4-240k

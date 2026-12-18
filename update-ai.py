@@ -9,6 +9,7 @@ manual drift surfaces as a diff on the next run.
 
 Sources:
   mindgame/services/ananke.nix   -> ananke-mindgame provider
+  patlabor/services/ananke.nix   -> ananke-patlabor provider
   redline/services/ananke.nix    -> ananke-redline provider
 
 Each template in common/ai-use/templates/ renders to the same path under
@@ -28,7 +29,7 @@ from jinja2 import Environment, FileSystemLoader
 REPO_DIR = Path(__file__).resolve().parent
 
 # Machines to evaluate, in canonical provider/model output order.
-MACHINES = ["mindgame", "redline"]
+MACHINES = ["mindgame", "patlabor", "redline"]
 
 # Our canonical model classes, mapped to each consumer's vocabulary. These two
 # tables are the only place makima/Polytoken tier vocabulary lives, so a rename on
@@ -113,7 +114,7 @@ def build_providers(machine_data: dict[str, dict]) -> list[tuple[str, dict]]:
             (
                 provider_name,
                 {
-                    "display_name": f"Custom ({provider_name})",
+                    "display_name": provider_name,
                     "api_key_env": f"ANANKE_{machine.upper()}_API_KEY",
                     "base_url": f"http://{machine}:{data['port']}/v1",
                     "models": data["models"],

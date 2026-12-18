@@ -22,7 +22,7 @@ def _providers():
         (
             "ananke-mindgame",
             {
-                "display_name": "Custom (ananke-mindgame)",
+                "display_name": "ananke-mindgame",
                 "api_key_env": "ANANKE_MINDGAME_API_KEY",
                 "base_url": "http://mindgame:7070/v1",
                 "models": [
@@ -48,7 +48,7 @@ def _providers():
         (
             "ananke-redline",
             {
-                "display_name": "Custom (ananke-redline)",
+                "display_name": "ananke-redline",
                 "api_key_env": "ANANKE_REDLINE_API_KEY",
                 "base_url": "http://redline:7070/v1",
                 "models": [
@@ -135,7 +135,7 @@ class TestFmtMaki:
 
     def test_provider_header(self):
         toml = _render_maki(_providers())
-        assert '[ananke-mindgame]\ndisplay_name = "Custom (ananke-mindgame)"' in toml
+        assert '[ananke-mindgame]\ndisplay_name = "ananke-mindgame"' in toml
         assert 'base_url = "http://mindgame:7070/v1"' in toml
         assert 'api_key_env = "ANANKE_MINDGAME_API_KEY"' in toml
         assert "discover_models = true" in toml
@@ -145,7 +145,7 @@ class TestFmtMaki:
             (
                 "ananke-x",
                 {
-                    "display_name": "Custom (ananke-x)",
+                    "display_name": "ananke-x",
                     "api_key_env": "ANANKE_X_API_KEY",
                     "base_url": "http://x:7070/v1",
                     "models": [

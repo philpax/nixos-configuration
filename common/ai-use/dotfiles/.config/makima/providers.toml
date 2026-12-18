@@ -1,5 +1,5 @@
 [ananke-mindgame]
-display_name = "Custom (ananke-mindgame)"
+display_name = "ananke-mindgame"
 protocol = "openai"
 base_url = "http://mindgame:7070/v1"
 api_key_env = "ANANKE_MINDGAME_API_KEY"
@@ -131,8 +131,39 @@ tier = "medium"
 context_window = 120000
 supports_vision = true
 
+[ananke-patlabor]
+display_name = "ananke-patlabor"
+protocol = "openai"
+base_url = "http://patlabor:7070/v1"
+api_key_env = "ANANKE_PATLABOR_API_KEY"
+discover_models = true
+
+[[ananke-patlabor.models]]
+id = "qwen4-35b-a3b-nvfp4-nvfp4kv-c1-1m"
+tier = "strong"
+context_window = 1048576
+max_output_tokens = 32768
+supports_thinking = true
+supports_vision = true
+
+[[ananke-patlabor.models]]
+id = "qwen4-35b-a3b-nvfp4-nvfp4kv-c2-524k"
+tier = "strong"
+context_window = 524288
+max_output_tokens = 32768
+supports_thinking = true
+supports_vision = true
+
+[[ananke-patlabor.models]]
+id = "qwen4-35b-a3b-nvfp4-nvfp4kv-c4-262k"
+tier = "strong"
+context_window = 262144
+max_output_tokens = 32768
+supports_thinking = true
+supports_vision = true
+
 [ananke-redline]
-display_name = "Custom (ananke-redline)"
+display_name = "ananke-redline"
 protocol = "openai"
 base_url = "http://redline:7070/v1"
 api_key_env = "ANANKE_REDLINE_API_KEY"

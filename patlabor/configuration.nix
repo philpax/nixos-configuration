@@ -11,6 +11,7 @@
   imports = [
     ../common/all/configuration.nix
     ../common/desktop/configuration.nix
+    ../common/ai-inference/configuration.nix
     ../common/ai-use/configuration.nix
     ../common/dev/configuration.nix
     ../common/dev-desktop/configuration.nix
@@ -21,6 +22,9 @@
 
   networking.hostName = "patlabor";
   philpax.syncthing.device = "patlabor";
+
+  # RTX 5070 Ti Laptop (Blackwell, sm_120).
+  ai.cudaCapabilities = [ "12.0" ];
 
   # Bus IDs from /sys/bus/pci/devices.
   services.xserver.videoDrivers = [ "nvidia" ];
