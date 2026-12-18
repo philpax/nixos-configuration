@@ -22,7 +22,7 @@ let
     directory = "${models}/ninfer";
   };
 
-  basalt = import ./ananke/basalt.nix { inherit config pkgs ai; };
+  basalt = import ../../common/ai-inference/lib/basalt.nix { inherit config pkgs ai; };
   mkBasalt = basalt.mkModel "${models}/basalt";
 
   qwen3827 =
