@@ -131,6 +131,61 @@ models:
       can_disable: true
     context_window: 442368
     supports_vision: true
+  ananke-mindgame/muse-glimmer-1.5-30b-nvfp4-basalt-nvfp4kv-c2-1m:
+    provider_name: muse-glimmer-1.5-30b-nvfp4-basalt-nvfp4kv-c2-1m
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 1048576
+    supports_vision: true
+  ananke-mindgame/muse-glimmer-1.5-30b-nvfp4-basalt-c2-589k:
+    provider_name: muse-glimmer-1.5-30b-nvfp4-basalt-c2-589k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 589824
+    supports_vision: true
+  ananke-mindgame/muse-glimmer-1.5-30b-nvfp4-basalt-c4-294k:
+    provider_name: muse-glimmer-1.5-30b-nvfp4-basalt-c4-294k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 294912
+    supports_vision: true
+  ananke-mindgame/muse-glimmer-1.5-30b-nvfp4-basalt-c8-131k:
+    provider_name: muse-glimmer-1.5-30b-nvfp4-basalt-c8-131k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 131072
+    supports_vision: true
+  ananke-mindgame/muse-glimmer-1.5-30b-nvfp4-basalt-c1-442k:
+    provider_name: muse-glimmer-1.5-30b-nvfp4-basalt-c1-442k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 442368
+    supports_vision: true
   ananke-mindgame/gemma-4-31b-it-qat-q4kxl-mtp2-q8kv-c1-120k:
     provider_name: gemma-4-31b-it-qat-q4kxl-mtp2-q8kv-c1-120k
     variant: other

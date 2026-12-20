@@ -28,6 +28,21 @@ let
       }
       // variant
     );
+
+  museGlimmer =
+    variant:
+    mkBasalt (
+      {
+        model = "muse-glimmer-1.5-30b";
+        quant = "nvfp4";
+        pack = "Muse-Glimmer-1.5-30B-NVFP4.basalt";
+        upstreamModel = "muse-glimmer-1.5-30b";
+        vision = "dynamic";
+        vramReserveMib = 1024;
+        client.class = "large";
+      }
+      // variant
+    );
 in
 {
   services.ananke.user = config.mainUser;
@@ -94,6 +109,39 @@ in
       context = 442368;
       c = 4;
       perGpuMib = 26700;
+    })
+
+    # Muse Glimmer 1.5: dense, with its DFlash 2 drafter and vision in the pack.
+    # Peaks were measured 2026-12-20 with --kv-pool at 0.9 x c x ctx tokens (the
+    # c1-1m value validated against a full fill) plus vision and concurrent
+    # requests: c2-1m nvfp4 26,194, c2-589k 26,426, c4-294k 26,836, c8-131k
+    # 26,596, c1-442k 21,118. The c1-442k variant fits beside an active VR
+    # compositor (~9 GiB desktop); the rest target the standing desktop.
+    (museGlimmer {
+      context = 1048576;
+      c = 2;
+      kv = "nvfp4";
+      perGpuMib = 26700;
+    })
+    (museGlimmer {
+      context = 589824;
+      c = 2;
+      perGpuMib = 26900;
+    })
+    (museGlimmer {
+      context = 294912;
+      c = 4;
+      perGpuMib = 27300;
+    })
+    (museGlimmer {
+      context = 131072;
+      c = 8;
+      perGpuMib = 27100;
+    })
+    (museGlimmer {
+      context = 442368;
+      c = 1;
+      perGpuMib = 21600;
     })
 
     # One-slot QAT build; q8_0 KV fits beside the desktop's shared card.
