@@ -5,50 +5,12 @@
 
 let
   ai = import ../../common/ai-inference/lib { inherit pkgs; };
-  inherit (ai) ninferAll;
-
   models = "${config.users.users.${config.mainUser}.home}/ai";
 
   mkLlama = ai.mkLlamaModel "${models}/gguf";
 
-  ninferImage = ai.mkSourceImage {
-    name = "ninfer-all";
-    src = ninferAll.source;
-    # Its Dockerfile builds every supported architecture by default; only the 5090's is needed.
-    buildArgs.ARCHS = "120a";
-  };
-  mkNinfer = ai.mkNinferModel {
-    image = ninferImage.tag;
-    directory = "${models}/ninfer";
-  };
-
   basalt = import ../../common/ai-inference/lib/basalt.nix { inherit config pkgs ai; };
   mkBasalt = basalt.mkModel "${models}/basalt";
-
-  qwen3827 =
-    variant:
-    mkNinfer (
-      {
-        model = "qwen3.8-27b";
-        quant = "nvfp4";
-        artifact = "qwen3_8_27b_nvfp4.ninfer";
-        upstreamModel = "qwen3.8-27b";
-        spec = "mtp";
-      }
-      // variant
-    );
-
-  qwen38fn =
-    variant:
-    mkBasalt (
-      {
-        model = "qwen3.8-flash-next";
-        quant = "iq3s";
-        pack = "Qwen3.8-FN-GSQ-RCO-IQ3_S.basalt";
-        upstreamModel = "qwen3.8-flash-next-iq3s";
-      }
-      // variant
-    );
 
   # The useful operating range is 1-4 streams; aggregate decode plateaus
   # around four lanes while lower concurrency keeps per-stream speed high.
@@ -72,74 +34,12 @@ in
 
   ai.containerImages = [
     basalt.image
-    ninferImage
   ];
 
   # perGpuMib pledges are round(measured peak + 500, 100) MiB. Peaks were measured 2026-12-09 on the
   # pinned basalt build: every lane at ~0.9x its context (worst case), vision included where the
   # variant takes it.
   ai.ananke.models = [
-    (qwen3827 {
-      context = 180224;
-      c = 1;
-      perGpuMib = 28200;
-    })
-    # 3 lanes x 50,000 fills the 150,000-token KV pool exactly — the pool that
-    # passes ninfer's startup capacity check with the desktop holding VRAM
-    # (180,224 failed at every lane count tried).
-    (qwen3827 {
-      context = 50000;
-      c = 3;
-      perGpuMib = 28200;
-    })
-    (qwen3827 {
-      context = 122880;
-      c = 1;
-      vision = true;
-      extra = "vision";
-      perGpuMib = 26200;
-    })
-    (mkNinfer {
-      model = "swift-1.5-qwen3.8-27b";
-      quant = "iq3s";
-      context = 45056;
-      c = 8;
-      kv = "rk8v4";
-      artifact = "swift15_iq3s_mtp.ninfer";
-      upstreamModel = "swift-1.5-qwen3.8-27b-gsq-rco-iq3s";
-      gdnStateFp16 = true;
-      perGpuMib = 24600;
-      spec = "mtp";
-    })
-    (mkNinfer (
-      ninferAll.inkling2Mini
-      // {
-        context = 114688;
-        c = 8;
-        kv = "rk4v4";
-        perGpuMib = 28200;
-      }
-    ))
-
-    (qwen38fn {
-      context = 45056;
-      c = 6;
-      perGpuMib = 26400;
-    })
-    (qwen38fn {
-      context = 33792;
-      c = 8;
-      perGpuMib = 27800;
-    })
-    (mkBasalt {
-      model = "swift-1.5-flash-next";
-      quant = "iq3s";
-      context = 98304;
-      c = 3;
-      pack = "Swift-1.5-FN-GSQ-RCO-IQ3_S.basalt";
-      upstreamModel = "swift-1.5-flash-next-iq3s";
-      perGpuMib = 26300;
-    })
     (mkBasalt {
       model = "inkling-2-mini";
       quant = "q8";
