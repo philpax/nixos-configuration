@@ -8,7 +8,7 @@
   config,
   pkgs,
   ai,
-  models ? "qwen4exp;inkling2",
+  models ? "qwen4exp;inkling2;museglimmer",
 }:
 let
   image = ai.mkSourceImage {
@@ -20,19 +20,17 @@ let
     # libraries that break CUDA on GeForce cards, and keeps `bin/basalt` as the entrypoint that the
     # services' argv assumes.
     #
-    # Pinned 2026-12-17 (master edd27c74): Basalt 0.8.0 plus post-release fixes,
-    # still carrying #1864 (no early DFlash 2 commit with rotated K/V). 0.8.0
-    # builds the server's Python environment with uv from pyproject.toml/uv.lock
-    # and drops requirements.txt and basalt-probe, which basalt.Dockerfile
-    # follows; the flags the roster passes are unchanged.
+    # Pinned 2026-12-20 (main b5ac979c): Basalt 0.10.0 plus post-release fixes.
+    # 0.10.0 adds Muse Glimmer 1.5; the server's Python environment still builds
+    # with uv from pyproject.toml/uv.lock, and the roster's flags are unchanged.
     src =
       pkgs.runCommand "basalt-context"
         {
           src = pkgs.fetchFromGitHub {
             owner = "jesdga95";
             repo = "basalt";
-            rev = "edd27c74d037d466b1b92578b0cae7a62101c5ce";
-            hash = "sha256-uK2rhO5QBX7PL0KOa3wJP9ovFgiEFD5AwRCvE6+85Gk=";
+            rev = "b5ac979c80bb1fe09bb8ba2b7d2746c1bc870f72";
+            hash = "sha256-cd9t7AH5dhr5u0bJRFfVfU+LDXKLwMMgJM2I4wtUp9g=";
           };
         }
         ''
