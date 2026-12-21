@@ -37,6 +37,7 @@ COPY --from=build /opt/basalt/bin              /opt/basalt/bin
 COPY --from=build /opt/basalt/serve            /opt/basalt/serve
 COPY --from=build /opt/basalt/tools            /opt/basalt/tools
 COPY --from=build /opt/basalt/data             /opt/basalt/data
+COPY --from=build /opt/basalt/basalt-entry.py  /opt/basalt/basalt-entry.py
 COPY --from=build /opt/basalt/pyproject.toml \
                   /opt/basalt/uv.lock \
                   /opt/basalt/
@@ -51,5 +52,5 @@ ENV HOME=/data \
     PYTHONUNBUFFERED=1 \
     PATH=/opt/basalt/bin:$PATH
 STOPSIGNAL SIGTERM
-ENTRYPOINT ["/opt/basalt/bin/basalt"]
+ENTRYPOINT ["/usr/bin/python3", "/opt/basalt/basalt-entry.py"]
 CMD ["--help"]

@@ -102,6 +102,38 @@ supports_thinking = true
 supports_vision = true
 
 [[ananke-mindgame.models]]
+id = "mistral-5-nano-preview-mxfp4-basalt-fp8-c2-1m"
+tier = "strong"
+context_window = 1048576
+max_output_tokens = 32768
+supports_thinking = true
+supports_vision = true
+
+[[ananke-mindgame.models]]
+id = "mistral-5-nano-preview-mxfp4-basalt-fp8-c2-589k"
+tier = "strong"
+context_window = 589824
+max_output_tokens = 32768
+supports_thinking = true
+supports_vision = true
+
+[[ananke-mindgame.models]]
+id = "mistral-5-nano-preview-mxfp4-basalt-fp8-c4-294k"
+tier = "strong"
+context_window = 294912
+max_output_tokens = 32768
+supports_thinking = true
+supports_vision = true
+
+[[ananke-mindgame.models]]
+id = "mistral-5-nano-preview-mxfp4-basalt-fp8-c8-131k"
+tier = "strong"
+context_window = 131072
+max_output_tokens = 32768
+supports_thinking = true
+supports_vision = true
+
+[[ananke-mindgame.models]]
 id = "gemma-4-31b-it-qat-q4kxl-mtp2-q8kv-c1-120k"
 tier = "medium"
 context_window = 120000

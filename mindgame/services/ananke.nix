@@ -43,6 +43,23 @@ let
       }
       // variant
     );
+
+  mistral =
+    variant:
+    mkBasalt (
+      {
+        model = "mistral-5-nano-preview";
+        quant = "mxfp4";
+        pack = "Mistral-5-Nano-Preview-MXFP4.basalt";
+        upstreamModel = "mistral-5-nano-preview";
+        kv = "fp8";
+        vision = "dynamic";
+        vramReserveMib = 1024;
+        evictCache = true;
+        client.class = "large";
+      }
+      // variant
+    );
 in
 {
   services.ananke.user = config.mainUser;
@@ -142,6 +159,38 @@ in
       context = 442368;
       c = 1;
       perGpuMib = 21600;
+    })
+
+    # Mistral 5 Nano Preview: 95B MoE, experts in RAM with copies in VRAM. Page
+    # cache is evicted before start so all 512 experts fit in the RAM tier rather
+    # than spilling to SSD. Peaks were measured 2026-12-21 at ~0.9 x c x ctx with
+    # vision and explicit --expert-cache caps (blobs across 29 layers): c2-1m
+    # 26,790 (3161), c2-589k 26,608 (5394), c4-294k 25,918 (5800), c8-131k
+    # 26,074 (5858). Raising c2-1m to 153/layer pushed its peak to 28,478, so it
+    # stays at 3161.
+    (mistral {
+      context = 1048576;
+      c = 2;
+      expertCache = 3161;
+      perGpuMib = 27300;
+    })
+    (mistral {
+      context = 589824;
+      c = 2;
+      expertCache = 5394;
+      perGpuMib = 27100;
+    })
+    (mistral {
+      context = 294912;
+      c = 4;
+      expertCache = 5800;
+      perGpuMib = 26400;
+    })
+    (mistral {
+      context = 131072;
+      c = 8;
+      expertCache = 5858;
+      perGpuMib = 26600;
     })
 
     # One-slot QAT build; q8_0 KV fits beside the desktop's shared card.

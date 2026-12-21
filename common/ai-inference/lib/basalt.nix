@@ -8,7 +8,7 @@
   config,
   pkgs,
   ai,
-  models ? "qwen4exp;inkling2;museglimmer",
+  models ? "qwen4exp;inkling2;museglimmer;mistral5",
 }:
 let
   image = ai.mkSourceImage {
@@ -38,6 +38,7 @@ let
           chmod u+w $out
           rm -f $out/Dockerfile
           cp ${./basalt.Dockerfile} $out/Dockerfile
+          cp ${./basalt-entry.py} $out/basalt-entry.py
         '';
   };
 in
@@ -57,6 +58,10 @@ in
       vision ? false,
       perGpuMib,
       vramReserveMib ? 1800,
+      # Total expert blobs kept resident in VRAM (`--expert-cache`); null leaves Basalt's auto cache.
+      expertCache ? null,
+      # Evict mounted model packs from page cache before start (Mistral's RAM expert tier).
+      evictCache ? false,
       drafter ? null,
       ramReserveMib ? null,
       runtime ? "basalt",
@@ -92,28 +97,31 @@ in
           mounts.${directory} = "/models";
           # `basalt serve` takes the server's options and passes every other flag through to the
           # engine.
-          command = [
-            "serve"
-          ]
-          ++ ai.flagArgs {
-            "--model" = "/models/${pack}";
-            "--alias" = upstreamModel;
-            "--host" = "\${listen_host}";
-            "--port" = "\${listen_port}";
-            "--max-running" = c;
-            "--max-context" = context;
-            "--kv" = kv;
-            "--vision" = vision;
-            "--vram-reserve-mib" = vramReserveMib;
-            "--drafter" = drafter;
-            "--ram-reserve-mib" = ramReserveMib;
-            # Basalt refuses a /v1 request from another page's origin unless the Host or origin is
-            # allowed. Ananke's UI runs on the management port and the service itself binds
-            # loopback, so without these the panel works locally but answers 403 from another
-            # machine.
-            "--allowed-host" = hostName;
-            "--cors-origin" = "http://${hostName}:${toString config.ai.ananke.managementPort}";
-          };
+          command =
+            (if evictCache then [ "--evict-page-cache" ] else [ ])
+            ++ [
+              "serve"
+            ]
+            ++ ai.flagArgs {
+              "--model" = "/models/${pack}";
+              "--alias" = upstreamModel;
+              "--host" = "\${listen_host}";
+              "--port" = "\${listen_port}";
+              "--max-running" = c;
+              "--max-context" = context;
+              "--kv" = kv;
+              "--vision" = vision;
+              "--vram-reserve-mib" = vramReserveMib;
+              "--expert-cache" = expertCache;
+              "--drafter" = drafter;
+              "--ram-reserve-mib" = ramReserveMib;
+              # Basalt refuses a /v1 request from another page's origin unless the Host or origin is
+              # allowed. Ananke's UI runs on the management port and the service itself binds
+              # loopback, so without these the panel works locally but answers 403 from another
+              # machine.
+              "--allowed-host" = hostName;
+              "--cors-origin" = "http://${hostName}:${toString config.ai.ananke.managementPort}";
+            };
         };
       client = ai.mkClient (
         {
