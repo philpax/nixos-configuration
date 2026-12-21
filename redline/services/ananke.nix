@@ -73,6 +73,54 @@ let
       // variant
     );
 
+  # Muse Glimmer 1.5 30B is dense; each profile is one tensor-parallel copy over both
+  # cards. TP decodes ~1.5x faster per stream than a single card (147.4 vs 95.8 tok/s)
+  # and is the only way to reach the model's 1M position cap on these cards; the split is
+  # pinned to 1,1 because the memory plan mis-measures the host-staged inter-card
+  # transfers (no peer access). Vision runs from pinned host memory (overlay) to leave
+  # the device 1.5 GiB more than the resident tower.
+  museGlimmer =
+    variant:
+    mkNinfer (
+      ninferAll.museGlimmer15
+      // {
+        gpus = [
+          0
+          1
+        ];
+        tensorSplit = "1,1";
+        kvCapacity = null;
+        vision = true;
+        visionResidency = "overlay";
+        spec = "none";
+        client.class = "large";
+      }
+      // variant
+    );
+
+  # Mistral 5 Nano keeps 50.8 GiB of its weights (routed experts, image encoder blocks,
+  # embedding and MTP) in pinned host RAM, so one copy tensor-parallel over both cards
+  # shares that copy and splits the 512 routed experts between their expert caches.
+  mistral =
+    variant:
+    mkNinfer (
+      ninferAll.mistral5Nano
+      // {
+        gpus = [
+          0
+          1
+        ];
+        kv = "fp8";
+        kvCapacity = null;
+        expertResidency = "host";
+        vision = true;
+        visionResidency = "overlay";
+        spec = "none";
+        client.class = "large";
+      }
+      // variant
+    );
+
   embeddingModel = mkLlama {
     model = "lfm2.5-embedding-350m";
     quant = "q8";
@@ -293,6 +341,100 @@ in
         perGpuMib = [
           22500
           19400
+        ];
+      }
+    ]
+    # Muse Glimmer 1.5 30B, dense NVFP4 with its vision tower and DFlash2 drafter. One
+    # tensor-parallel copy per profile over both cards, pinned to a 1,1 split; TP is the
+    # only way to reach the model's 1M position cap here. Vision runs in overlay (host-
+    # pinned tower blocks). The KV pool is explicit (max-context x max-concurrency) and
+    # the three profiles sit on the memory frontier of the ~22.76 GiB per card the
+    # planner budgets. The drafter caps --max-concurrency at 8, so only the 4-lane
+    # profile carries one; the engine does not draft in multi-sequence decode anyway,
+    # and omitting it on the mid and aggregate lanes frees ~2.2 GiB of GPU-0 weights
+    # that buy their context and lanes. NVFP4 KV throughout (bf16 at 1M does not fit).
+    # Pledges are round(peak+500,100) from measured idle/vision peaks, capped at
+    # maxPledgeMib.
+    # c4-1m is the deep lane: four 1M-context lanes with DFlash2 7 + lookup8 (88/267
+    # accepted, 107.9 tok/s single-stream; 46.0 per lane batched, 159.4 wall / 184.2
+    # sum). Peaks 22,272/18,906 MiB.
+    # c9-655k is the mid-manifold: nine 640K-context lanes, no drafter (over the cap);
+    # 40.3 tok/s per lane (285.3 wall / 363.1 sum), 51.2 single-stream plain. Peaks
+    # 22,634/21,284 MiB.
+    # c16-425k is the aggregate lane: 389.1 wall / 537.8 sum tok/s at 33.3 per lane over
+    # 16x416K-context lanes; its token embedding sits in pinned host memory, which frees
+    # ~0.7 GiB per card with no measurable TPS cost. Peaks 23,650/22,300 MiB.
+    ++ map museGlimmer [
+      {
+        context = 1048576;
+        c = 4;
+        kv = "nvfp4";
+        spec = "dflash2";
+        draftTokens = 7;
+        lookupNgram = 8;
+        perGpuMib = [
+          22800
+          19400
+        ];
+      }
+      {
+        context = 655360;
+        c = 9;
+        kv = "nvfp4";
+        perGpuMib = [
+          23100
+          21800
+        ];
+      }
+      {
+        context = 425984;
+        c = 16;
+        kv = "nvfp4";
+        extra = "embhost";
+        embeddingResidency = "host";
+        perGpuMib = [
+          maxPledgeMib
+          22800
+        ];
+      }
+    ]
+    # Mistral 5 Nano Preview, MXFP4 95B MoE with host experts. Both cards carry one
+    # tensor-parallel copy: the second card adds expert cache and bus bandwidth, not KV,
+    # so each profile keeps 1,048,576 total context positions. The 57 GiB artifact pins
+    # 50.8 GiB of weights (experts, image blocks, embedding, MTP) in host RAM (~60 GiB RSS).
+    # Peaks at 0.9x per-lane fills and vision: c1-1m 23,826/23,594 MiB, c4-262k
+    # 23,826/23,596, c8-131k 23,826/23,596; the elastic cache leaves ~500 MiB free on
+    # each 3090, so all three reach the pledge ceiling. Full fills of 943,718 tokens took
+    # 370s/299s/283s; expert cache hit rates 90.9/95.0/95.1%, with no file or SSD reads.
+    # c1 uses MTP2 + lookup (65/77 drafts accepted, 169.6 tok/s single); c4/c8 omit the
+    # drafter (150.2 and 168.7 tok/s aggregate at four and eight lanes).
+    ++ map mistral [
+      {
+        context = 1048576;
+        c = 1;
+        spec = "mtp";
+        draftTokens = 2;
+        draftMinP = 0.5;
+        lookupNgram = 8;
+        perGpuMib = [
+          maxPledgeMib
+          maxPledgeMib
+        ];
+      }
+      {
+        context = 262144;
+        c = 4;
+        perGpuMib = [
+          maxPledgeMib
+          maxPledgeMib
+        ];
+      }
+      {
+        context = 131072;
+        c = 8;
+        perGpuMib = [
+          maxPledgeMib
+          maxPledgeMib
         ];
       }
     ];

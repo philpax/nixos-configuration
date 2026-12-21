@@ -326,3 +326,51 @@ context_window = 262144
 max_output_tokens = 32768
 supports_thinking = true
 supports_vision = true
+
+[[ananke-redline.models]]
+id = "muse-glimmer-1.5-30b-nvfp4-ninfer-dflash2-nvfp4kv-c4-1m"
+tier = "strong"
+context_window = 1048576
+max_output_tokens = 32768
+supports_thinking = true
+supports_vision = true
+
+[[ananke-redline.models]]
+id = "muse-glimmer-1.5-30b-nvfp4-ninfer-nvfp4kv-c9-655k"
+tier = "strong"
+context_window = 655360
+max_output_tokens = 32768
+supports_thinking = true
+supports_vision = true
+
+[[ananke-redline.models]]
+id = "muse-glimmer-1.5-30b-nvfp4-ninfer-nvfp4kv-embhost-c16-425k"
+tier = "strong"
+context_window = 425984
+max_output_tokens = 32768
+supports_thinking = true
+supports_vision = true
+
+[[ananke-redline.models]]
+id = "mistral-5-nano-preview-mxfp4-ninfer-mtp2-fp8-c1-1m"
+tier = "strong"
+context_window = 1048576
+max_output_tokens = 32768
+supports_thinking = true
+supports_vision = true
+
+[[ananke-redline.models]]
+id = "mistral-5-nano-preview-mxfp4-ninfer-fp8-c4-262k"
+tier = "strong"
+context_window = 262144
+max_output_tokens = 32768
+supports_thinking = true
+supports_vision = true
+
+[[ananke-redline.models]]
+id = "mistral-5-nano-preview-mxfp4-ninfer-fp8-c8-131k"
+tier = "strong"
+context_window = 131072
+max_output_tokens = 32768
+supports_thinking = true
+supports_vision = true

@@ -479,6 +479,72 @@ models:
       can_disable: true
     context_window: 262144
     supports_vision: true
+  ananke-redline/muse-glimmer-1.5-30b-nvfp4-ninfer-dflash2-nvfp4kv-c4-1m:
+    provider_name: muse-glimmer-1.5-30b-nvfp4-ninfer-dflash2-nvfp4kv-c4-1m
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 1048576
+    supports_vision: true
+  ananke-redline/muse-glimmer-1.5-30b-nvfp4-ninfer-nvfp4kv-c9-655k:
+    provider_name: muse-glimmer-1.5-30b-nvfp4-ninfer-nvfp4kv-c9-655k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 655360
+    supports_vision: true
+  ananke-redline/muse-glimmer-1.5-30b-nvfp4-ninfer-nvfp4kv-embhost-c16-425k:
+    provider_name: muse-glimmer-1.5-30b-nvfp4-ninfer-nvfp4kv-embhost-c16-425k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 425984
+    supports_vision: true
+  ananke-redline/mistral-5-nano-preview-mxfp4-ninfer-mtp2-fp8-c1-1m:
+    provider_name: mistral-5-nano-preview-mxfp4-ninfer-mtp2-fp8-c1-1m
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 1048576
+    supports_vision: true
+  ananke-redline/mistral-5-nano-preview-mxfp4-ninfer-fp8-c4-262k:
+    provider_name: mistral-5-nano-preview-mxfp4-ninfer-fp8-c4-262k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 262144
+    supports_vision: true
+  ananke-redline/mistral-5-nano-preview-mxfp4-ninfer-fp8-c8-131k:
+    provider_name: mistral-5-nano-preview-mxfp4-ninfer-fp8-c8-131k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 131072
+    supports_vision: true
   synthetic/hf:zai-org/GLM-5.2:
     provider_name: hf:zai-org/GLM-5.2
     variant: other
