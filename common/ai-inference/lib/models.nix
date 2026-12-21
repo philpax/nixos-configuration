@@ -260,11 +260,19 @@ rec {
       # `gpu` puts a card in the name, for pairs of the same model; `gpus` spans several.
       gpu ? null,
       gpus ? [ (if gpu != null then gpu else 0) ],
+      # Explicit per-device shares for `--tensor-parallel`, e.g. "1,1". Without one the
+      # memory plan picks the split, which mis-measures transfers that stage through host
+      # memory on cards without peer access.
+      tensorSplit ? null,
       perGpuMib,
       spec ? "none",
       draftTokens ? 3,
       draftMinP ? null,
+      lookupNgram ? null,
       vision ? false,
+      visionResidency ? null,
+      expertResidency ? null,
+      embeddingResidency ? null,
       gdnStateFp16 ? false,
       ngramTable ? null,
       runtime ? "ninfer",
@@ -317,12 +325,16 @@ rec {
               "--port" = "\${listen_port}";
               "--devices" = if tensorParallel then lib.concatMapStringsSep "," toString gpus else null;
               "--tensor-parallel" = tensorParallel;
+              "--tensor-split" = tensorSplit;
               "--max-context" = context;
               "--kv-capacity" = kvCapacity;
               "--max-concurrency" = c;
               "--kv-dtype" = kv;
               "--model-id" = if upstreamModel == null then servedAs else null;
               "--vision" = vision;
+              "--vision-residency" = visionResidency;
+              "--expert-residency" = expertResidency;
+              "--embedding-residency" = embeddingResidency;
               "--ngram-table" = if ngramTable != null then "/artifacts/${ngramTable}" else null;
               "--ngram-residency" = if ngramTable != null then "disk" else null;
               "--spec" = spec;
@@ -332,6 +344,7 @@ rec {
             // lib.optionalAttrs (spec != "none") {
               "--draft-tokens" = draftTokens;
               "--draft-min-p" = draftMinP;
+              "--lookup-ngram" = lookupNgram;
               "--lm-head-draft" = spec == "mtp";
             }
           );
