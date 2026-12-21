@@ -25,7 +25,7 @@ This repo keeps agent skills in two kinds of places, and a new skill needs to la
 4. **Scaffold SKILL.md** in the house format — match the existing skills:
    - YAML frontmatter with a single `description:` line that says when to use the skill and includes likely trigger phrases.
    - A markdown body that starts with a `# Title`, then the workflow as numbered steps. If the skill creates external artifacts (issues, commits, files), spell out the consent requirements the way the `github-issue` and `committing` skills do.
-   - Keep it to a single SKILL.md unless the skill genuinely needs companion files (see `redline/dotfiles/.agents/skills/llama-cpp-model-tuning/` for a multi-file example).
+   - Keep it to a single SKILL.md unless the skill genuinely needs companion files (see `common/ai-inference/dotfiles/.agents/skills/llama-cpp-model-tuning/` for a multi-file example).
    - Write the body in the register the `plain-technical-prose` skill defines: short declarative sentences, third person, consistent terminology, no metaphor or catchy emphasis statements. Bolded lead-in labels on numbered workflow steps are the documented exception and are kept; the prose after each label follows the register.
    - Add a `.work-compatible` marker file to the skill directory when the skill should sync into the work-account Claude Code skill tree. The marker is an empty file; its presence is the signal, and its contents are ignored.
 
