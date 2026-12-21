@@ -1,7 +1,7 @@
 _:
 let
   nixpkgs-xr = import (
-    builtins.fetchTarball "https://github.com/nix-community/nixpkgs-xr/archive/a2e39a5ac290ffecb5c0761637b5ab9d5e7f4178.tar.gz"
+    builtins.fetchTarball "https://github.com/nix-community/nixpkgs-xr/archive/f72ffdfe1fb795b19e9f3051364ce1523cb879d4.tar.gz"
   );
 in
 {
