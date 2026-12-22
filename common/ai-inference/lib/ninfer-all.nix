@@ -11,20 +11,10 @@
 # sm_86).
 { pkgs }:
 
-let
-  # 2026-12-21.6, which adds Mistral 5 Nano, Muse Glimmer 1.5 and their v4 artifacts.
-  revision = "babf34efadc36bbeb03a7fcc1cb747f06798c929";
-in
 {
-  # `nix-prefetch-url --unpack` of the GitHub tarball, converted to SRI.
-  source = pkgs.fetchFromGitHub {
-    owner = "iamwavecut";
-    repo = "ninfer-all";
-    rev = revision;
-    hash = "sha256-sAmNh9c9gU6l7mQKas1T/mhvH2aJ8jC620Rl1kNdMdY=";
-  };
+  source = (import ../../../lib/pins.nix).source pkgs "ninfer-all";
 
-  # The prebuilt CUDA 12.9 image of the same revision. Commit-named image tags are immutable; this
+  # The prebuilt CUDA 12.9 image of the pinned revision. Commit-named image tags are immutable; this
   # is the index digest that tag resolved to when the pin was written.
   image = {
     ref = "ghcr.io/iamwavecut/ninfer-all";

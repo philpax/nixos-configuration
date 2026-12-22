@@ -2,15 +2,10 @@
 # to fix the Realtime-portal memory leak (flatpak/xdg-desktop-portal#1416)
 # that pegs a CPU and burns >100G of swap before getting OOM-killed.
 _final: prev: {
-  xdg-desktop-portal = prev.xdg-desktop-portal.overrideAttrs (_old: rec {
+  xdg-desktop-portal = prev.xdg-desktop-portal.overrideAttrs (_old: {
     version = "1.21.1";
 
-    src = prev.fetchFromGitHub {
-      owner = "flatpak";
-      repo = "xdg-desktop-portal";
-      tag = version;
-      hash = "sha256-svr8uWJ32YdeoNK35vpHxLme+KIoLHqaXun0atiZEv0=";
-    };
+    src = (import ../../../../lib/pins.nix).source prev "xdg-desktop-portal";
 
     # nixpkgs ships its patch list inline; we keep the still-needed ones
     # (icon/sound validation, installed-tests-path) and replace the

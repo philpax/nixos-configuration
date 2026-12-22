@@ -3,9 +3,9 @@
 let
   # Tracking the upstream flake directly rather than the nixpkgs channel build
   # (the flake's default package builds from git HEAD, so it carries newer fixes).
+  pins = import ../../../lib/pins.nix;
   xwayland-satellite =
-    (builtins.getFlake "git+https://github.com/Supreeeme/xwayland-satellite?rev=ae88928f7334556d298b8d9552abdf395931931b")
-    .packages.${pkgs.stdenv.hostPlatform.system}.default;
+    pins.inputs.xwayland-satellite.packages.${pkgs.stdenv.hostPlatform.system}.default;
 in
 {
   nixpkgs.overlays = [ (import ./xdg-desktop-portal/overlay.nix) ];

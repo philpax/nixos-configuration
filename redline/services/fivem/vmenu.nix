@@ -73,12 +73,7 @@ stdenvNoCC.mkDerivation {
   pname = "vmenu";
   inherit version;
 
-  src = fetchFromGitHub {
-    owner = "TomGrobbe";
-    repo = "vMenu";
-    rev = "v${version}";
-    hash = "sha256-vkPVVhtJ6o3lSKx2KaU5o1AI+pM97YZsl2mdPcTvpj8=";
-  };
+  src = (import ../../../lib/pins.nix).source { inherit fetchFromGitHub; } "vmenu";
 
   nativeBuildInputs = [ dotnet-sdk_8 ];
 

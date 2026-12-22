@@ -7,9 +7,8 @@
   ...
 }:
 let
-  blackbird =
-    (builtins.getFlake "git+https://github.com/philpax/blackbird?rev=d11b27892234fd84ac96ac75137c5fd92b5470a6")
-    .packages.${pkgs.stdenv.hostPlatform.system}.default;
+  pins = import ../../lib/pins.nix;
+  blackbird = pins.inputs.blackbird.packages.${pkgs.stdenv.hostPlatform.system}.default;
 in
 {
   imports = import ../../lib/modules.nix _class ./.;

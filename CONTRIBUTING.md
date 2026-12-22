@@ -93,11 +93,17 @@ Use `uv run ruff format` to format changes.
 
 `./lint-nix.sh` checks the Nix files with `nixfmt`, `deadnix`, and `statix`; `./lint-nix.sh --fix` corrects them.
 
-CI runs all of these, and evaluates every machine against the release recorded in `nixos-version`. Update that file when switching channels; Frame's bootstrap commands follow it too. Evaluation must not build anything, so import Nix code from `builtins.fetchTarball` or `builtins.getFlake` rather than a fetcher in `pkgs`.
+CI runs all of these, and evaluates every machine against the release recorded in `nixos-version`. Update that file when switching channels; Frame's bootstrap commands follow it too. Evaluation must not build anything, so import Nix code from the `inputs` of `lib/pins.nix` rather than from a fetcher in `pkgs`.
 
 Do not stage, commit, or deploy without operator consent.
 
 `uv run update-ai.py` regenerates provider configs from the Ananke definitions in `mindgame/services/ananke.nix` and `redline/services/ananke.nix`. Run it before syncing model changes; `--check` detects drift.
+
+### Pinned upstreams
+
+Pin a GitHub repository by adding it to `pins/flake.nix` with the branch to follow; `pins/flake.lock` holds the commit. `lib/pins.nix` gives modules a flake's outputs, a source tree, or a `fetchFromGitHub` of it.
+
+`./update-flakes.py` lists every pin with its current and latest commits, and updates the ones you mark. Run `uv run tests/check-hosts.py` afterwards.
 
 ### Checking machine configurations
 

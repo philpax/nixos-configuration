@@ -3,12 +3,7 @@
 let
   # 0WD0's niri fork (wd/vertical-layout branch): two-dimensional layouting for vertical monitors.
   version = "26.04-fork-2026-04-28";
-  src = pkgs.fetchFromGitHub {
-    owner = "0WD0";
-    repo = "niri";
-    rev = "49fe5ed546ae938829842d7e259b4bb5175d40c6";
-    hash = "sha256-WYYnuQhxiqBGs3+Dgz05nHzAVAAFwy+0yaFYo06u7Og=";
-  };
+  src = (import ../../../lib/pins.nix).source pkgs "niri";
 in
 {
   services.displayManager.sddm.wayland.enable = true;

@@ -62,12 +62,7 @@ let
     };
   };
 
-  cfxServerData = pkgs.fetchFromGitHub {
-    owner = "citizenfx";
-    repo = "cfx-server-data";
-    rev = "e265cb251c88260533c847d4a1a2838c7d828a66";
-    hash = "sha256-7bO8C1BLJb1FwmHxWK4AjhTvXACmJTQGT16bQngrKHA=";
-  };
+  cfxServerData = (import ../../lib/pins.nix).source pkgs "cfx-server-data";
 
   # Built from source to set its client-side defaults and to let a saved ped
   # be your default ped; see the file for why that needs a compile.

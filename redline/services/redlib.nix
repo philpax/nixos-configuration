@@ -4,26 +4,16 @@
 }:
 
 let
+  pins = import ../../lib/pins.nix;
+
   # The fork requires Rust 1.98; keep its toolchain local to this package.
-  rustPkgs = pkgs.extend (
-    import (
-      builtins.fetchTarball {
-        url = "https://github.com/oxalica/rust-overlay/archive/6ecf534a7c16e7c969f26838fdd8c93597ae93f3.tar.gz";
-        sha256 = "sha256-+sgVNI2c67di+XIeMaz5KSei4T65kX68s5Nl0E5Gzbc=";
-      }
-    )
-  );
+  rustPkgs = pkgs.extend (import pins.inputs.rust-overlay);
   rustToolchain = rustPkgs.rust-bin.stable."1.98.0".minimal;
   redlibRustPlatform = pkgs.makeRustPlatform {
     rustc = rustToolchain;
     cargo = rustToolchain;
   };
-  src = pkgs.fetchFromGitHub {
-    owner = "Nachtalb";
-    repo = "redlib";
-    rev = "253c2ac7ab29b50920d0632cfff182c9ff117806";
-    hash = "sha256-li6HumdkCAPZFZjzowLlTYnwVQkblgEOkkQ1suUR5zI=";
-  };
+  src = pins.source pkgs "redlib";
   redlib-unstable =
     (pkgs.redlib.override {
       rustPlatform = redlibRustPlatform;

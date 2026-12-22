@@ -1,6 +1,6 @@
 { config, pkgs, ... }:
 let
-  moonshine = builtins.getFlake "github:hgaiser/moonshine/f803a216eb7625bc10f6a72c656b826be37d0a85";
+  inherit ((import ../../lib/pins.nix).inputs) moonshine;
 
   cfg = config.services.moonshine;
   configFile = "${config.users.users.${cfg.user}.home}/.config/moonshine/config.toml";
