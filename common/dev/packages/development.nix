@@ -17,7 +17,7 @@ with pkgs;
   gnumake
   cmake
   gh
-  (pkgs.callPackage ./ttt.nix { })
+  (import ../../../lib/pins.nix).inputs.ttt.packages.${stdenv.hostPlatform.system}.default
 
   openssl
   openssl.dev

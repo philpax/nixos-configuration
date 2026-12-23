@@ -2,8 +2,8 @@
 #
 # An image built here is tagged with the hash of what it was built from, so an image and the config
 # describing it cannot drift: change a pin and the tag changes, which is what `buildCommand` looks
-# for when deciding whether to build. A pulled image needs no such tag: a digest already names
-# exactly one image.
+# for when deciding whether to build. A pulled image must have a tag that upstream never moves, since
+# one that is already present is not pulled again.
 { pkgs }:
 let
   inherit (pkgs) lib;
@@ -51,14 +51,7 @@ in
     };
 
   mkPulledImage =
-    {
-      name,
-      ref,
-      digest,
-    }:
-    let
-      tag = "${ref}@${digest}";
-    in
+    { name, tag }:
     {
       inherit name tag;
       buildCommand = ''

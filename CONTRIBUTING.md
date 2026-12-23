@@ -105,6 +105,8 @@ Pin a GitHub repository by adding it to `pins/flake.nix` with the branch to foll
 
 `./update-flakes.py` lists every pin with its current and latest commits, and updates the ones you mark. Run `uv run tests/check-hosts.py` afterwards.
 
+Avoid hashes that an update would have to change as well: use `importCargoLock` for Rust, and upstream's own flake where it maintains them.
+
 ### Checking machine configurations
 
 `tests/check-hosts.py` evaluates every machine, including Frame, from any of them. Stubs under `tests/nix/stubs/` replace the hardware configuration and redline's secrets, which exist only on the machines.

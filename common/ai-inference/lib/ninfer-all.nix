@@ -1,28 +1,24 @@
-# The iamwavecut/ninfer-all line, shared by both machines.
+# The iamwavecut/ninfer-all line.
 #
 # It carries the `gguf_blocks_v1` loader the GGUF-repackaged artifacts (Swift
 # GSQ-RCO and Inkling 2 Mini) need; upstream ninfer cannot load those. The
 # Ryan-gsq fork the Swift card names also can, but predates the fix for
 # creating its cuBLAS handle under graph capture, so wide verify graphs fail
 # at startup there.
-#
-# One revision for both hosts: mindgame builds it from source for sm_120a,
-# redline pulls the prebuilt CUDA 12.9 multiarch image (which includes
-# sm_86).
-{ pkgs }:
-
+let
+  inherit ((import ../../../lib/pins.nix).inputs.ninfer-all) rev;
+in
 {
-  source = (import ../../../lib/pins.nix).source pkgs "ninfer-all";
-
-  # The prebuilt CUDA 12.9 image of the pinned revision. Commit-named image tags are immutable; this
-  # is the index digest that tag resolved to when the pin was written.
+  # The prebuilt CUDA 12.9 multiarch image (which includes sm_86) of the pinned commit. Upstream
+  # publishes one for the last commit of each push, so not every commit has one; update-flakes.py
+  # only moves the pin to one that does. Commit-named image tags are immutable.
   image = {
-    ref = "ghcr.io/iamwavecut/ninfer-all";
-    digest = "sha256:442c6304c30bf93b06c59b2e384bb72a8eb3dc388168dff88664f2d96dffc190";
+    name = "ninfer-all";
+    tag = "ghcr.io/iamwavecut/ninfer-all:cuda12.9-${builtins.substring 0 12 rev}";
   };
 
-  # The published v3 artifact both hosts serve. Its vision tower requires commit 7fcbbb13 or later,
-  # which this revision is. SHA-256 of the file:
+  # The published v3 artifact. Its vision tower requires commit 7fcbbb13 or later. SHA-256 of the
+  # file:
   # a4a1bbfbdc1150cecc9df2bc12ae87c076330bff81579e243e7875115329bb54
   inkling2Mini = {
     model = "inkling-2-mini";

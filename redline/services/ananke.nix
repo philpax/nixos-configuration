@@ -18,7 +18,7 @@ let
 
   mkLlama = ai.mkLlamaModel folders.ai.llm;
 
-  ninferImage = ai.mkPulledImage ({ name = "ninfer-all"; } // ninferAll.image);
+  ninferImage = ai.mkPulledImage ninferAll.image;
   mkNinfer = ai.mkNinferModel {
     image = ninferImage.tag;
     directory = "${folders.ai.base}/ninfer-all-data";
