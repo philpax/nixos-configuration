@@ -8,6 +8,7 @@
   inputs = {
     # Flakes whose outputs are used.
     ananke.url = "github:philpax/ananke";
+    biri.url = "github:barrulus/biri";
     blackbird.url = "github:philpax/blackbird";
     ik-llama-cpp.url = "github:ikawrakow/ik_llama.cpp";
     llama-cpp.url = "github:ggml-org/llama.cpp";
@@ -37,10 +38,6 @@
     };
     ninfer-all = {
       url = "github:iamwavecut/ninfer-all";
-      flake = false;
-    };
-    niri = {
-      url = "github:0WD0/niri/wd/vertical-layout";
       flake = false;
     };
     nixpkgs-strata = {
