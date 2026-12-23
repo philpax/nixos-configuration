@@ -19,17 +19,15 @@ This skill was written for one deployment. Everything below is a local value; su
 | ananke source (and `dump-gguf`/`estimate` examples) | `/mnt/ssd0/ai/ananke` |
 | model files (GGUFs, `bench/` dirs) | `/mnt/ssd0/ai/llm` |
 | the model list config | `~/nixos-configuration/redline/services/ananke.nix` |
-| ananke flake pin | `~/nixos-configuration/common/ai-inference/nixos/ananke.nix` |
-| llama.cpp flake pin | `~/nixos-configuration/common/ai-inference/llama-flake/flake.nix` |
+| ananke, llama.cpp and ik_llama.cpp pins | `~/nixos-configuration/pins/flake.lock` |
 | llama.cpp source checkout | `~/programming/llama.cpp` |
-| ik_llama.cpp flake pin | `~/nixos-configuration/common/ai-inference/ik-llama-flake/flake.nix` |
 | ik_llama.cpp source checkout | `~/programming/ik_llama.cpp` |
 
 Both llama-server binaries are on `PATH`: mainline as `llama-server`, the fork (ikawrakow's ik_llama.cpp) as `ik-llama-server` — prefixed so the names don't collide. See *Serving with ik_llama.cpp*.
 
 **Ports.** OpenAI-compatible API on **7070**; management API + dashboard on **7071**; each service also gets a raw llama-server reverse proxy on **8200 + its index** in the model list.
 
-**Deploy (NixOS-specific).** The systemd unit runs the ananke that `common/ai-inference/nixos/ananke.nix` pins, not the source checkout: to deploy a change to ananke itself, push it and bump `rev` there. Apply config with `sudo nixos-rebuild switch`, restart with `sudo systemctl restart ananke`, drive with the `anankectl` CLI. A non-Nix deployment substitutes its own build/deploy/restart path here.
+**Deploy (NixOS-specific).** The systemd unit runs the ananke that `pins/flake.lock` holds, not the source checkout: to deploy a change to ananke itself, push it and update the pin with `./update-flakes.py`. Apply config with `sudo nixos-rebuild switch`, restart with `sudo systemctl restart ananke`, drive with the `anankectl` CLI. A non-Nix deployment substitutes its own build/deploy/restart path here.
 
 **Integrations.** `metadata.discord_visible` is read by a bespoke bot (yours may differ or be absent) — see *Vocabulary*.
 
@@ -240,7 +238,7 @@ Log trials to `bench/TRIALS.md` in the model's directory under the model dir. Wo
 
 Two cards aren't automatically faster, and for hybrid models they're often worse. Test it.
 
-`--split-mode layer` is a pipeline, not parallelism: for a single request only one GPU computes at a time. Spanning two cards buys **VRAM capacity, not single-stream speed**. `devices.split = "tensor"` does give real parallelism (the Qwen 3.6 and Gemma 4 QAT entries use it), but it requires `placement = "gpu-only"` and isn't supported by every architecture. On MoE models, `-sm tensor` is crash-prone: the meta backend's `GGML_ASSERT` failures in `ggml_backend-meta.cpp` need patching (the `fattn-graph-reuse-fix` and a `SUM_ROWS` axis-0 fix). Layer split (`-sm layer`, the default) is the safe path; test tensor split before relying on it.
+`--split-mode layer` is a pipeline, not parallelism: for a single request only one GPU computes at a time. Spanning two cards buys **VRAM capacity, not single-stream speed**. `devices.split = "tensor"` does give real parallelism (the Qwen 3.6 and Gemma 4 QAT entries use it), but it requires `placement = "gpu-only"` and isn't supported by every architecture. On MoE models, `-sm tensor` is crash-prone: the meta backend's `GGML_ASSERT` failures in `ggml_backend-meta.cpp` needed patches (a graph-reuse fix and a `SUM_ROWS` axis-0 fix), and the build carries neither. Layer split (`-sm layer`, the default) is the safe path; test tensor split before relying on it.
 
 A second card also costs a full compute buffer and CUDA context (per-device, so a large buffer is paid twice), cross-GPU transfers at every layer boundary that spans cards, and a card that can't host anything else.
 
@@ -252,15 +250,15 @@ Pin a llama-cpp service to one card with `devices.placement_override = { "gpu:0"
 
 Two halves: llama.cpp must support it, and ananke's estimator must size it. Check **both** runtimes — ik_llama.cpp may support an arch (or a quant, or a feature like DSA) that mainline at your pin doesn't, and sometimes lands it first. If mainline rejects the arch, the fork is worth a look before you write off the model. Vendors may also publish their own llama.cpp fork with arch support before it reaches mainline or ik_llama — check the model card for a recommended fork/branch if neither runtime recognises the architecture.
 
-**Check llama.cpp against the revision you actually run.** The pin lives in `inputs.llama-cpp.url` in the llama.cpp flake (path in *Parameters*); the source checkout drifts from it, so sync first:
+**Check llama.cpp against the revision you actually run.** The pin is the `llama-cpp` node of the lock file (path in *Parameters*); the source checkout drifts from it, so sync first:
 
 ```
 cd ~/programming/llama.cpp
-REV=$(grep -oP 'llama.cpp/\K[0-9a-f]{40}' ~/nixos-configuration/common/ai-inference/llama-flake/flake.nix)
+REV=$(jq -r '.nodes["llama-cpp"].locked.rev' ~/nixos-configuration/pins/flake.lock)
 git fetch origin "$REV" && git checkout "$REV"
 ```
 
-(That directory also has an `update.sh` for bumping the pin to a newer upstream ref.)
+(`~/nixos-configuration/update-flakes.py` moves the pin to the newest upstream commit.)
 
 Then read the source. **Don't trust a merge PR's TODO list** — they go stale, and a feature listed as unimplemented may well have landed. Check the code at the revision you run. `strings <libllama.so> | grep -i <arch>` confirms the arch reached the built binary, which a checkout can't tell you.
 

@@ -3,13 +3,11 @@
 let
   # Tracking the upstream flake directly rather than the nixpkgs channel build
   # (the flake's default package builds from git HEAD, so it carries newer fixes).
+  pins = import ../../../lib/pins.nix;
   xwayland-satellite =
-    (builtins.getFlake "git+https://github.com/Supreeeme/xwayland-satellite?rev=ae88928f7334556d298b8d9552abdf395931931b")
-    .packages.${pkgs.stdenv.hostPlatform.system}.default;
+    pins.inputs.xwayland-satellite.packages.${pkgs.stdenv.hostPlatform.system}.default;
 in
 {
-  nixpkgs.overlays = [ (import ./xdg-desktop-portal/overlay.nix) ];
-
   programs.dconf.enable = true;
   environment.pathsToLink = [ "/share/gsettings-schemas" ];
   services.gvfs.enable = true;
@@ -94,9 +92,9 @@ in
   };
 
   # Belt-and-braces against the Realtime-portal leak (flatpak/xdg-desktop-portal#1416).
-  # The 1.21.1 override above should fix the leak itself; these caps just ensure
-  # that if it ever recurs, the portal gets killed quickly instead of burning
-  # tens of GB of swap.
+  # 1.21.1 and later should fix the leak itself; these caps just ensure that if
+  # it ever recurs, the portal gets killed quickly instead of burning tens of GB
+  # of swap.
   systemd.user.services.xdg-desktop-portal.serviceConfig = {
     MemoryMax = "512M";
     MemorySwapMax = "0";

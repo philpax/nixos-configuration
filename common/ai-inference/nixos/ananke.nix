@@ -8,8 +8,7 @@
 }:
 
 let
-  # Built from ananke's flake, tracking `main`; bump `rev` to update.
-  ananke = builtins.getFlake "git+https://github.com/philpax/ananke?rev=59edbbc92516fe185ddea1939872d23361338117";
+  inherit ((import ../../../lib/pins.nix).inputs) ananke;
 
   cfg = config.ai.ananke;
 in

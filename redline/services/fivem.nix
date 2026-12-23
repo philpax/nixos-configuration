@@ -62,16 +62,8 @@ let
     };
   };
 
-  cfxServerData = pkgs.fetchFromGitHub {
-    owner = "citizenfx";
-    repo = "cfx-server-data";
-    rev = "e265cb251c88260533c847d4a1a2838c7d828a66";
-    hash = "sha256-7bO8C1BLJb1FwmHxWK4AjhTvXACmJTQGT16bQngrKHA=";
-  };
-
-  # Built from source to set its client-side defaults and to let a saved ped
-  # be your default ped; see the file for why that needs a compile.
-  vmenu = pkgs.callPackage ./fivem/vmenu.nix { };
+  pins = import ../../lib/pins.nix;
+  cfxServerData = pins.source pkgs "cfx-server-data";
 
   # The complete set of resources the server runs, assembled at build time.
   # Copied into place on each start (see ExecStartPre) rather than symlinked,
@@ -79,18 +71,13 @@ let
   resources = pkgs.runCommand "fivem-resources" { } ''
     mkdir -p $out
 
-    # A deliberately small slice of cfx-server-data. Notably absent: `chat`,
-    # which ships unbuilt here and has the yarn/webpack builder resources fetch
-    # node_modules into its own directory on first start — impossible from the
-    # store. It comes from the FXServer package instead, further down.
+    # A deliberately small slice of cfx-server-data. `chat` comes from the
+    # FXServer package instead, further down.
     for res in \
       '[managers]/mapmanager' \
       '[managers]/spawnmanager' \
       '[system]/baseevents' \
-      '[system]/hardcap' \
-      '[system]/rconlog' \
-      '[system]/sessionmanager' \
-      '[gameplay]/chat-theme-gtao' \
+      '[gameplay]/chat-theme-example' \
       '[gameplay]/playernames' \
       '[gamemodes]/basic-gamemode' \
       '[gamemodes]/[maps]/fivem-map-skater'
@@ -101,14 +88,13 @@ let
 
     # FXServer ships a prebuilt `chat` under citizen/system_resources, but only
     # `monitor` is auto-discovered from there — an `ensure chat` against the
-    # bundled copy fails with "Couldn't find resource chat". Copying it in is
-    # still much better than building cfx-server-data's source copy: this one
-    # already has its dist/ compiled.
+    # bundled copy fails with "Couldn't find resource chat".
     cp -r --no-preserve=mode \
       ${fxserver}/share/fxserver/alpine/opt/cfx-server/citizen/system_resources/chat \
       $out/chat
 
-    cp -r --no-preserve=mode ${vmenu} $out/vMenu
+    # vMenu Enhanced refuses to start under any other name.
+    cp -r --no-preserve=mode ${pins.inputs.vmenu} $out/vMenu.Enhanced
     cp -r --no-preserve=mode ${./fivem/sandbox} $out/sandbox
     cp -r --no-preserve=mode ${./fivem/npc} $out/npc
     cp -r --no-preserve=mode ${./fivem/joinpassword} $out/joinpassword
@@ -185,54 +171,45 @@ let
 
     ensure mapmanager
     ensure spawnmanager
-    ensure sessionmanager
     ensure baseevents
-    ensure hardcap
-    ensure rconlog
     ensure chat
-    ensure chat-theme-gtao
+    ensure chat-theme-example
     ensure playernames
 
     ensure fivem-map-skater
     ensure basic-gamemode
 
-    # Sandbox: everyone gets the whole of vMenu. Permissions still have to be
-    # switched on for the ace to be consulted at all.
-    setr vmenu_use_permissions true
-
     # These are FiveM input-mapper key *names*, not control IDs — vMenu feeds
     # them straight to RegisterKeyMapping, and a numeric value silently
     # registers nothing at all.
     # https://docs.fivem.net/docs/game-references/input-mapper-parameter-ids/keyboard/
-    setr vmenu_menu_toggle_key "F7"
-    setr vmenu_noclip_toggle_key "F2"
+    # A changed default does not reach anyone who already joined, because the
+    # bindings persist in each client's profile.
+    setr vMenu.Enhanced.KeyBindings.MenuToggleKey "F7"
+    setr vMenu.Enhanced.KeyBindings.NoClipToggleKey "F2"
 
-    # RegisterKeyMapping bindings persist in each client's profile under this
-    # id, so a changed default won't reach anyone who already registered under
-    # the old one. Bump this whenever the keys above change.
-    setr vmenu_keymapping_id "redlineSandbox1"
+    setr vMenu.Enhanced.TimeOptions.Enabled true
+    setr vMenu.Enhanced.WeatherOptions.Enabled true
 
-    setr vmenu_enable_time_sync true
-    setr vmenu_enable_weather_sync true
+    # The sandbox resource has its own /dv.
+    setr vMenu.Enhanced.VehicleOptions.DeleteVehicleCommand false
 
     # 1 = friendly fire on, 2 = forced off, 0 = leave the game's default.
     # vMenu applies this once at startup, and sandbox/pvp.lua reasserts the
     # per-ped half of it after model changes and respawns.
-    setr vmenu_pvp_mode 1
-
-    # Adds animals to vMenu's ped spawner.
-    setr vmenu_enable_animals_spawn_menu true
+    setr vMenu.Enhanced.Gameplay.PvpMode 1
 
     # Overhead names belong to `playernames` above (250m, needs line of
     # sight). vMenu's copy is a second CreateMpGamerTag on the same ped and
     # the two recreate each other's tags forever, so leave vMenu's "Show
     # Player Names" off.
 
-    # Everything else vMenu does is a per-client setting with no convar and no
-    # reachable ace. Those defaults live in fivem/vmenu.nix.
-    add_ace builtin.everyone "vMenu.Everything" allow
+    # Sandbox: everyone gets the whole of vMenu.
+    add_ace builtin.everyone "vMenu.Enhanced.Everything" allow
 
-    ensure vMenu
+    # vMenu rewrites its example configuration on every start.
+    add_filesystem_permission vMenu.Enhanced write vMenu.Enhanced
+    ensure vMenu.Enhanced
     ensure sandbox
     ensure npc
     ensure scoreboard
@@ -285,10 +262,8 @@ in
       # store-built tree gets mirrored in from there.
       #
       # This is a copy rather than a symlink because vMenu writes into its own
-      # resource directory on startup — MainServer.SetupAddonPerms regenerates
-      # config/templates/SupplementaryPermissionTemplate.cfg every boot, and
-      # throws (taking the whole server script down with it) if the path is
-      # read-only. The copy is wholly derived from `resources`, so it is wiped
+      # resource directory on startup, to regenerate its example configuration.
+      # The copy is wholly derived from `resources`, so it is wiped
       # and re-made on every start: edits made in place here do not survive a
       # restart, which is the point. Change the Nix, not the copy.
       #

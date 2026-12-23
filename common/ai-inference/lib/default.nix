@@ -4,5 +4,5 @@
 import ./models.nix { inherit (pkgs) lib; }
 // import ./images.nix { inherit pkgs; }
 // {
-  ninferAll = import ./ninfer-all.nix { inherit pkgs; };
+  ninferAll = import ./ninfer-all.nix;
 }

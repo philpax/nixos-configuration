@@ -1,28 +1,20 @@
 # Runtime toolchain for the locally built Strata-family engines (strata, maya, xolotl).
 #
-# The engines are built in place from each source tree's `nix develop` shell, which locks nixpkgs at the
-# rev below. That shell is not a GC root, so its glibc, CUDA and libstdc++ can be collected out from under
-# the binaries. Pinning the same rev here makes the system closure own those paths, and `wrap` runs an
+# The engines are built in place from each source tree's `nix develop` shell, which locks its own
+# nixpkgs. That shell is not a GC root, so its glibc, CUDA and libstdc++ can be collected out from under
+# the binaries. The nixpkgs-strata pin makes the system closure own a set of them, and `wrap` runs an
 # engine through the pinned loader so it never depends on its ELF interpreter or RUNPATH surviving.
 #
-# Keep `rev` and `narHash` in step with the engines' flake.lock. A newer pin also works (glibc, libstdc++
-# and CUDA 13.0 are backward compatible); an older one does not.
+# The pin must be at least as new as the nixpkgs in the engines' flake.lock: glibc, libstdc++ and CUDA
+# 13.0 are backward compatible, so a newer one works and an older one does not.
 { pkgs }:
 
 let
-  rev = "6510408d147d8c5e6d76043e899e9251756f6a75";
-  narHash = "sha256-XK4KceonkwD8LuMAt/vNrz982mXJM5jeHAxMwsUXXAQ=";
-  pinned =
-    import
-      (builtins.fetchTarball {
-        url = "https://github.com/nixos/nixpkgs/archive/${rev}.tar.gz";
-        sha256 = narHash;
-      })
-      {
-        system = "x86_64-linux";
-        config.allowUnfree = true;
-        config.cudaSupport = true;
-      };
+  pinned = import (import ../../../lib/pins.nix).inputs.nixpkgs-strata {
+    system = "x86_64-linux";
+    config.allowUnfree = true;
+    config.cudaSupport = true;
+  };
   cudaPackages = pinned.cudaPackages_13_0;
   inherit (pinned) glibc;
   libraryPath = pkgs.lib.concatStringsSep ":" [

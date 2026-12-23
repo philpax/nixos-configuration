@@ -12,9 +12,7 @@
 }:
 
 let
-  # Built from upstream's flake, tracking the v0.21.2 release tag; bump `rev`
-  # to update (git+https only resolves commits, not tag names).
-  paseo = builtins.getFlake "git+https://github.com/getpaseo/paseo?rev=7e4d6e2d9e2320bdd338eb42cffa621b4f1844d8";
+  inherit ((import ../../../lib/pins.nix).inputs) paseo;
   user = config.users.users.${config.mainUser};
 in
 {

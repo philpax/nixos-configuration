@@ -11,6 +11,7 @@
   models ? "qwen4exp;inkling2;museglimmer;mistral5",
 }:
 let
+  pins = import ../../../lib/pins.nix;
   image = ai.mkSourceImage {
     name = "basalt";
     buildArgs = {
@@ -20,18 +21,12 @@ let
     # libraries that break CUDA on GeForce cards, and keeps `bin/basalt` as the entrypoint that the
     # services' argv assumes.
     #
-    # Pinned 2026-12-20 (main b5ac979c): Basalt 0.10.0 plus post-release fixes.
-    # 0.10.0 adds Muse Glimmer 1.5; the server's Python environment still builds
-    # with uv from pyproject.toml/uv.lock, and the roster's flags are unchanged.
+    # After moving the pin, check that the roster's flags still exist and measure its VRAM pledges
+    # again: usage has moved by over 1 GiB between builds.
     src =
       pkgs.runCommand "basalt-context"
         {
-          src = pkgs.fetchFromGitHub {
-            owner = "jesdga95";
-            repo = "basalt";
-            rev = "b5ac979c80bb1fe09bb8ba2b7d2746c1bc870f72";
-            hash = "sha256-cd9t7AH5dhr5u0bJRFfVfU+LDXKLwMMgJM2I4wtUp9g=";
-          };
+          src = pins.source pkgs "basalt";
         }
         ''
           cp -r $src $out
