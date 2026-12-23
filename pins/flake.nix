@@ -65,7 +65,7 @@
       flake = false;
     };
     vmenu = {
-      url = "github:TomGrobbe/vMenu";
+      url = "https://github.com/TomGrobbe/vMenu/releases/download/enhanced-v1.0.23/vMenu-Enhanced-Legacy-v1.0.23.zip";
       flake = false;
     };
   };

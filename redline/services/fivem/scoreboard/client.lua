@@ -23,7 +23,7 @@
 
 -- The scoreboard key. Tab is NOT safe in freeroam (weapon wheel) and F12 is
 -- the screenshot key; F2 is vMenu's noclip toggle in this config (see
--- vmenu_noclip_toggle_key in fivem.nix) and F8 is the FiveM console, so none
+-- NoClipToggleKey in fivem.nix) and F8 is the FiveM console, so none
 -- of those. F5 is unbound in both vanilla GTA V and this config — and it's
 -- rebindable via Esc > Settings > Key Bindings > FiveM.
 --

@@ -799,17 +799,14 @@
     "vmenu": {
       "flake": false,
       "locked": {
-        "lastModified": 1785011513,
-        "narHash": "sha256-vkPVVhtJ6o3lSKx2KaU5o1AI+pM97YZsl2mdPcTvpj8=",
-        "owner": "TomGrobbe",
-        "repo": "vMenu",
-        "rev": "c8ea64e33b593bb597596f7a973aa2ef10701d43",
-        "type": "github"
+        "lastModified": 1796816466,
+        "narHash": "sha256-5bioga97+667s21QH2BVtNgt8JZfokoqR24WCdFnoys=",
+        "type": "tarball",
+        "url": "https://github.com/TomGrobbe/vMenu/releases/download/enhanced-v1.0.23/vMenu-Enhanced-Legacy-v1.0.23.zip"
       },
       "original": {
-        "owner": "TomGrobbe",
-        "repo": "vMenu",
-        "type": "github"
+        "type": "tarball",
+        "url": "https://github.com/TomGrobbe/vMenu/releases/download/enhanced-v1.0.23/vMenu-Enhanced-Legacy-v1.0.23.zip"
       }
     },
     "xwayland-satellite": {

@@ -1,6 +1,6 @@
 -- Keeps friendly fire applied.
 --
--- vMenu applies vmenu_pvp_mode once, during its post-permission setup.
+-- vMenu applies vMenu.Enhanced.Gameplay.PvpMode once, at startup.
 -- SetCanAttackFriendly is a per-ped flag, so any ped swap drops it — and
 -- spawnmanager calls SetPlayerModel on every respawn, because
 -- fivem-map-skater attaches a ped model to its spawnpoints. Without this, PvP
@@ -16,7 +16,7 @@ CreateThread(function()
     while true do
         Wait(1000)
 
-        local pvpMode = GetConvarInt('vmenu_pvp_mode', 0)
+        local pvpMode = GetConvarInt('vMenu.Enhanced.Gameplay.PvpMode', 0)
         if pvpMode == 1 then
             NetworkSetFriendlyFireOption(true)
             SetCanAttackFriendly(PlayerPedId(), true, false)
