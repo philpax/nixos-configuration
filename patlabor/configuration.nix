@@ -57,9 +57,10 @@
   # via ALSA_CONFIG_UCM2 instead of overlaying alsa-lib (world rebuild).
   systemd.user.services =
     let
+      pins = import ../lib/pins.nix;
       ucm = pkgs.alsa-ucm-conf.overrideAttrs (old: {
-        version = "1.2.16.1";
-        src = (import ../lib/pins.nix).source pkgs "alsa-ucm-conf";
+        version = pins.version "alsa-ucm-conf";
+        src = pins.source pkgs "alsa-ucm-conf";
         patches = [ ]; # nixpkgs' Volt2 patch is already upstream
         # PipeWire's mute control is remapped to both the codec switch and the
         # amp switches under one name, and only the amps take; enable the codec

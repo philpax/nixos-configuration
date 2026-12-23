@@ -77,10 +77,7 @@ let
       '[managers]/mapmanager' \
       '[managers]/spawnmanager' \
       '[system]/baseevents' \
-      '[system]/hardcap' \
-      '[system]/rconlog' \
-      '[system]/sessionmanager' \
-      '[gameplay]/chat-theme-gtao' \
+      '[gameplay]/chat-theme-example' \
       '[gameplay]/playernames' \
       '[gamemodes]/basic-gamemode' \
       '[gamemodes]/[maps]/fivem-map-skater'
@@ -174,12 +171,9 @@ let
 
     ensure mapmanager
     ensure spawnmanager
-    ensure sessionmanager
     ensure baseevents
-    ensure hardcap
-    ensure rconlog
     ensure chat
-    ensure chat-theme-gtao
+    ensure chat-theme-example
     ensure playernames
 
     ensure fivem-map-skater
