@@ -71,10 +71,6 @@
       url = "github:TomGrobbe/vMenu";
       flake = false;
     };
-    xdg-desktop-portal = {
-      url = "github:flatpak/xdg-desktop-portal";
-      flake = false;
-    };
   };
 
   outputs = _: { };

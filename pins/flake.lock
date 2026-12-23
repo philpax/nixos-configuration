@@ -648,7 +648,6 @@
         "rust-overlay": "rust-overlay_3",
         "ttt": "ttt",
         "vmenu": "vmenu",
-        "xdg-desktop-portal": "xdg-desktop-portal",
         "xwayland-satellite": "xwayland-satellite"
       }
     },
@@ -793,22 +792,6 @@
       "original": {
         "owner": "TomGrobbe",
         "repo": "vMenu",
-        "type": "github"
-      }
-    },
-    "xdg-desktop-portal": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1775692651,
-        "narHash": "sha256-svr8uWJ32YdeoNK35vpHxLme+KIoLHqaXun0atiZEv0=",
-        "owner": "flatpak",
-        "repo": "xdg-desktop-portal",
-        "rev": "ced43a7c1c61083fac012a7c7991482ed9798fa3",
-        "type": "github"
-      },
-      "original": {
-        "owner": "flatpak",
-        "repo": "xdg-desktop-portal",
         "type": "github"
       }
     },
