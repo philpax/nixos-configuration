@@ -238,7 +238,7 @@ Log trials to `bench/TRIALS.md` in the model's directory under the model dir. Wo
 
 Two cards aren't automatically faster, and for hybrid models they're often worse. Test it.
 
-`--split-mode layer` is a pipeline, not parallelism: for a single request only one GPU computes at a time. Spanning two cards buys **VRAM capacity, not single-stream speed**. `devices.split = "tensor"` does give real parallelism (the Qwen 3.6 and Gemma 4 QAT entries use it), but it requires `placement = "gpu-only"` and isn't supported by every architecture. On MoE models, `-sm tensor` is crash-prone: the meta backend's `GGML_ASSERT` failures in `ggml_backend-meta.cpp` need patching (the `fattn-graph-reuse-fix` and a `SUM_ROWS` axis-0 fix). Layer split (`-sm layer`, the default) is the safe path; test tensor split before relying on it.
+`--split-mode layer` is a pipeline, not parallelism: for a single request only one GPU computes at a time. Spanning two cards buys **VRAM capacity, not single-stream speed**. `devices.split = "tensor"` does give real parallelism (the Qwen 3.6 and Gemma 4 QAT entries use it), but it requires `placement = "gpu-only"` and isn't supported by every architecture. On MoE models, `-sm tensor` is crash-prone: the meta backend's `GGML_ASSERT` failures in `ggml_backend-meta.cpp` needed patches (a graph-reuse fix and a `SUM_ROWS` axis-0 fix), and the build carries neither. Layer split (`-sm layer`, the default) is the safe path; test tensor split before relying on it.
 
 A second card also costs a full compute buffer and CUDA context (per-device, so a large buffer is paid twice), cross-GPU transfers at every layer boundary that spans cards, and a card that can't host anything else.
 

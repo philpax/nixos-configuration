@@ -27,10 +27,7 @@ in
     llamaCppCuda = lib.mkOption {
       type = lib.types.package;
       description = "CUDA-enabled llama-cpp package, built for ai.cudaCapabilities.";
-      default = (build llama-cpp).overrideAttrs (old: {
-        # Fixes a tensor split crash in meta backend shard registration.
-        patches = (old.patches or [ ]) ++ [ ../lib/fattn-graph-reuse-fix.patch ];
-      });
+      default = build llama-cpp;
     };
     ikLlamaCppCuda = lib.mkOption {
       type = lib.types.package;
