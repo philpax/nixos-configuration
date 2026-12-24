@@ -10,7 +10,7 @@ import deploy
 import sync
 from deploy import HOSTS, Host, Outcome, PromptResponder, Session
 
-FRAME = next(host for host in HOSTS if host.frame)
+FRAME = next(host for host in HOSTS if host.name == "frame")
 REDLINE = Host("redline")
 
 
@@ -21,6 +21,8 @@ def test_every_machine_in_the_repository_is_deployed():
 
 def test_rebuild_and_sync_step_commands():
     assert deploy.step_command(FRAME, "rebuild", action="switch") == "frame/rebuild.sh switch"
+    deck = next(host for host in HOSTS if host.name == "steamdeck")
+    assert deploy.step_command(deck, "rebuild", action="switch") == "steamdeck/rebuild.sh switch"
     assert deploy.step_command(REDLINE, "rebuild", action="switch") == "sudo nixos-rebuild switch"
     assert deploy.step_command(REDLINE, "rebuild", action="build") == "nixos-rebuild build"
     assert deploy.step_command(REDLINE, "sync", action="switch", force=True) == (
@@ -191,7 +193,7 @@ def test_channel_runs_before_rebuild_only_when_requested():
 
 def test_frame_channel_step_sets_matching_system_manager_branch():
     command = deploy.step_command(FRAME, "channel", action="switch", channel="nixos-26.05")
-    nix_channel = f"sudo {deploy.FRAME_NIX_CHANNEL}"
+    nix_channel = f"sudo {deploy.STEAMOS_NIX_CHANNEL}"
     assert command == (
         f"{nix_channel} --add https://nixos.org/channels/nixos-26.05 nixos"
         f" && {nix_channel} --add"
@@ -224,16 +226,16 @@ def test_channels_without_a_system_manager_branch_are_refused():
 def test_channel_preflight_only_checks_system_manager_for_frame(monkeypatch):
     urls = []
     monkeypatch.setattr(deploy, "url_exists", lambda url: urls.append(url) or None)
-    assert deploy.check_channel("nixos-26.11", frame=False) is None
+    assert deploy.check_channel("nixos-26.11", steamos=False) is None
     assert urls == [deploy.channel_url("nixos-26.11")]
-    assert deploy.check_channel("nixos-26.11", frame=True) is None
+    assert deploy.check_channel("nixos-26.11", steamos=True) is None
     assert urls[-1] == deploy.system_manager_url("nixos-26.11")
 
 
 def test_channel_preflight_rejects_missing_nixos(monkeypatch):
     monkeypatch.setattr(deploy, "url_exists", lambda url: "unavailable")
     with pytest.raises(ValueError, match="nixos-26.11 is not available"):
-        deploy.check_channel("nixos-26.11", frame=True)
+        deploy.check_channel("nixos-26.11", steamos=True)
 
 
 @pytest.mark.parametrize("answer,expected_hosts", [("y", ["redline"]), ("n", [])])
@@ -288,7 +290,7 @@ def test_status_scripts_are_portable_to_fish():
     for host in HOSTS:
         script = deploy.status_script(host)
         assert "\\" not in script
-        assert (deploy.FRAME_VERSION_FILE in script) == host.frame
+        assert (deploy.steamos_version_file(host) in script) == host.steamos
 
 
 def strip(text):

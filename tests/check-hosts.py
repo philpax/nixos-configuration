@@ -44,7 +44,7 @@ def run(argv: list[str], **kwargs) -> str:
     return result.stdout.strip()
 
 
-def is_frame(tree: Path, host: str) -> bool:
+def is_steamos(tree: Path, host: str) -> bool:
     return (tree / host / "default.nix").is_file()
 
 
@@ -94,7 +94,7 @@ def export(destination: Path, revision: str | None, *, stub: bool) -> Path:
 
 
 def instantiate(tree: Path, host: str, search_path: list[str]) -> str:
-    if is_frame(tree, host):
+    if is_steamos(tree, host):
         expression = [str(tree / host)]
     else:
         expression = ["<nixpkgs/nixos>", "-A", "config.system.build.toplevel"]

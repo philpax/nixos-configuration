@@ -9,18 +9,18 @@ Personal NixOS configuration with shared layers and dotfiles.
 sudo nixos-rebuild switch
 ```
 
-Frame runs SteamOS with Nix and system-manager rather than NixOS:
+Frame and the Steam Deck run SteamOS with Nix and system-manager rather than NixOS:
 
 ```bash
-./sync.sh frame
-frame/rebuild.sh switch
+./sync.sh <machine>
+<machine>/rebuild.sh switch
 ```
 
 The device needs a one-time `sudo <machine>/bootstrap.sh install` first. See [common/steamos/README.md](common/steamos/README.md).
 
 `--dry-run` is read-only. Sync lists only what would change, with `[adopt]` marking links that already match but whose ownership is not yet recorded; `--full` also lists unchanged links and exclusions. When the links and recorded state already match, it exits successfully without prompting or writing. Sync preserves unowned or modified objects and removes stale links only when they still match recorded ownership. `--force` backs up non-directory conflicts; directories are never recursively replaced. `--init-state` applies only to NixOS targets. Unresolved conflicts return a nonzero status.
 
-`./deploy.sh [host...]` deploys every machine in sequence: it pulls `main` over SSH, syncs, and rebuilds, with the local machine last. It asks for the shared sudo password once and types it into sudo prompts, and auto-confirms sync unless `--confirm-sync` is given. Unreachable machines are skipped and reported as offline in the summary; any other failed step offers retry, a shell on the host, a forced sync, continue, skip host, or quit. `--build` builds instead of switching, but sync still applies. `--channel nixos-YY.MM` points root's `nixos` channel on every machine at that channel and updates it before rebuilding; on Frame it also sets the `system-manager` channel to the matching branch. If the matching system-manager branch is unavailable, the deploy offers to skip Frame and deploy the remaining hosts. A skipped Frame is reported as an unsuccessful deployment. Without it, machines keep their channels. jinroh and Frame also update theirs nightly, through `system.autoUpgrade` and the `frame-upgrade` timer. `--status` reports each machine's channel, whether the running system matches it, the last switch, the last nightly upgrade, and failed units, without changing anything. Host users and rebuild commands live in `HOSTS` in `deploy.py`.
+`./deploy.sh [host...]` deploys every machine in sequence: it pulls `main` over SSH, syncs, and rebuilds, with the local machine last. It asks for the shared sudo password once and types it into sudo prompts, and auto-confirms sync unless `--confirm-sync` is given. Unreachable machines are skipped and reported as offline in the summary; any other failed step offers retry, a shell on the host, a forced sync, continue, skip host, or quit. `--build` builds instead of switching, but sync still applies. `--channel nixos-YY.MM` points root's `nixos` channel on every machine at that channel and updates it before rebuilding; on the SteamOS machines it also sets the `system-manager` channel to the matching branch. If the matching system-manager branch is unavailable, the deploy offers to skip those machines and deploy the remaining hosts. A skipped machine is reported as an unsuccessful deployment. Without it, machines keep their channels. jinroh and the SteamOS machines also update theirs nightly, through `system.autoUpgrade` and the `<machine>-upgrade` timers. `--status` reports each machine's channel, whether the running system matches it, the last switch, the last nightly upgrade, and failed units, without changing anything. Host users and rebuild commands live in `HOSTS` in `deploy.py`.
 
 Machines last synced before the layers moved under `common/` need [MIGRATION.md](MIGRATION.md).
 

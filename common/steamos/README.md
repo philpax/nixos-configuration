@@ -1,10 +1,10 @@
 # SteamOS machines
 
-The [Steam Frame](../../frame/README.md) runs SteamOS with a multi-user Nix install and [system-manager](https://github.com/numtide/system-manager). It imports the same shared layers as the NixOS machines, without their `nixos/` directories. This layer's `configuration.nix` provides the NixOS options that the rest of those layers need.
+The [Steam Frame](../../frame/README.md) and [Steam Deck](../../steamdeck/README.md) run SteamOS with a multi-user Nix install and [system-manager](https://github.com/numtide/system-manager). They import the same shared layers as the NixOS machines, without their `nixos/` directories. This layer's `configuration.nix` provides the NixOS options that the rest of those layers need.
 
 ## Setup
 
-From a checkout on the device, with `machine` set to `frame`:
+From a checkout on the device, with `machine` set to `frame` or `steamdeck`:
 
 ```bash
 sudo $machine/bootstrap.sh install

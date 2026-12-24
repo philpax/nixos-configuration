@@ -9,8 +9,8 @@ and reported as offline; any other failed step offers a menu to retry, open a
 shell on the host, force the sync, continue, skip the host, or quit.
 
 --channel points root's nixos channel at the named channel and updates it
-before rebuilding. Frame also gets the matching system-manager branch as its
-system-manager channel.
+before rebuilding. SteamOS machines also get the matching system-manager branch
+as their system-manager channel.
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ SSH_OPTIONS = ("-o", "ConnectTimeout=10")
 class Host:
     name: str
     user: str | None = None
-    frame: bool = False
+    steamos: bool = False
 
     @property
     def destination(self) -> str:
@@ -54,7 +54,8 @@ HOSTS = (
     Host("paprika"),
     Host("patlabor"),
     Host("redline"),
-    Host("frame", user="steamos", frame=True),
+    Host("frame", user="steamos", steamos=True),
+    Host("steamdeck", user="deck", steamos=True),
 )
 STEPS = ("connect", "pull", "sync", "channel", "rebuild")
 OFFLINE = "offline"
@@ -63,7 +64,7 @@ CHANNEL_RE = re.compile(r"nixos-[a-z0-9][a-z0-9.-]*")
 CHANNEL_BASE = "https://nixos.org/channels/"
 SYSTEM_MANAGER_BASE = "https://github.com/numtide/system-manager/archive/"
 # bootstrap.sh installs Nix here, outside sudo's PATH on SteamOS.
-FRAME_NIX_CHANNEL = "/nix/var/nix/profiles/default/bin/nix-channel"
+STEAMOS_NIX_CHANNEL = "/nix/var/nix/profiles/default/bin/nix-channel"
 # The release the fleet tracks; the deploy preflight confirms a --channel that differs.
 NIXOS_VERSION_FILE = REPO_DIR / "nixos-version"
 
@@ -102,20 +103,20 @@ def step_command(
     if step == "channel":
         if channel is None:
             raise ValueError("The channel step needs a channel")
-        if not host.frame:
+        if not host.steamos:
             return (
                 f"sudo nix-channel --add {channel_url(channel)} nixos"
                 " && sudo nix-channel --update nixos"
             )
-        nix_channel = f"sudo {FRAME_NIX_CHANNEL}"
+        nix_channel = f"sudo {STEAMOS_NIX_CHANNEL}"
         return (
             f"{nix_channel} --add {channel_url(channel)} nixos"
             f" && {nix_channel} --add {system_manager_url(channel)} system-manager"
             f" && {nix_channel} --update nixos system-manager"
         )
     if step == "rebuild":
-        if host.frame:
-            return f"frame/rebuild.sh {action}"
+        if host.steamos:
+            return f"{host.name}/rebuild.sh {action}"
         # Building needs no root, and a root-owned ./result would be awkward.
         return "sudo nixos-rebuild switch" if action == "switch" else "nixos-rebuild build"
     raise ValueError(f"Unknown step: {step}")
@@ -386,12 +387,12 @@ def url_exists(url: str) -> str | None:
     return completed.stderr.strip() or f"curl exit {completed.returncode}"
 
 
-def check_channel(channel: str, *, frame: bool) -> str | None:
+def check_channel(channel: str, *, steamos: bool) -> str | None:
     """Check channel availability before touching any machine."""
     url = channel_url(channel)
     if reason := url_exists(url):
         raise ValueError(f"{channel} is not available at {url}: {reason}")
-    if frame:
+    if steamos:
         try:
             url = system_manager_url(channel)
         except ValueError as exc:
@@ -451,18 +452,18 @@ def local_repo_warnings() -> list[str]:
     return warnings
 
 
-# Written by frame/configuration.nix; a system-manager store path does not
-# reveal which nixpkgs built it.
-FRAME_VERSION_FILE = "/etc/frame/nixpkgs-version"
+def steamos_version_file(host: Host) -> str:
+    """Name the file common/steamos writes; a store path does not reveal its nixpkgs."""
+    return f"/etc/{host.name}/nixpkgs-version"
 
 
 def status_script(host: Host) -> str:
     """Print key=value facts about a host without needing root or a terminal."""
-    if host.frame:
+    if host.steamos:
         running, profile, upgrade = (
-            FRAME_VERSION_FILE,
+            steamos_version_file(host),
             "/nix/var/nix/profiles/system-manager-profiles/system-manager",
-            "frame-upgrade.service",
+            f"{host.name}-upgrade.service",
         )
     else:
         running, profile, upgrade = (
@@ -626,27 +627,28 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         parser.error(str(exc))
 
-    skipped_frame = False
+    skipped: list[Host] = []
     if args.channel:
         try:
-            frame_error = check_channel(args.channel, frame=any(host.frame for host in hosts))
+            steamos_error = check_channel(args.channel, steamos=any(host.steamos for host in hosts))
         except ValueError as exc:
             parser.error(str(exc))
         if reason := channel_release_mismatch(args.channel):
             print(yellow(f"Warning: {reason}"))
             if input("Deploy anyway? (y/n) ").strip().lower() != "y":
                 return 1
-        if frame_error:
-            print(yellow(f"Warning: {frame_error}"))
-            if not any(not host.frame for host in hosts):
+        if steamos_error:
+            print(yellow(f"Warning: {steamos_error}"))
+            skipped = [host for host in hosts if host.steamos]
+            if len(skipped) == len(hosts):
                 return 1
             choice = default_choose(
-                "Skip Frame and deploy the remaining hosts?", {"y": "yes", "n": "no"}
+                f"Skip {', '.join(host.name for host in skipped)} and deploy the remaining hosts?",
+                {"y": "yes", "n": "no"},
             )
             if choice != "y":
                 return 1
-            hosts = [host for host in hosts if not host.frame]
-            skipped_frame = True
+            hosts = [host for host in hosts if not host.steamos]
 
     warnings = local_repo_warnings()
     if warnings:
@@ -676,8 +678,8 @@ def main(argv: list[str] | None = None) -> int:
         choose=default_choose,
         ask_password=ask_password,
     )
-    if skipped_frame:
-        session.results["frame"] = {"channel": f"skipped ({frame_error})"}
+    for host in skipped:
+        session.results[host.name] = {"channel": f"skipped ({steamos_error})"}
     try:
         for host in hosts:
             deploy_host(session, host)
@@ -689,7 +691,7 @@ def main(argv: list[str] | None = None) -> int:
         for steps in session.results.values()
         for state in steps.values()
     )
-    return 1 if failed or len(session.results) < len(hosts) + int(skipped_frame) else 0
+    return 1 if failed or len(session.results) < len(hosts) + len(skipped) else 0
 
 
 if __name__ == "__main__":
