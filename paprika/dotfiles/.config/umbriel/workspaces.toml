@@ -1,0 +1,17 @@
+# Paprika's umbriel workspace names — the checked-in per-machine file the
+# session config includes (the niri workspaces.kdl role). workspace-name.sh
+# (Mod+N) edits this file in place because Umbriel has no runtime rename
+# action: commit changes to keep them, or git checkout the file to restore
+# these names. home_output is omitted so the default home applies; pin it
+# per machine if placement misbehaves on first login.
+[[workspace]]
+name = "main"
+
+[[workspace]]
+name = "website"
+
+[[workspace]]
+name = "music"
+
+[[workspace]]
+name = "pkb"
