@@ -25,7 +25,10 @@ For later changes, run sync and rebuild again. `rebuild.sh build` builds without
 
 ## The store and SteamOS updates
 
-SteamOS replaces the root filesystem during updates, so the store is kept in `/home/nix`. Bootstrap installs the mount, and a boot service recreates the `/nix` mountpoint after an update. `sudo $machine/bootstrap.sh simulate-update` tests that recovery on the next boot by removing the mountpoint as an update would.
+SteamOS replaces the root filesystem during updates, so the store is kept in `/home`:
+
+- Where SteamOS mounts `/nix` itself, as on the Deck, the store is in `/home/.steamos/offload/nix` and bootstrap leaves the root filesystem alone.
+- Elsewhere, as on Frame, it is in `/home/nix`. Bootstrap installs the mount, and a boot service recreates the `/nix` mountpoint after an update. `sudo frame/bootstrap.sh simulate-update` tests that recovery on the next boot by removing the mountpoint as an update would.
 
 Bootstrap's files are preserved through the update keep list, and a boot service reactivates system-manager. The user manager waits for activation, with a timeout so a failed activation does not prevent login.
 

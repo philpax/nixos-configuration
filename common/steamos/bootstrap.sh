@@ -3,7 +3,9 @@
 # reactivates system-manager. Run once per device, through the machine's
 # bootstrap.sh link; rebuild.sh does everything after that.
 #
-# The store lives in /home/nix and is bind-mounted on /nix. The only rootfs
+# Where SteamOS mounts /nix from /home/.steamos/offload/nix itself, as on the
+# Steam Deck, the store goes there and the rootfs is never written. Elsewhere
+# the store lives in /home/nix and is bind-mounted on /nix; the only rootfs
 # write is the empty /nix mountpoint, recreated after OS updates by
 # nix-mountpoint.service. Everything else lives in /etc paths kept by SteamOS
 # atomic updates (/usr/lib/rauc/atomic-update-keep.conf) or in our drop-in at
@@ -17,12 +19,24 @@
 set -euo pipefail
 
 NIX_VERSION=2.35.3
-NIX_SYSTEM=aarch64-linux
-TARBALL_SHA256=4a770896faa4d308806d0b4516575e0581443dc817d634b951a219a280554c09
+NIX_SYSTEM=$(uname -m)-linux
+case $NIX_SYSTEM in
+    aarch64-linux) TARBALL_SHA256=4a770896faa4d308806d0b4516575e0581443dc817d634b951a219a280554c09 ;;
+    x86_64-linux) TARBALL_SHA256=6ce3ce3703fdc241b560cba401c5d338042122fe5b1a81e07bf1a623f259eba0 ;;
+    *) echo "error: unsupported system $NIX_SYSTEM" >&2; exit 1 ;;
+esac
 TARBALL_URL="https://releases.nixos.org/nix/nix-${NIX_VERSION}/nix-${NIX_VERSION}-${NIX_SYSTEM}.tar.xz"
 
-STORE_HOME=/home/nix
 UNIT_DIR=/etc/systemd/system
+# SteamOS's own mount, unless an earlier bootstrap already installed ours: an
+# update that adds the former must not strand the existing store.
+if [[ -f /usr/lib/systemd/system/nix.mount && ! -f $UNIT_DIR/nix.mount ]]; then
+    NATIVE_MOUNT=1
+    STORE_HOME=/home/.steamos/offload/nix
+else
+    NATIVE_MOUNT=0
+    STORE_HOME=/home/nix
+fi
 USER_DROPIN_DIR=$UNIT_DIR/user@.service.d
 USER_DROPIN=$USER_DROPIN_DIR/after-system-manager.conf
 KEEP_CONF=/etc/atomic-update.conf.d/nix.conf
@@ -31,7 +45,7 @@ TMPFILES_CONF=/etc/tmpfiles.d/nix-daemon.conf
 NIX_CONF=/etc/nix/nix.conf
 NIXBLD_GID=30000
 NIXBLD_COUNT=32
-MAIN_USER="${SUDO_USER:-steamos}"
+MAIN_USER="${SUDO_USER:-$(id -nu 1000)}"
 DEFAULT_PROFILE=/nix/var/nix/profiles/default
 SYSTEM_MANAGER_PROFILE=/nix/var/nix/profiles/system-manager-profiles/system-manager
 
@@ -40,7 +54,6 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 need_root() { [[ $(id -u) -eq 0 ]] || die "run as root (sudo $0 $*)"; }
 
 preflight() {
-    [[ $(uname -m) == aarch64 ]] || die "expected aarch64"
     # shellcheck source=/dev/null
     . /etc/os-release
     [[ ${ID:-} == steamos ]] || die "expected SteamOS, found ${ID:-unknown}"
@@ -56,8 +69,7 @@ ensure_mountpoint() {
     rootfs_set_ro true
 }
 
-write_units() {
-    log "writing systemd units to $UNIT_DIR"
+write_mount_units() {
     cat >"$UNIT_DIR/nix-mountpoint.service" <<'EOF'
 [Unit]
 Description=Recreate the /nix mountpoint on the read-only SteamOS root
@@ -93,6 +105,11 @@ Options=bind
 # Wanted, not required: a failed mount leaves SteamOS booting without Nix.
 WantedBy=local-fs.target
 EOF
+}
+
+write_units() {
+    log "writing systemd units to $UNIT_DIR"
+    ((NATIVE_MOUNT)) || write_mount_units
 
     # Upstream units, but pointing at the default profile rather than a fixed
     # store path, so upgrading Nix in that profile upgrades the daemon.
@@ -257,10 +274,11 @@ cmd_install() {
     create_users
     write_units
     write_etc
-    ensure_mountpoint
+    ((NATIVE_MOUNT)) || ensure_mountpoint
 
     systemctl daemon-reload
-    systemctl enable nix.mount nix-daemon.socket nix-daemon.service system-manager-boot.service
+    ((NATIVE_MOUNT)) || systemctl enable nix.mount
+    systemctl enable nix-daemon.socket nix-daemon.service system-manager-boot.service
     systemctl start nix.mount
     mountpoint -q /nix || die "/nix did not mount"
 
@@ -286,10 +304,16 @@ cmd_check() {
     check_line "/nix exists" test -d /nix
     check_line "/nix is mounted" mountpoint -q /nix
     check_line "$STORE_HOME populated" test -d "$STORE_HOME/store"
-    for unit in nix-mountpoint.service nix.mount nix-daemon.socket nix-daemon.service system-manager-boot.service; do
+    local unit
+    if ((!NATIVE_MOUNT)); then
+        for unit in nix-mountpoint.service nix.mount; do
+            check_line "unit $unit" test -f "$UNIT_DIR/$unit"
+        done
+        check_line "nix.mount enabled" systemctl is-enabled nix.mount
+    fi
+    for unit in nix-daemon.socket nix-daemon.service system-manager-boot.service; do
         check_line "unit $unit" test -f "$UNIT_DIR/$unit"
     done
-    check_line "nix.mount enabled" systemctl is-enabled nix.mount
     check_line "system-manager-boot.service enabled" systemctl is-enabled system-manager-boot.service
     check_line "user sessions wait for system-manager-boot" test -f "$USER_DROPIN"
     check_line "nix-daemon.socket active" systemctl is-active nix-daemon.socket
@@ -308,6 +332,7 @@ cmd_check() {
 # namespaces, so a normal unmount of a live store reports busy; detach lazily.
 unmount_store() {
     systemctl stop system-manager.target nix-daemon.service nix-daemon.socket || true
+    ((!NATIVE_MOUNT)) || return 0
     systemctl stop nix.mount || umount --lazy /nix
     ! mountpoint -q /nix || die "/nix is still mounted"
 }
@@ -315,6 +340,7 @@ unmount_store() {
 cmd_simulate_update() {
     need_root simulate-update
     preflight
+    ((!NATIVE_MOUNT)) || die "SteamOS provides /nix here; there is no mountpoint to recreate"
     log "simulating an OS update: unmounting and removing /nix"
     unmount_store
     rootfs_set_ro false
@@ -333,9 +359,12 @@ cmd_uninstall() {
         "$SYSTEM_MANAGER_PROFILE/bin/deactivate"
     fi
     unmount_store
-    systemctl disable nix-daemon.socket nix-daemon.service nix.mount system-manager-boot.service || true
-    rm -f "$UNIT_DIR"/nix-mountpoint.service "$UNIT_DIR"/nix.mount \
-        "$UNIT_DIR"/nix-daemon.socket "$UNIT_DIR"/nix-daemon.service \
+    systemctl disable nix-daemon.socket nix-daemon.service system-manager-boot.service || true
+    if ((!NATIVE_MOUNT)); then
+        systemctl disable nix.mount || true
+        rm -f "$UNIT_DIR"/nix-mountpoint.service "$UNIT_DIR"/nix.mount
+    fi
+    rm -f "$UNIT_DIR"/nix-daemon.socket "$UNIT_DIR"/nix-daemon.service \
         "$UNIT_DIR"/system-manager-boot.service "$USER_DROPIN"
     rmdir --ignore-fail-on-non-empty "$USER_DROPIN_DIR" 2>/dev/null || true
     systemctl daemon-reload
@@ -346,14 +375,16 @@ cmd_uninstall() {
         getent passwd "nixbld$i" >/dev/null && userdel "nixbld$i"
     done
     getent group nixbld >/dev/null && groupdel nixbld
-    if [[ -d /nix ]] && ! mountpoint -q /nix; then
+    if ((!NATIVE_MOUNT)) && [[ -d /nix ]] && ! mountpoint -q /nix; then
         rootfs_set_ro false
         rmdir /nix || true
         rootfs_set_ro true
     fi
     if ((purge)); then
-        log "removing $STORE_HOME"
-        rm -rf --one-file-system "$STORE_HOME"
+        log "emptying $STORE_HOME"
+        # SteamOS mounts its own directory, so keep that one.
+        find "$STORE_HOME" -xdev -mindepth 1 -delete
+        ((NATIVE_MOUNT)) || rmdir "$STORE_HOME"
     else
         log "kept $STORE_HOME; pass --purge-store to delete it"
     fi
@@ -364,5 +395,5 @@ case ${1:-} in
     check) cmd_check ;;
     simulate-update) cmd_simulate_update ;;
     uninstall) shift; cmd_uninstall "$@" ;;
-    *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
