@@ -16,7 +16,7 @@ Frame runs SteamOS with Nix and system-manager rather than NixOS:
 frame/rebuild.sh switch
 ```
 
-The device needs a one-time `sudo frame/bootstrap.sh install` first. See [frame/README.md](frame/README.md).
+The device needs a one-time `sudo <machine>/bootstrap.sh install` first. See [common/steamos/README.md](common/steamos/README.md).
 
 `--dry-run` is read-only. Sync lists only what would change, with `[adopt]` marking links that already match but whose ownership is not yet recorded; `--full` also lists unchanged links and exclusions. When the links and recorded state already match, it exits successfully without prompting or writing. Sync preserves unowned or modified objects and removes stale links only when they still match recorded ownership. `--force` backs up non-directory conflicts; directories are never recursively replaced. `--init-state` applies only to NixOS targets. Unresolved conflicts return a nonzero status.
 
@@ -48,8 +48,9 @@ Each machine and each shared layer under `common/` has the same structure:
 | `common/desktop` | Fonts, audio, desktop applications |
 | `common/dev` | Development tools and Docker |
 | `common/dev-desktop` | Niri, panels, terminals, Steam and Wine |
+| `common/steamos` | SteamOS machines: NixOS options, bootstrap, and rebuild |
 
-Frame imports the same layers as the NixOS machines. system-manager is not NixOS, so it skips their `nixos/` directories. `frame/steamos.nix` implements the NixOS options that the remaining modules use; anything it does not declare fails Frame's evaluation rather than being ignored. Put a setting in `nixos/` only when Frame cannot use it. Frame builds against root's `nixos` and `system-manager` channels, set to the same release.
+The SteamOS machines import the same layers as the NixOS machines. system-manager is not NixOS, so they skip the `nixos/` directories. `common/steamos` implements the NixOS options that the remaining modules use; anything it does not declare fails their evaluation rather than being ignored. Put a setting in `nixos/` only when SteamOS cannot use it. These machines build against root's `nixos` and `system-manager` channels, set to the same release.
 
 A machine gets the dotfiles of the layers it imports, and its own override them. Sync finds those imports by their text, so write them as `../common/<layer>/configuration.nix`. Nix resolves `/etc/nixos/configuration.nix` back into the checkout, so it is the only link there. A machine with a `sync.json`, such as Frame, is not NixOS: only its home is synced, without the paths the file excludes.
 

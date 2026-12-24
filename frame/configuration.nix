@@ -1,5 +1,4 @@
-# Steam Frame: SteamOS with Nix and system-manager. ./steamos.nix supplies the NixOS options that
-# the shared layers use outside their nixos/ directories.
+# Steam Frame: SteamOS with Nix and system-manager, through ../common/steamos.
 {
   _class,
   config,
@@ -15,29 +14,21 @@ let
 in
 {
   imports = [
-    ./steamos.nix
     ../common/all/configuration.nix
     ../common/ai-use/configuration.nix
     ../common/desktop/configuration.nix
     ../common/dev/configuration.nix
     ../common/dev-desktop/configuration.nix
+    ../common/steamos/configuration.nix
   ]
   ++ import ../lib/modules.nix _class ./.;
 
+  nixpkgs.hostPlatform = "aarch64-linux";
   mainUser = "steamos";
+  philpax.steamos.machine = "frame";
   philpax.syncthing.device = "frame";
-  # SteamOS gives each account a group of the same name, rather than `users`.
-  services.syncthing.group = config.mainUser;
-  networking.firewall.allowedTCPPorts = pkgs.lib.mkForce [ ];
-  networking.firewall.allowedUDPPorts = pkgs.lib.mkForce [ ];
-
-  hardware.graphics.enable = true;
 
   environment.etc = {
-    # Read by `./deploy.sh --status`, the counterpart of NixOS's
-    # /run/current-system/nixos-version.
-    "frame/nixpkgs-version".text = pkgs.lib.version;
-
     # Desktop Mode in the headset view.
     # KWin draws the cursor on a hardware plane the headset view does not show.
     "environment.d/90-kwin-software-cursor.conf".text = ''
@@ -71,25 +62,6 @@ in
       NoDisplay=true
     '';
   };
-
-  # Nightly upgrade, Frame's counterpart to NixOS's system.autoUpgrade: update
-  # root's channels, then rebuild from the checkout. system-manager's own
-  # system.autoUpgrade only supports flakes.
-  systemd.services.frame-upgrade = {
-    description = "Update channels and switch Frame's system-manager configuration";
-    restartIfChanged = false;
-    unitConfig.X-StopOnRemoval = false;
-    serviceConfig.Type = "oneshot";
-    script = ''
-      export PATH=/nix/var/nix/profiles/default/bin:/usr/bin:$PATH
-      nix-channel --update nixos system-manager
-      ${config.users.users.${config.mainUser}.home}/nixos-configuration/frame/rebuild.sh switch
-    '';
-    startAt = "04:40";
-    after = [ "network-online.target" ];
-    wants = [ "network-online.target" ];
-  };
-  systemd.timers.frame-upgrade.timerConfig.Persistent = true;
 
   # The SteamOS kernel lacks hidp and hid_magicmouse, so the Magic Trackpad 2
   # needs this userspace driver; pairing is in its README.

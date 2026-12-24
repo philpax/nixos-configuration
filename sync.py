@@ -195,7 +195,7 @@ def main():
         print(f"Usage: {sys.argv[0]} <target> [--dry-run] [--full] [--force]\n")
         print("Links the dotfiles of <target> and of the layers it imports, then links")
         print(f"{NIXOS_TARGET}/configuration.nix to")
-        print(f"{TARGETS_ROOT}/<target>/configuration.nix. Targets with sync.json (frame)")
+        print(f"{TARGETS_ROOT}/<target>/configuration.nix. Targets with sync.json (SteamOS)")
         print("change only home dotfiles. --dry-run reports changes without prompts or writes.\n")
         print("Available targets:")
         for target in list_available_targets():

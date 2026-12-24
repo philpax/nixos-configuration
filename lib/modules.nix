@@ -1,6 +1,6 @@
 # The modules a layer or machine owns: each .nix file directly in its programs/ and services/, and
 # in its nixos/ when NixOS is evaluating it. NixOS evaluates modules of class "nixos";
-# system-manager, which Frame uses, sets no class.
+# system-manager, which the SteamOS machines use, sets no class.
 #
 #   { _class, ... }: { imports = import ../lib/modules.nix _class ./.; }
 class: directory:

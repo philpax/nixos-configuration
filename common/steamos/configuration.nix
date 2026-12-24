@@ -1,5 +1,5 @@
-# Implements, on SteamOS through system-manager, the NixOS options that the shared layers use outside
-# their nixos/ directories, so those modules mean the same thing on Frame as on the NixOS machines.
+# Machines that run SteamOS with Nix and system-manager. Implements the NixOS options that the shared
+# layers use outside their nixos/ directories, so those modules mean the same thing as on NixOS.
 # Options are declared only as far as the layers need them; anything else fails evaluation rather
 # than being silently ignored.
 {
@@ -18,6 +18,7 @@ let
     types
     ;
   user = config.mainUser;
+  inherit (config.philpax.steamos) machine;
 
   # system-manager has no user units, so render systemd.user.services with the
   # NixOS unit types and install them under /etc/systemd/user.
@@ -110,6 +111,11 @@ in
   imports = [ (nixosModulesPath + "/services/networking/syncthing.nix") ];
 
   options = {
+    philpax.steamos.machine = mkOption {
+      type = types.str;
+      description = "This machine's directory in the repository; also names its upgrade unit and its directory in /etc.";
+    };
+
     programs.fish.enable = mkEnableOption "fish, continuing interactive logins in it";
 
     fonts.packages = mkOption {
@@ -146,16 +152,45 @@ in
 
   config = lib.mkMerge [
     {
-      nixpkgs.hostPlatform = "aarch64-linux";
       # SteamOS is Arch-based; system-manager only allows Ubuntu, Debian and NixOS.
       system-manager.allowAnyDistro = true;
-      # SteamOS owns the accounts; frame/bootstrap.sh creates the Nix build users.
+      # SteamOS owns the accounts; bootstrap.sh creates the Nix build users.
       services.userborn.enable = false;
       # Gives modules the account's home directory; nothing else consumes it
       # while userborn is off.
       users.users.${user}.isNormalUser = true;
 
+      # SteamOS gives each account a group of the same name, rather than `users`.
+      services.syncthing.group = user;
+      # SteamOS manages its own firewall.
+      networking.firewall.allowedTCPPorts = lib.mkForce [ ];
+      networking.firewall.allowedUDPPorts = lib.mkForce [ ];
+
+      hardware.graphics.enable = true;
+
+      # Nightly upgrade, the counterpart to NixOS's system.autoUpgrade: update
+      # root's channels, then rebuild from the checkout. system-manager's own
+      # system.autoUpgrade only supports flakes.
+      systemd.services."${machine}-upgrade" = {
+        description = "Update channels and switch ${machine}'s system-manager configuration";
+        restartIfChanged = false;
+        unitConfig.X-StopOnRemoval = false;
+        serviceConfig.Type = "oneshot";
+        script = ''
+          export PATH=/nix/var/nix/profiles/default/bin:/usr/bin:$PATH
+          nix-channel --update nixos system-manager
+          ${config.users.users.${user}.home}/nixos-configuration/${machine}/rebuild.sh switch
+        '';
+        startAt = "04:40";
+        after = [ "network-online.target" ];
+        wants = [ "network-online.target" ];
+      };
+      systemd.timers."${machine}-upgrade".timerConfig.Persistent = true;
+
       environment.etc = userUnitFiles // {
+        # Read by `./deploy.sh --status`, the counterpart of NixOS's
+        # /run/current-system/nixos-version.
+        "${machine}/nixpkgs-version".text = pkgs.lib.version;
         "systemd/user-environment-generators/60-nix-profile".source = profileEnvironmentGenerator;
       };
 
@@ -215,9 +250,13 @@ in
       '';
       # SHELL still names bash, the login shell, so programs that start a shell
       # (zellij, editors) would open bash. nixpkgs fish sources this file.
-      environment.etc."fish/config.fish".text = ''
-        set -gx SHELL /run/current-system/sw/bin/fish
-      '';
+      # SteamOS ships a copy with only comments, which activation backs up.
+      environment.etc."fish/config.fish" = {
+        replaceExisting = true;
+        text = ''
+          set -gx SHELL /run/current-system/sw/bin/fish
+        '';
+      };
     })
 
     (mkIf (config.fonts.packages != [ ]) {
