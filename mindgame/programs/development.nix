@@ -1,7 +1,7 @@
-{ config, pkgs, ... }:
+{ pkgs, ... }:
 
 let
-  unstable = import ../../common-all/nixpkgs-unstable.nix {
+  unstable = import ../../lib/nixpkgs-unstable.nix {
     system = pkgs.stdenv.hostPlatform.system;
   };
 in

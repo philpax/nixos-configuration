@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Rerun
+Comment=Open Rerun recordings
+Exec=rerun %U
+Terminal=false
+MimeType=application/x-rerun
+Categories=Development;

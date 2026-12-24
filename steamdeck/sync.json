@@ -1,0 +1,29 @@
+{
+  "exclusions": [
+    ".tokens",
+    "nixos-clean.sh",
+    ".config/wayland-autostart.sh",
+    ".config/autostart",
+    ".config/autostart-scripts",
+    ".config/plasma-workspace/env",
+    ".config/systemd",
+    ".local/share/systemd",
+    ".config/environment.d",
+    ".config/environment",
+    ".pam_environment",
+    ".bashrc",
+    ".bash_profile",
+    ".bash_login",
+    ".profile",
+    ".zshenv",
+    ".zprofile",
+    ".zshrc",
+    ".zlogin",
+    ".xprofile",
+    ".xsession",
+    ".xsessionrc",
+    ".config/mimeapps.list",
+    ".config/gtk-3.0/settings.ini",
+    ".config/gtk-4.0/settings.ini"
+  ]
+}

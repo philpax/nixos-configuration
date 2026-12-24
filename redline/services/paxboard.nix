@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ pkgs, ... }:
 
 let
   folders = import ../folders.nix;
@@ -17,7 +17,7 @@ in
     shell = "${pkgs.bash}/bin/bash";
   };
 
-  users.groups.${paxboardGroup} = {};
+  users.groups.${paxboardGroup} = { };
 
   systemd.services.paxboard = {
     description = "paxboard";
@@ -46,7 +46,7 @@ in
       ProtectSystem = "strict";
       ProtectHome = true;
       PrivateTmp = true;
-      PrivateDevices = false;  # Required for nvidia-smi access
+      PrivateDevices = false; # Required for nvidia-smi access
       ProtectKernelTunables = true;
       ProtectKernelModules = true;
       ProtectControlGroups = true;
@@ -59,4 +59,7 @@ in
   };
 
   networking.firewall.allowedTCPPorts = [ 1729 ];
+
+  # Board data lives on ssd0.
+  redline.ssd0.services = [ "paxboard" ];
 }

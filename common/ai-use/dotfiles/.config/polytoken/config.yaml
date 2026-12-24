@@ -1,0 +1,592 @@
+version: 3
+config_command_substitution: true
+defaults:
+  full: umans/umans-deepseek-v4.1-flash(max)
+  mini: umans/umans-deepseek-v4.1-flash(high)
+  nano: umans/umans-deepseek-v4.1-flash(low)
+providers:
+  umans:
+    kind:
+      type: catalog
+      name: umans
+    auth:
+      type: static_key
+      key: $(cat ~/.tokens/umans-token)
+  ananke-mindgame:
+    kind:
+      type: custom_open_ai_compatible
+    url: http://mindgame:7070/v1
+    auth:
+      type: no_auth
+  ananke-patlabor:
+    kind:
+      type: custom_open_ai_compatible
+    url: http://patlabor:7070/v1
+    auth:
+      type: no_auth
+  ananke-redline:
+    kind:
+      type: custom_open_ai_compatible
+    url: http://redline:7070/v1
+    auth:
+      type: no_auth
+  codex:
+    kind:
+      type: catalog
+      name: codex
+    auth:
+      type: codex_device
+      profile: codex
+  synthetic:
+    kind:
+      type: custom_open_ai_compatible
+    url: https://api.synthetic.new/openai/v1
+    auth:
+      type: static_key
+      key: $(cat ~/.tokens/synthetic-token)
+      format: bearer_token
+    protocol: openai_chat_completions
+  ocgo-c:
+    kind:
+      type: catalog
+      name: ocgo-c
+    auth:
+      type: static_key
+      key: $(cat ~/.tokens/opencode-go-token)
+models:
+  ananke-mindgame/inkling-2-mini-q8-basalt-fp8-vision-c1-262k:
+    provider_name: inkling-2-mini-q8-basalt-fp8-vision-c1-262k
+    variant: other
+    class: mini
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 262144
+    supports_vision: true
+  ananke-mindgame/qwen4-35b-a3b-nvfp4-c1-1m:
+    provider_name: qwen4-35b-a3b-nvfp4-c1-1m
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 1048576
+    supports_vision: true
+  ananke-mindgame/qwen4-35b-a3b-nvfp4-nvfp4kv-c2-1m:
+    provider_name: qwen4-35b-a3b-nvfp4-nvfp4kv-c2-1m
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 1048576
+    supports_vision: true
+  ananke-mindgame/qwen4-35b-a3b-nvfp4-nvfp4kv-c4-720k:
+    provider_name: qwen4-35b-a3b-nvfp4-nvfp4kv-c4-720k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 720896
+    supports_vision: true
+  ananke-mindgame/qwen4-35b-a3b-nvfp4-nvfp4kv-c4-262k:
+    provider_name: qwen4-35b-a3b-nvfp4-nvfp4kv-c4-262k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 262144
+    supports_vision: true
+  ananke-mindgame/qwen4-35b-a3b-nvfp4-nvfp4kv-c2-524k:
+    provider_name: qwen4-35b-a3b-nvfp4-nvfp4kv-c2-524k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 524288
+    supports_vision: true
+  ananke-mindgame/qwen4-35b-a3b-nvfp4-c4-442k:
+    provider_name: qwen4-35b-a3b-nvfp4-c4-442k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 442368
+    supports_vision: true
+  ananke-mindgame/muse-glimmer-1.5-30b-nvfp4-basalt-nvfp4kv-c2-1m:
+    provider_name: muse-glimmer-1.5-30b-nvfp4-basalt-nvfp4kv-c2-1m
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 1048576
+    supports_vision: true
+  ananke-mindgame/muse-glimmer-1.5-30b-nvfp4-basalt-c2-589k:
+    provider_name: muse-glimmer-1.5-30b-nvfp4-basalt-c2-589k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 589824
+    supports_vision: true
+  ananke-mindgame/muse-glimmer-1.5-30b-nvfp4-basalt-c4-294k:
+    provider_name: muse-glimmer-1.5-30b-nvfp4-basalt-c4-294k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 294912
+    supports_vision: true
+  ananke-mindgame/muse-glimmer-1.5-30b-nvfp4-basalt-c8-131k:
+    provider_name: muse-glimmer-1.5-30b-nvfp4-basalt-c8-131k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 131072
+    supports_vision: true
+  ananke-mindgame/muse-glimmer-1.5-30b-nvfp4-basalt-c1-442k:
+    provider_name: muse-glimmer-1.5-30b-nvfp4-basalt-c1-442k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 442368
+    supports_vision: true
+  ananke-mindgame/mistral-5-nano-preview-mxfp4-basalt-fp8-c2-1m:
+    provider_name: mistral-5-nano-preview-mxfp4-basalt-fp8-c2-1m
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 1048576
+    supports_vision: true
+  ananke-mindgame/mistral-5-nano-preview-mxfp4-basalt-fp8-c2-589k:
+    provider_name: mistral-5-nano-preview-mxfp4-basalt-fp8-c2-589k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 589824
+    supports_vision: true
+  ananke-mindgame/mistral-5-nano-preview-mxfp4-basalt-fp8-c4-294k:
+    provider_name: mistral-5-nano-preview-mxfp4-basalt-fp8-c4-294k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 294912
+    supports_vision: true
+  ananke-mindgame/mistral-5-nano-preview-mxfp4-basalt-fp8-c8-131k:
+    provider_name: mistral-5-nano-preview-mxfp4-basalt-fp8-c8-131k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-mindgame
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 131072
+    supports_vision: true
+  ananke-mindgame/gemma-4-31b-it-qat-q4kxl-mtp2-q8kv-c1-120k:
+    provider_name: gemma-4-31b-it-qat-q4kxl-mtp2-q8kv-c1-120k
+    variant: other
+    class: mini
+    provider: ananke-mindgame
+    reasoning:
+      type: no_reasoning
+    context_window: 120000
+    supports_vision: true
+  ananke-patlabor/qwen4-35b-a3b-nvfp4-nvfp4kv-c1-1m:
+    provider_name: qwen4-35b-a3b-nvfp4-nvfp4kv-c1-1m
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-patlabor
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 1048576
+    supports_vision: true
+  ananke-patlabor/qwen4-35b-a3b-nvfp4-nvfp4kv-c2-524k:
+    provider_name: qwen4-35b-a3b-nvfp4-nvfp4kv-c2-524k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-patlabor
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 524288
+    supports_vision: true
+  ananke-patlabor/qwen4-35b-a3b-nvfp4-nvfp4kv-c4-262k:
+    provider_name: qwen4-35b-a3b-nvfp4-nvfp4kv-c4-262k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-patlabor
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 262144
+    supports_vision: true
+  ananke-redline/gemma-4-31b-it-qat-q4kxl-mtp2-f16kv-c4-240k:
+    provider_name: gemma-4-31b-it-qat-q4kxl-mtp2-f16kv-c4-240k
+    variant: other
+    class: mini
+    provider: ananke-redline
+    reasoning:
+      type: no_reasoning
+    context_window: 240000
+    supports_vision: true
+  ananke-redline/qwen3.8-flash-next-coder-iq1m-strata-c2-131k:
+    provider_name: qwen3.8-flash-next-coder-iq1m-strata-c2-131k
+    variant: other
+    class: mini
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 131072
+    supports_vision: true
+  ananke-redline/glm-5.3-flash-maya-m-c1-262k:
+    provider_name: glm-5.3-flash-maya-m-c1-262k
+    variant: other
+    class: mini
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 262144
+    supports_vision: false
+  ananke-redline/qwen3.8-flash-next-coder-iq1m-strata-c10-49k:
+    provider_name: qwen3.8-flash-next-coder-iq1m-strata-c10-49k
+    variant: other
+    class: mini
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 49152
+    supports_vision: true
+  ananke-redline/qwen3.8-flash-next-coder-iq1m-strata-c8-65k:
+    provider_name: qwen3.8-flash-next-coder-iq1m-strata-c8-65k
+    variant: other
+    class: mini
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 65536
+    supports_vision: true
+  ananke-redline/qwen3.8-flash-next-coder-iq1m-strata-c4-65k:
+    provider_name: qwen3.8-flash-next-coder-iq1m-strata-c4-65k
+    variant: other
+    class: mini
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 65536
+    supports_vision: true
+  ananke-redline/glm-5.3-flash-maya-m-c2-65k:
+    provider_name: glm-5.3-flash-maya-m-c2-65k
+    variant: other
+    class: mini
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 65536
+    supports_vision: false
+  ananke-redline/deepseek-v4.1-flash-1017-xq-v4-c1-65k:
+    provider_name: deepseek-v4.1-flash-1017-xq-v4-c1-65k
+    variant: other
+    class: mini
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 65536
+    supports_vision: false
+  ananke-redline/swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk8v4-gpu0-c7-45k:
+    provider_name: swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk8v4-gpu0-c7-45k
+    variant: other
+    class: mini
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 45056
+    supports_vision: false
+  ananke-redline/swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk8v4-gpu1-c7-45k:
+    provider_name: swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk8v4-gpu1-c7-45k
+    variant: other
+    class: mini
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 45056
+    supports_vision: false
+  ananke-redline/swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk4v4-gpu0-c5-98k:
+    provider_name: swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk4v4-gpu0-c5-98k
+    variant: other
+    class: mini
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 98304
+    supports_vision: false
+  ananke-redline/swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk4v4-gpu1-c5-98k:
+    provider_name: swift-1.5-qwen3.8-27b-iq3s-ninfer-mtp3-rk4v4-gpu1-c5-98k
+    variant: other
+    class: mini
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 98304
+    supports_vision: false
+  ananke-redline/inkling-2-mini-iq4xs-ninfer-rk4v4-gpu0-c7-80k:
+    provider_name: inkling-2-mini-iq4xs-ninfer-rk4v4-gpu0-c7-80k
+    variant: other
+    class: mini
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 80896
+    supports_vision: false
+  ananke-redline/inkling-2-mini-iq4xs-ninfer-rk4v4-gpu1-c7-80k:
+    provider_name: inkling-2-mini-iq4xs-ninfer-rk4v4-gpu1-c7-80k
+    variant: other
+    class: mini
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 80896
+    supports_vision: false
+  ananke-redline/qwen4-35b-a3b-iq3s-dflash2-c1-1m:
+    provider_name: qwen4-35b-a3b-iq3s-dflash2-c1-1m
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 1048576
+    supports_vision: true
+  ananke-redline/qwen4-35b-a3b-iq3s-dflash2-rk4v4-c2-1m:
+    provider_name: qwen4-35b-a3b-iq3s-dflash2-rk4v4-c2-1m
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 1048576
+    supports_vision: true
+  ananke-redline/qwen4-35b-a3b-iq3s-dflash2-c4-262k:
+    provider_name: qwen4-35b-a3b-iq3s-dflash2-c4-262k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 262144
+    supports_vision: true
+  ananke-redline/qwen4-35b-a3b-iq3s-dflash2-c8-131k:
+    provider_name: qwen4-35b-a3b-iq3s-dflash2-c8-131k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 131072
+    supports_vision: true
+  ananke-redline/qwen4-35b-a3b-iq3s-dflash2-rk4v4-c8-262k:
+    provider_name: qwen4-35b-a3b-iq3s-dflash2-rk4v4-c8-262k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 262144
+    supports_vision: true
+  ananke-redline/muse-glimmer-1.5-30b-nvfp4-ninfer-dflash2-nvfp4kv-c4-1m:
+    provider_name: muse-glimmer-1.5-30b-nvfp4-ninfer-dflash2-nvfp4kv-c4-1m
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 1048576
+    supports_vision: true
+  ananke-redline/muse-glimmer-1.5-30b-nvfp4-ninfer-nvfp4kv-c9-655k:
+    provider_name: muse-glimmer-1.5-30b-nvfp4-ninfer-nvfp4kv-c9-655k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 655360
+    supports_vision: true
+  ananke-redline/muse-glimmer-1.5-30b-nvfp4-ninfer-nvfp4kv-embhost-c16-425k:
+    provider_name: muse-glimmer-1.5-30b-nvfp4-ninfer-nvfp4kv-embhost-c16-425k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 425984
+    supports_vision: true
+  ananke-redline/mistral-5-nano-preview-mxfp4-ninfer-mtp2-fp8-c1-1m:
+    provider_name: mistral-5-nano-preview-mxfp4-ninfer-mtp2-fp8-c1-1m
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 1048576
+    supports_vision: true
+  ananke-redline/mistral-5-nano-preview-mxfp4-ninfer-fp8-c4-262k:
+    provider_name: mistral-5-nano-preview-mxfp4-ninfer-fp8-c4-262k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 262144
+    supports_vision: true
+  ananke-redline/mistral-5-nano-preview-mxfp4-ninfer-fp8-c8-131k:
+    provider_name: mistral-5-nano-preview-mxfp4-ninfer-fp8-c8-131k
+    variant: other
+    class: full
+    max_output_tokens_per_turn: 32768
+    provider: ananke-redline
+    reasoning:
+      type: thinking
+      can_disable: true
+    context_window: 131072
+    supports_vision: true
+  synthetic/hf:zai-org/GLM-5.2:
+    provider_name: hf:zai-org/GLM-5.2
+    variant: other
+    class: full
+    provider: synthetic
+    reasoning:
+      type: no_reasoning
+    context_window: 512000
+    compaction_threshold: 0.8
+  synthetic/hf:zai-org/GLM-5.3-Flash:
+    provider_name: hf:zai-org/GLM-5.3-Flash
+    variant: other
+    class: full
+    provider: synthetic
+    reasoning:
+      type: no_reasoning
+    context_window: 512000
+    supports_vision: true
+default_permission_matcher: bypass_plus
+mcp_servers:
+  ida-pro-mcp:
+    transport: stdio
+    command: /run/current-system/sw/bin/ida-mcp
+    args:
+    - '--stdio'
+    env: {}
+    pass_env:
+    - HOME
+    - PATH
+    log_stderr: true
+    log_stdout: false
+    block_list: []
+integrations:
+  search:
+    providers:
+      tavily:
+        enabled: true
+        key: $(cat ~/.tokens/tavily-token)
+tui:
+  theme: dark
+  theme-file: $USER_DIRECTORY/themes/catppuccin-mocha.yaml
+  alt-screen: auto
+  density: standard
+  show-all-thinking-blocks: false
+  show-system-reminders: false

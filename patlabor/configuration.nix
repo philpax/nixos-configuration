@@ -1,31 +1,34 @@
 # ASUS ROG Zephyrus G14 2026 (GU405AR): Intel Core Ultra 9 386H + RTX 5070 Ti
 # Mobile as PRIME offload. Not in nixos-hardware; settings mirror asus/zephyrus/gu605cw.
-{ config, pkgs, ... }:
+{
+  _class,
+  config,
+  pkgs,
+  ...
+}:
 
 {
-  imports =
-    [
-      ../common-all/configuration.nix
-      ../common-desktop/configuration.nix
-      ../common-desktop/nvidia.nix
-      ../common-dev/programs/development.nix
-      ../common-dev-desktop/configuration.nix
-      ./power.nix
-      ./sleep.nix
-      ./slash-clock.nix
-    ];
+  imports = [
+    ../common/all/configuration.nix
+    ../common/desktop/configuration.nix
+    ../common/ai-inference/configuration.nix
+    ../common/ai-use/configuration.nix
+    ../common/dev/configuration.nix
+    ../common/dev-desktop/configuration.nix
+  ]
+  ++ import ../lib/modules.nix _class ./.;
 
   system.stateVersion = "26.05";
 
   networking.hostName = "patlabor";
   philpax.syncthing.device = "patlabor";
 
+  # RTX 5070 Ti Laptop (Blackwell, sm_120).
+  ai.cudaCapabilities = [ "12.0" ];
+
   # Bus IDs from /sys/bus/pci/devices.
   services.xserver.videoDrivers = [ "nvidia" ];
-  hardware.graphics.enable = true;
   hardware.nvidia = {
-    open = true; # required for Blackwell
-    modesetting.enable = true;
     powerManagement.enable = true;
     powerManagement.finegrained = true;
     dynamicBoost.enable = true;
@@ -54,14 +57,10 @@
   # via ALSA_CONFIG_UCM2 instead of overlaying alsa-lib (world rebuild).
   systemd.user.services =
     let
-      ucm = pkgs.alsa-ucm-conf.overrideAttrs (old: rec {
-        version = "1.2.16.1";
-        src = pkgs.fetchFromGitHub {
-          owner = "alsa-project";
-          repo = "alsa-ucm-conf";
-          rev = "v${version}";
-          hash = "sha256-PBhA5hgwnIB/8h+tikP1PisIY1qrmrs06YzU32lD+bU=";
-        };
+      pins = import ../lib/pins.nix;
+      ucm = pkgs.alsa-ucm-conf.overrideAttrs (old: {
+        version = pins.version "alsa-ucm-conf";
+        src = pins.source pkgs "alsa-ucm-conf";
         patches = [ ]; # nixpkgs' Volt2 patch is already upstream
         # PipeWire's mute control is remapped to both the codec switch and the
         # amp switches under one name, and only the amps take; enable the codec
@@ -87,15 +86,23 @@
   systemd.tmpfiles.rules = [ "d /etc/asusd 0755 root root -" ];
   services.fstrim.enable = true;
 
-  swapDevices = [{
-    device = "/swapfile";
-    size = 32 * 1024; # 32 GB, sized for hibernation
-  }];
+  swapDevices = [
+    {
+      device = "/swapfile";
+      size = 32 * 1024; # Sized for hibernation
+    }
+  ];
+  # Leave system.autoUpgrade off here. A kernel upgrade while running makes the next boot unable to
+  # resume a hibernation image that the running kernel wrote, and the session is lost.
+  #
   # Offset from `btrfs inspect-internal map-swapfile -r /swapfile`; redo if the file is recreated.
   boot.resumeDevice = "/dev/mapper/luks-134c8196-65af-47c0-a9aa-1f6d940119e5";
   # The OLED is only dimmable over DP AUX. The panel advertises both AUX
   # interfaces; the driver's pick (=1, Intel HDR) blanks it, VESA (=2) works.
-  boot.kernelParams = [ "resume_offset=6563072" "xe.enable_dpcd_backlight=2" ];
+  boot.kernelParams = [
+    "resume_offset=6563072"
+    "xe.enable_dpcd_backlight=2"
+  ];
 
   services.logind.settings.Login = {
     HandleLidSwitch = "suspend-then-hibernate";
@@ -103,16 +110,6 @@
   };
   systemd.sleep.settings.Sleep.HibernateDelaySec = "2h";
 
-  # A nightly upgrade that changes the kernel makes the next boot's default entry
-  # unable to resume a hibernation image written by the running kernel, and the
-  # session is lost. Upgrade manually with deploy.sh instead.
-  system.autoUpgrade.enable = false;
-
-  # Podman is the native engine here; Docker comes from the shared dev module.
-  virtualisation.podman = {
-    enable = true;
-    defaultNetwork.settings.dns_enabled = true;
-  };
-  # Root-equivalent; see the note on extraGroups in ../common-all/configuration.nix.
+  # Root-equivalent; see the note on extraGroups in ../common/all/nixos/base.nix.
   users.users.${config.mainUser}.extraGroups = [ "docker" ];
 }

@@ -1,0 +1,55 @@
+PRH: do not assert when PPMD/TGPU sensors are intermittently unavailable
+
+pfmreqhndlrGetPerfSensorCounterById() returns NV_ERR_INVALID_DATA when a
+counter is not available at this sample; the sensor cache documents that
+these sensors may be intermittently available. Only the PPMD and TGPU
+limit updaters treated that as fatal, which leaves the platform power mode
+notification unsent and nvidia-powerd on a stale/default budget.
+
+Treat NV_ERR_INVALID_DATA and NV_ERR_NOT_SUPPORTED as "unavailable this
+sample": keep the cached values and return NV_OK, letting the next
+status-change event retry. Genuine errors still assert.
+
+Adapted from https://github.com/Qiiks/nvidia-prh-ppmd-dkms-patch (issue
+NVIDIA/open-gpu-kernel-modules#1549).
+
+--- a/src/nvidia/src/kernel/platform/platform_request_handler_ctrl.c
++++ b/src/nvidia/src/kernel/platform/platform_request_handler_ctrl.c
+@@ -2113,10 +2113,18 @@ _pfmreqhndlrUpdatePpmdLimit
+     status = pfmreqhndlrGetPerfSensorCounterById(pPlatformRequestHandler,
+         PFM_REQ_HNDLR_LIMIT(PFM_REQ_HNDLR_PPMD_SENSOR),
+         &counterVal);
+     if (status != NV_OK)
+     {
++        if ((status == NV_ERR_INVALID_DATA) || (status == NV_ERR_NOT_SUPPORTED))
++        {
++            // Per spec (see pfmreqhndlrGetPerfSensorCounterById_IMPL), the
++            // PPMD sensor may be intermittently unavailable. Keep the
++            // cached mode and retry on the next status-change event;
++            // every other caller treats this return as "unavailable".
++            return NV_OK;
++        }
+         NV_ASSERT_OK_FAILED("PlatformRequestHandler failed to get platform power mode from SBIOS", status);
+         goto _pfmreqhndlrUpdatePpmdLimit_exit;
+     }
+ 
+     if (PFM_REQ_HNDLR_IS_COUNTER_VALID(pPlatformRequestHandler, PFM_REQ_HNDLR_LIMIT(PFM_REQ_HNDLR_PPMD_SENSOR)))
+@@ -2169,11 +2177,18 @@ _pfmreqhndlrUpdateTgpuLimit
+     status = pfmreqhndlrGetPerfSensorCounterById(pPlatformRequestHandler,
+                 PFM_REQ_HNDLR_LIMIT(PFM_REQ_HNDLR_TGPU_SENSOR),
+                 &counterVal);
+ 
+     if (status != NV_OK)
+     {
++        if ((status == NV_ERR_INVALID_DATA) || (status == NV_ERR_NOT_SUPPORTED))
++        {
++            // TGPU sensor intermittently unavailable (see PPMD path);
++            // keep the current/VBIOS target temp and retry on the
++            // next status-change event.
++            return NV_OK;
++        }
+         NV_ASSERT_OK_FAILED("PlatformRequestHandler failed to get target temp from SBIOS", status);
+         return status;
+     }
+ 
+     targetTemp = NV_TYPES_CELSIUS_TO_NV_TEMP(counterVal);

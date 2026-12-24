@@ -55,7 +55,8 @@ let
     # Atomic swap: node-exporter must never observe a half-written file.
     mv "$tmp" "$out"
   '';
-in {
+in
+{
   config = {
     systemd.tmpfiles.rules = [ "d ${textfileDir} 0755 root root -" ];
 

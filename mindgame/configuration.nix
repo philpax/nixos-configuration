@@ -1,21 +1,20 @@
-{ config, pkgs, ... }:
+{
+  _class,
+  config,
+  pkgs,
+  ...
+}:
 
 {
-  imports =
-    [
-      # <nixos-hardware/...>          # add when hardware is known
-      ../common-all/configuration.nix
-      ../common-ai/configuration.nix
-      ../common-desktop/configuration.nix
-      ../common-desktop/nvidia.nix
-      ../common-dev/programs/development.nix
-      ../common-dev-desktop/configuration.nix
-      ./nixpkgs-xr.nix
-      ./nix-vrft.nix
-      ./nvidia-bsb-dsc.nix
-      (import ./programs { inherit config pkgs; })
-      (import ./services { inherit config pkgs; })
-    ];
+  imports = [
+    ../common/all/configuration.nix
+    ../common/ai-inference/configuration.nix
+    ../common/ai-use/configuration.nix
+    ../common/desktop/configuration.nix
+    ../common/dev/configuration.nix
+    ../common/dev-desktop/configuration.nix
+  ]
+  ++ import ../lib/modules.nix _class ./.;
 
   system.stateVersion = "25.11";
 
@@ -27,9 +26,6 @@
   networking.hostName = "mindgame";
   philpax.syncthing.device = "mindgame-nixos";
 
-  # Upgrade manually with deploy.sh rather than nightly.
-  system.autoUpgrade.enable = false;
-
   # Give plenty of time at the boot menu to pick Windows.
   boot.loader.timeout = 60;
   # Push our main NixOS instance to the bottom, so that Windows is next to it.
@@ -39,14 +35,17 @@
   # graphical.target. Otherwise SDDM's weston greeter can open the DRM node
   # while nvidia-drm is still initialising, EGL fails, and the greeter dies
   # without a retry — leaving a black screen at "Reached target Graphical Interface".
-  boot.initrd.kernelModules = [ "nvidia" "nvidia_modeset" "nvidia_uvm" "nvidia_drm" ];
+  boot.initrd.kernelModules = [
+    "nvidia"
+    "nvidia_modeset"
+    "nvidia_uvm"
+    "nvidia_drm"
+  ];
 
-  services.xserver.videoDrivers = ["nvidia"];
-  hardware.nvidia.open = true;
+  services.xserver.videoDrivers = [ "nvidia" ];
 
   # Restrict the SDDM greeter to the MSI ultrawide — the Dell portrait's
-  # hotplug churn crashes the weston greeter. Connector names can change;
-  # each output entry below is annotated with the device it matches.
+  # hotplug churn crashes the weston greeter. Connector names can change.
   services.displayManager.sddm.wayland.compositorCommand =
     let
       # Written by hand: the nixpkgs INI generator can't emit repeated
@@ -73,23 +72,16 @@
       '';
     in
     "${pkgs.weston}/bin/weston --shell=kiosk -c ${greeterIni}";
-  # hardware.nvidia.package: ../common-desktop/nvidia.nix, plus ./nvidia-bsb-dsc.nix patches.
-  hardware.graphics.enable = true;
-  hardware.nvidia.modesetting.enable = true;
-
-  # Podman is the native engine here; Docker comes from the shared dev module.
-  virtualisation.podman = {
-    enable = true;
-    defaultNetwork.settings.dns_enabled = true;
-  };
 
   # RTX 5090 (Blackwell, sm_120).
   ai.cudaCapabilities = [ "12.0" ];
 
-  swapDevices = [{
-    device = "/swapfile";
-    size = 128 * 1024; # 128 GB
-  }];
+  swapDevices = [
+    {
+      device = "/swapfile";
+      size = 128 * 1024;
+    }
+  ];
 
   environment.systemPackages = with pkgs; [
     android-tools

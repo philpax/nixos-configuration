@@ -1,4 +1,8 @@
-{ config, lib, pkgs, ... }:
+{
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   ddclientSecrets = import ../secrets/ddclient.nix;
@@ -46,6 +50,5 @@ in
 
   # `!` keeps the upstream semantics: run with full privileges rather than as the
   # DynamicUser, since it has to chown the file it just wrote.
-  systemd.services.ddclient.serviceConfig.ExecStartPre =
-    lib.mkForce "!${ddclientPrestart}";
+  systemd.services.ddclient.serviceConfig.ExecStartPre = lib.mkForce "!${ddclientPrestart}";
 }

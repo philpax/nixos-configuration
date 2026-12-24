@@ -1,4 +1,8 @@
-"""Home-only sync scenarios use temporary repositories and homes, never host state."""
+"""Home-only sync scenarios specific to targets with a sync.json declaration.
+
+The shared planning and application rules are exercised in test_sync.py and
+test_sync_engine.py; this file keeps what only a home-only target has.
+"""
 
 from __future__ import annotations
 
@@ -9,7 +13,6 @@ from pathlib import Path
 import pytest
 from helpers import read_manifest
 
-import home_sync
 import sync
 import sync_engine
 import sync_workflow
@@ -30,25 +33,36 @@ def tree(tmp_path):
     repo, home = tmp_path / "repo", tmp_path / "home"
     repo.mkdir()
     home.mkdir()
-    for layer in ("common-all", "common-dev", "common-desktop", "common-dev-desktop"):
+    layers = ("common/all", "common/dev", "common/desktop", "common/dev-desktop")
+    for layer in layers:
         put(repo / layer / "configuration.nix", "{}")
         (repo / layer / "dotfiles").mkdir()
     put(
-        repo / "frame/sync.json",
-        json.dumps(
-            {
-                "schema_version": 1,
-                "layers": ["common-all", "common-dev", "common-desktop", "common-dev-desktop"],
-                "exclusions": [*FRAME_EXCLUSIONS, ".excluded"],
-            }
-        ),
+        repo / "frame/configuration.nix",
+        "".join(f"../{layer}/configuration.nix\n" for layer in layers),
     )
+    put(repo / "frame/sync.json", json.dumps({"exclusions": [*FRAME_EXCLUSIONS, ".excluded"]}))
     return repo, home
 
 
-def plan(tree, **kwargs):
+def plan(tree, target="frame"):
     repo, home = tree
-    return home_sync.plan_home_sync(target="frame", repo=repo, home=home, **kwargs)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sync, "TARGETS_ROOT", repo)
+        patch.setattr(sync, "DOTFILES_TARGET", home)
+        return sync.plan_sync(target)
+
+
+def plan_with_state(tree, state_path):
+    repo, home = tree
+    return sync_engine.plan_links(
+        target="frame",
+        repo=repo,
+        home=home,
+        selected={},
+        state_path=state_path,
+        exclusions=(".excluded",),
+    )
 
 
 def write_state(tree, entries, **changes):
@@ -89,10 +103,9 @@ def main_home(tree, monkeypatch, *arguments, confirm=True):
     repo, home = tree
     monkeypatch.setattr(sync, "TARGETS_ROOT", repo)
     monkeypatch.setattr(sync, "DOTFILES_TARGET", home)
-    responder = confirm if callable(confirm) else lambda input_fn=None: confirm
+    responder = confirm if callable(confirm) else lambda: confirm
     monkeypatch.setattr(sync_workflow, "ask_confirmation", responder)
-    for name in ("_init_state", "get_imported_layers"):
-        monkeypatch.setattr(sync, name, forbid)
+    monkeypatch.setattr(sync, "_init_state", forbid)
     monkeypatch.setattr(sync_engine.subprocess, "Popen", forbid)
     monkeypatch.setattr(sync.sys, "argv", ["sync.py", "frame", *arguments])
     sync.main()
@@ -101,21 +114,13 @@ def main_home(tree, monkeypatch, *arguments, confirm=True):
 @pytest.mark.parametrize(
     "changes",
     [
-        {"schema_version": 2},
-        {"schema_version": True},
-        {"layers": ["common-all", "common-all"]},
-        {"layers": ["frame"]},
-        {"layers": ["unknown"]},
-        {"layers": ["../common-all"]},
-        {"layers": ["/common-all"]},
-        {"layers": [12]},
         {"exclusions": ["../escape"]},
         {"exclusions": ["/absolute"]},
         {"exclusions": ["a/../b"]},
         {"exclusions": ["a//b"]},
         {"exclusions": [None]},
+        {"exclusions": "nixos-clean.sh"},
         {"extra": True},
-        {"layers": "common-all"},
     ],
 )
 def test_home_target_validation(tree, changes):
@@ -129,27 +134,22 @@ def test_home_target_validation(tree, changes):
     assert snapshot(tree[1]) == before
 
 
-def test_home_target_requires_manifest_not_nixos(tree):
-    path = tree[0] / "frame/sync.json"
-    path.unlink()
-    put(path.parent / "configuration.nix", "{}")
-    with pytest.raises(ValueError, match="requires sync.json"):
-        plan(tree)
-    for target in ("../frame", "/frame", "FRAME", "missing"):
-        with pytest.raises(ValueError):
-            home_sync.plan_home_sync(target=target, repo=tree[0], home=tree[1])
+@pytest.mark.parametrize("target", ["../frame", "/frame", "FRAME", "missing"])
+def test_unsafe_or_unknown_home_target_is_rejected(tree, target):
+    with pytest.raises(ValueError):
+        plan(tree, target)
 
 
 def test_home_sync_selection_and_overrides(tree, monkeypatch, capsys):
     repo, home = tree
-    put(repo / "common-all/dotfiles/.config/tool", "all")
-    put(repo / "common-dev-desktop/dotfiles/.config/tool", "desktop")
+    put(repo / "common/all/dotfiles/.config/tool", "all")
+    put(repo / "common/dev-desktop/dotfiles/.config/tool", "desktop")
     winner = put(repo / "frame/dotfiles/.config/tool", "frame")
     key = put(repo / "frame/dotfiles/.ssh/key", "synthetic-key")
     put(repo / "frame/dotfiles/.excluded/child", "never")
-    put(repo / "common-dev/dotfiles/.agents/skills/skill/SKILL.md")
-    put(repo / "common-dev/dotfiles/.agents/skills/skill/.work-compatible")
-    put(repo / "common-dev/dotfiles/.claude-plugins/plugin/.claude-plugin/plugin.json", "{}")
+    put(repo / "common/dev/dotfiles/.agents/skills/skill/SKILL.md")
+    put(repo / "common/dev/dotfiles/.agents/skills/skill/.work-compatible")
+    put(repo / "common/dev/dotfiles/.claude-plugins/plugin/.claude-plugin/plugin.json", "{}")
     proposal = plan(tree)
     assert proposal.layers[-1] == "frame"
     assert dict(proposal.symlinks)[home / ".config/tool"] == winner
@@ -169,8 +169,7 @@ def test_home_sync_selection_and_overrides(tree, monkeypatch, capsys):
 def test_frame_passive_desktop_selection(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
-    repo = Path(__file__).resolve().parents[1]
-    proposal = home_sync.plan_home_sync(target="frame", repo=repo, home=home)
+    proposal = plan((Path(__file__).resolve().parents[1], home))
     selected = {str(dest.relative_to(home)) for dest, _ in proposal.symlinks}
     assert selected
     for path in FRAME_EXCLUSIONS:
@@ -181,7 +180,7 @@ def test_frame_passive_desktop_selection(tmp_path):
 @pytest.mark.parametrize("relative", FRAME_EXCLUSIONS)
 def test_home_sync_protected_paths(tree, monkeypatch, relative):
     repo, home = tree
-    source = put(repo / "common-all/dotfiles" / relative)
+    source = put(repo / "common/all/dotfiles" / relative)
     destination = home / relative
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.symlink_to(source)
@@ -203,7 +202,7 @@ def test_home_exclusions_come_only_from_declaration_and_control_paths(tree):
     selection["exclusions"] = []
     declaration.write_text(json.dumps(selection))
     sources = {
-        home / relative: put(repo / "common-all/dotfiles" / relative)
+        home / relative: put(repo / "common/all/dotfiles" / relative)
         for relative in (".bashrc", ".config/mimeapps.list", "nixos-clean.sh")
     }
     proposal = plan(tree)
@@ -224,66 +223,16 @@ def test_home_exclusions_come_only_from_declaration_and_control_paths(tree):
     assert snapshot(home) == {}
 
 
-@pytest.mark.parametrize(
-    "relative", (".ssh/authorized_keys", ".local/state/makima/auth/account.json")
-)
-def test_declared_credentials_follow_shared_ownership_rules(tree, relative):
+def test_work_account_follows_winning_skill_marker(tree):
     repo, home = tree
-    source = put(repo / "common-all/dotfiles" / relative, "synthetic-repository-credential")
-    destination = home / relative
-    first = plan(tree)
-    assert dict(first.symlinks)[destination] == source
-    assert next(op.action for op in first.operations if op.destination == destination) == "create"
-    result = sync_engine.apply_sync(first, confirmed=True)
-    assert result.complete and not result.warnings
-    assert destination.readlink() == source
-    assert read_manifest(first.state_path)[str(destination)] == str(source)
-    assert (
-        next(op.action for op in plan(tree).operations if op.destination == destination) == "keep"
-    )
-
-    replacement = put(repo / "frame/dotfiles" / relative, "synthetic-frame-override")
-    update = plan(tree)
-    assert next(op.action for op in update.operations if op.destination == destination) == "replace"
-    sync_engine.apply_sync(update, confirmed=True)
-    assert destination.readlink() == replacement
-
-    modified = put(home / "user-credential", "synthetic-user-credential")
-    destination.unlink()
-    destination.symlink_to(modified)
-    conflict = plan(tree)
-    assert next(op.action for op in conflict.operations if op.destination == destination) == "skip"
-    sync_engine.apply_sync(conflict, confirmed=True)
-    assert destination.readlink() == modified
-    assert str(destination) not in read_manifest(first.state_path)
-
-
-@pytest.mark.parametrize(
-    "relative", (".ssh/authorized_keys", ".local/state/makima/auth/account.json")
-)
-def test_declared_credentials_preserve_existing_unowned_files(tree, relative):
-    repo, home = tree
-    put(repo / "common-all/dotfiles" / relative, "synthetic-repository-credential")
-    destination = put(home / relative, "synthetic-existing-credential")
+    base = put(repo / "common/dev/dotfiles/.agents/skills/skill/SKILL.md").parent
+    put(base / ".work-compatible")
+    override = put(repo / "frame/dotfiles/.agents/skills/skill/SKILL.md").parent
     proposal = plan(tree)
-    operation = next(op for op in proposal.operations if op.destination == destination)
-    assert operation.action == "skip" and operation.conflict
-    sync_engine.apply_sync(proposal, confirmed=True)
-    assert not destination.is_symlink()
-    assert destination.read_text() == "synthetic-existing-credential"
-
-
-def test_ancestor_exclusion_covers_descendants_in_selection_and_stale(tree):
-    repo, home = tree
-    source = put(repo / "common-desktop/dotfiles/.excluded/child")
-    assert (home / ".excluded/child", source) not in plan(tree).symlinks
-    destination = home / ".excluded/child"
-    destination.parent.mkdir(parents=True)
-    destination.symlink_to(source)
-    write_state(tree, {destination: source})
-    source.unlink()
-    sync_engine.apply_sync(plan(tree), confirmed=True)
-    assert destination.is_symlink()
+    assert dict(proposal.symlinks)[home / ".agents/skills/skill"] == override
+    assert home / ".claude-work/skills/skill" not in dict(proposal.symlinks)
+    put(override / ".work-compatible")
+    assert dict(plan(tree).symlinks)[home / ".claude-work/skills/skill"] == override
 
 
 def test_home_sync_state_isolation(tree):
@@ -303,65 +252,18 @@ def test_home_sync_state_isolation(tree):
     assert full["repo"] == str(repo)
     assert read_manifest(state_path) == full["symlinks"]
     assert (repo / ".sync-state.json").read_bytes() == legacy
-    custom = home / "custom/state.json"
-    custom_plan = plan(tree, state_path=custom)
-    assert custom_plan.state_path == custom
-    sync_engine.apply_sync(custom_plan, confirmed=True)
-    assert custom.exists()
 
 
-def test_home_sync_rejects_outside_and_symlink_escape(tree, tmp_path):
-    repo, home = tree
-    source = put(repo / "common-all/dotfiles/.config/tool")
-    outside = tmp_path / "outside"
-    outside.mkdir()
-    escaped = put(outside / "keep", "keep")
-    (home / ".config").symlink_to(outside, target_is_directory=True)
-    state = write_state(
-        tree,
-        {
-            "/etc/nixos/configuration.nix": source,
-            "relative": source,
-            str(home) + "/x/../unsafe": source,
-            str(home) + "/.config/keep": source,
-            str(home / "bad-source"): "/etc/passwd",
-        },
-    )
-    proposal = plan(tree)
-    assert len(proposal.warnings) == 5
-    assert any(op.protection == "unsafe parent" for op in proposal.operations)
-    sync_engine.apply_sync(proposal, confirmed=True)
-    assert escaped.read_text() == "keep"
-    assert not (outside / "tool").exists()
-    assert read_manifest(state) == {str(home / ".claude/skills"): str(home / ".agents/skills")}
-
-
-@pytest.mark.parametrize("kind", ["state-parent", "state-file", "lock-file"])
-def test_control_symlink_escape_rejected(tree, tmp_path, kind):
-    repo, home = tree
-    outside = put(tmp_path / "outside", "{}")
-    state = home / ".local/state/nixos-configuration/sync-home.json"
-    state.parent.mkdir(parents=True)
-    if kind == "state-parent":
-        state.parent.rmdir()
-        state.parent.symlink_to(tmp_path)
-    else:
-        path = state if kind == "state-file" else state.with_name(state.name + ".lock")
-        path.symlink_to(outside)
-    with pytest.raises(ValueError):
-        plan(tree)
-    assert outside.read_text() == "{}"
-
-
-def test_state_outside_home_rejected(tree, tmp_path):
-    for path in (tmp_path / "state.json", Path("state.json"), tree[1] / ".." / "state.json"):
-        with pytest.raises(ValueError):
-            plan(tree, state_path=path)
+def test_control_paths_cannot_occupy_protected_destinations(tree):
+    for path in (".excluded", ".excluded/state.json", ".excluded/deep/sync.json"):
+        with pytest.raises(ValueError, match="protected destinations"):
+            plan_with_state(tree, tree[1] / path)
+    assert snapshot(tree[1]) == {}
 
 
 def test_home_dry_run_no_mutation(tree, monkeypatch, capsys):
     repo, home = tree
-    put(repo / "common-all/dotfiles/.config/tool")
+    put(repo / "common/all/dotfiles/.config/tool")
     put(home / ".config/tool", "conflict")
     before = snapshot(home)
     # The helper's confirmation sentinel fails the test if a dry-run prompts.
@@ -379,198 +281,6 @@ def test_home_dry_run_existing_state_is_read_only(tree, monkeypatch):
     before = snapshot(home)
     main_home(tree, monkeypatch, "--dry-run")
     assert snapshot(home) == before
-
-
-def test_confirmation_required_and_decline_writes_nothing(tree, monkeypatch):
-    with pytest.raises(ValueError, match="confirmation"):
-        sync_engine.apply_sync(plan(tree))
-    main_home(tree, monkeypatch, confirm=False)
-    assert snapshot(tree[1]) == {}
-
-
-def test_home_resync_owned_stale_only(tree):
-    repo, home = tree
-    source = put(repo / "old-source")
-    old, changed, real = home / "old", home / "changed", home / "real"
-    for destination in (old, changed, real):
-        destination.symlink_to(source)
-    write_state(tree, dict.fromkeys((old, changed, real), source))
-    changed.unlink()
-    changed.symlink_to(repo / "different")
-    real.unlink()
-    real.write_text("user data")
-    proposal = plan(tree)
-    sync_engine.apply_sync(proposal, confirmed=True)
-    assert not old.is_symlink()
-    assert changed.readlink() == repo / "different"
-    assert real.read_text() == "user data"
-    assert str(changed) not in read_manifest(proposal.state_path)
-    assert str(real) not in read_manifest(proposal.state_path)
-
-
-@pytest.mark.parametrize("owned", [False, True])
-def test_home_selected_modified_or_unowned_symlink_survives(tree, owned):
-    repo, home = tree
-    desired = put(repo / "common-all/dotfiles/tool")
-    old = put(repo / "old")
-    destination = home / "tool"
-    destination.symlink_to(old)
-    if owned:
-        write_state(tree, {destination: desired})
-    proposal = plan(tree)
-    assert next(op for op in proposal.operations if op.destination == destination).conflict
-    sync_engine.apply_sync(proposal, confirmed=True)
-    assert destination.readlink() == old
-    assert str(destination) not in read_manifest(proposal.state_path)
-
-
-def test_owned_source_change_and_desired_noop(tree):
-    repo, home = tree
-    old = put(repo / "old")
-    desired = put(repo / "common-all/dotfiles/tool")
-    destination = home / "tool"
-    destination.symlink_to(old)
-    write_state(tree, {destination: old})
-    proposal = plan(tree)
-    assert (
-        next(op for op in proposal.operations if op.destination == destination).action == "replace"
-    )
-    sync_engine.apply_sync(proposal, confirmed=True)
-    assert destination.readlink() == desired
-    again = plan(tree)
-    assert next(op for op in again.operations if op.destination == destination).action == "keep"
-    sync_engine.apply_sync(again, confirmed=True)
-    assert read_manifest(again.state_path)[str(destination)] == str(desired)
-
-
-def test_selected_dangling_owned_link_is_conflict(tree):
-    repo, home = tree
-    put(repo / "common-all/dotfiles/tool")
-    old = repo / "missing"
-    (home / "tool").symlink_to(old)
-    write_state(tree, {home / "tool": old})
-    proposal = plan(tree)
-    assert next(op for op in proposal.operations if op.destination == home / "tool").conflict
-    sync_engine.apply_sync(proposal, confirmed=True)
-    assert (home / "tool").readlink() == old
-
-
-def test_home_failure_second_link_records_progress_and_retains_unvisited(tree, monkeypatch):
-    repo, home = tree
-    # Paths sort after the personal wiring, and the injected failure selects tool links only.
-    for name in ("a", "b", "c"):
-        put(repo / "common-all/dotfiles" / name)
-    old = put(repo / "old-c")
-    (home / "c").symlink_to(old)
-    write_state(tree, {home / "c": old})
-    proposal = plan(tree)
-    original = sync_engine.os.symlink
-
-    def fail_second(source, destination, **kwargs):
-        if destination == "b":
-            raise OSError("injected second link failure")
-        return original(source, destination, **kwargs)
-
-    with monkeypatch.context() as patch:
-        patch.setattr(sync_engine.os, "symlink", fail_second)
-        with pytest.raises(OSError, match="second link"):
-            sync_engine.apply_sync(proposal, confirmed=True)
-    manifest = read_manifest(proposal.state_path)
-    assert manifest[str(home / "a")] == str(repo / "common-all/dotfiles/a")
-    assert manifest[str(home / "c")] == str(old)
-    assert str(home / "b") not in manifest
-    sync_engine.apply_sync(plan(tree), confirmed=True)
-    assert (home / "b").is_symlink()
-    assert (home / "c").readlink() == repo / "common-all/dotfiles/c"
-
-
-def test_changed_object_and_parent_after_plan_preserved(tree, tmp_path):
-    repo, home = tree
-    put(repo / "common-all/dotfiles/.config/tool")
-    proposal = plan(tree)
-    outside = tmp_path / "outside"
-    outside.mkdir()
-    (home / ".config").symlink_to(outside)
-    sync_engine.apply_sync(proposal, confirmed=True)
-    assert snapshot(outside) == {}
-    (home / ".config").unlink()
-    proposal = plan(tree)
-    put(home / ".config/tool", "user data")
-    result = sync_engine.apply_sync(proposal, confirmed=True)
-    assert (home / ".config/tool").read_text() == "user data"
-    assert result.warnings
-
-
-def test_empty_selected_set_still_removes_stale_and_saves_state(tree):
-    repo, home = tree
-    selection = repo / "frame/sync.json"
-    data = json.loads(selection.read_text())
-    data["layers"] = []
-    data["exclusions"] += [".claude/skills"]
-    selection.write_text(json.dumps(data))
-    source = put(repo / "old")
-    (home / "old").symlink_to(source)
-    write_state(tree, {home / "old": source})
-    proposal = plan(tree)
-    assert proposal.symlinks == []
-    sync_engine.apply_sync(proposal, confirmed=True)
-    assert not (home / "old").exists()
-    assert read_manifest(proposal.state_path) == {}
-
-
-def test_first_sync_removes_old_cc_leaves_without_touching_agents_tree(tree):
-    repo, home = tree
-    source = put(repo / "common-dev/dotfiles/.agents/skills/example/SKILL.md").parent
-    old_source = put(repo / "old-skills/example/SKILL.md").parent
-    old = home / ".claude/skills/example"
-    old.parent.mkdir(parents=True)
-    old.symlink_to(old_source)
-    write_state(tree, {old: old_source})
-    proposal = plan(tree)
-    assert proposal.operations[0].action == "remove"
-    sync_engine.apply_sync(proposal, confirmed=True)
-    assert (home / ".claude/skills").readlink() == home / ".agents/skills"
-    assert (home / ".agents/skills/example").readlink() == source
-    assert (source / "SKILL.md").read_text() == "fixture"
-    # A poisonous old leaf beneath the new wiring cannot resolve into the repository.
-    state = read_manifest(proposal.state_path)
-    state[str(old / "SKILL.md")] = str(source / "SKILL.md")
-    write_state(tree, state)
-    sync_engine.apply_sync(plan(tree), confirmed=True)
-    assert (source / "SKILL.md").exists()
-    assert (home / ".agents/skills/example").is_symlink()
-
-
-def test_work_account_follows_winning_skill_marker(tree):
-    repo, home = tree
-    base = put(repo / "common-dev/dotfiles/.agents/skills/skill/SKILL.md").parent
-    put(base / ".work-compatible")
-    override = put(repo / "frame/dotfiles/.agents/skills/skill/SKILL.md").parent
-    proposal = plan(tree)
-    assert dict(proposal.symlinks)[home / ".agents/skills/skill"] == override
-    assert home / ".claude-work/skills/skill" not in dict(proposal.symlinks)
-    put(override / ".work-compatible")
-    assert dict(plan(tree).symlinks)[home / ".claude-work/skills/skill"] == override
-
-
-def test_control_paths_cannot_occupy_protected_destinations(tree):
-    for path in (".excluded", ".excluded/state.json", ".excluded/deep/sync.json"):
-        with pytest.raises(ValueError, match="protected destinations"):
-            plan(tree, state_path=tree[1] / path)
-    assert snapshot(tree[1]) == {}
-
-
-def test_explicit_home_layer_order_wins_before_machine(tree):
-    repo, home = tree
-    first = put(repo / "common-dev/dotfiles/tool", "first")
-    last = put(repo / "common-all/dotfiles/tool", "last")
-    selection = repo / "frame/sync.json"
-    data = json.loads(selection.read_text())
-    data["layers"] = ["common-dev", "common-all"]
-    selection.write_text(json.dumps(data))
-    proposal = plan(tree)
-    assert dict(proposal.symlinks)[home / "tool"] == last
-    assert proposal.overrides == ((home / "tool", first, last),)
 
 
 def test_full_main_invalid_home_selection_writes_nothing(tree, monkeypatch):

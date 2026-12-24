@@ -1,15 +1,16 @@
 { config, pkgs, ... }:
 
 {
-  imports =
-    [
-      ../common-all/configuration.nix
-      ../common-desktop/configuration.nix
-    ];
+  imports = [
+    ../common/all/configuration.nix
+    ../common/desktop/configuration.nix
+  ];
 
   system.stateVersion = "24.11";
 
   networking.hostName = "jinroh";
+
+  system.autoUpgrade.enable = true;
 
   services.desktopManager.plasma6.enable = true;
 

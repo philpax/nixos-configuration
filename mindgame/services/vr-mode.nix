@@ -37,25 +37,34 @@ let
     # Defaults live in vr-mode.py; these are the authoritative values.
     BEYOND_IPD_MM = 68.3;
 
-    FAN_IDLE = 40;   # Beyond not in use, but still powered
+    FAN_IDLE = 40; # Beyond not in use, but still powered
     FAN_ACTIVE = 70; # on a face
   };
 
-  unwrapped = pkgs.writers.writePython3Bin "vr-mode-unwrapped"
-    { flakeIgnore = [ "E501" ]; } (builtins.readFile ./vr-mode.py);
+  unwrapped = pkgs.writers.writePython3Bin "vr-mode-unwrapped" { flakeIgnore = [ "E501" ]; } (
+    builtins.readFile ./vr-mode.py
+  );
 
-  vr-mode = pkgs.runCommand "vr-mode"
-    { nativeBuildInputs = [ pkgs.makeWrapper ]; } ''
-      makeWrapper ${unwrapped}/bin/vr-mode-unwrapped $out/bin/vr-mode \
-        --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.systemd pkgs.pulseaudio ]} \
-        ${pkgs.lib.concatStringsSep " \\\n    "
-          (pkgs.lib.mapAttrsToList (k: v: ''--set VR_MODE_${k} "${toString v}"'') wrapperEnv)}
-    '';
+  vr-mode = pkgs.runCommand "vr-mode" { nativeBuildInputs = [ pkgs.makeWrapper ]; } ''
+    makeWrapper ${unwrapped}/bin/vr-mode-unwrapped $out/bin/vr-mode \
+      --prefix PATH : ${
+        pkgs.lib.makeBinPath [
+          pkgs.systemd
+          pkgs.pulseaudio
+        ]
+      } \
+      ${pkgs.lib.concatStringsSep " \\\n    " (
+        pkgs.lib.mapAttrsToList (k: v: ''--set VR_MODE_${k} "${toString v}"'') wrapperEnv
+      )}
+  '';
 
 in
 {
   # lovr is also exposed directly so the overlay can be run/tweaked by hand.
-  environment.systemPackages = [ vr-mode pkgs.lovr ];
+  environment.systemPackages = [
+    vr-mode
+    pkgs.lovr
+  ];
 
   # Without this a wired headset spends the whole session lit and warm: nothing
   # ever activates it, so nothing ever tears it down. Costs a few seconds and a

@@ -1,0 +1,1 @@
+../common/steamos/rebuild.sh

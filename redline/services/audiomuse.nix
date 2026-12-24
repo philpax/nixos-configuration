@@ -10,7 +10,12 @@
 #
 # The flask app and the workers get a GPU each via CDI, workers alternating
 # across both cards for CLAP embeddings and clustering.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   folders = import ../folders.nix;
@@ -18,9 +23,6 @@ let
   aiRuntimeUnit = "user@${toString config.users.users.ai.uid}.service";
 
   image = "ghcr.io/neptunehub/audiomuse-ai:3.1.1-nvidia";
-  # Host port; the container listens on 8000, but that's taken on the host by
-  # the ad-hoc `python -m http.server` allowance in configuration.nix.
-  port = 8800;
 
   pgEnv = {
     POSTGRES_USER = "audiomuse";
@@ -43,7 +45,7 @@ let
     # (music_servers needs the web UI or a postgres wipe instead.)
     # host.containers.internal resolves via the --add-host mapping below.
     MEDIASERVER_TYPE = "navidrome";
-    NAVIDROME_URL = "http://host.containers.internal:4533";
+    NAVIDROME_URL = "http://host.containers.internal:${toString config.services.navidrome.settings.Port}";
     NAVIDROME_USER = "audiomuse";
     NAVIDROME_PASSWORD = secrets.navidromePassword;
     # All three must be set to disable AudioMuse's unauthenticated "legacy
@@ -75,7 +77,7 @@ let
     # Slot 2: the whisper-lyrics GPU transcription sidecar (see
     # services/whisper-lyrics.nix). The long timeout absorbs queueing when
     # several workers hit it at once.
-    LYRICS_API_2_URL_TEMPLATE = "http://host.containers.internal:8801/lyrics";
+    LYRICS_API_2_URL_TEMPLATE = "http://host.containers.internal:${toString config.redline.whisperLyrics.port}/lyrics";
     LYRICS_API_2_ARTIST_PARAM = "artist";
     LYRICS_API_2_TITLE_PARAM = "title";
     LYRICS_API_2_LYRICS_FIELD = "lyrics";
@@ -91,33 +93,41 @@ let
     "--userns=keep-id"
   ];
 
-  workerCount = config.redline.audiomuse.workerCount;
-  # One container (and unit) per worker. A pooled 2-container design (N rq
+  # Each worker container runs one RQ worker pair (fixed by the image's
+  # supervisord), so parallelism = container count; upstream scales the same
+  # way via Helm replicas. A pooled 2-container design (N rq
   # workers sharing a container via a custom launcher) was tried on
   # 2026-08-05 and abandoned: CUDA-EP work-horses segfault en masse when
   # multiple workers share a container's namespaces, at densities that are
   # rock-solid as separate containers — even with private TEMP_DIR/
   # PLUGINS_DIR per process and 8g /dev/shm. Root cause never isolated.
+  #
+  # 4 CUDA-EP processes per GPU is the only density that has never
+  # crashed: 6+/GPU segfaults in onnxruntime CUDA session creation
+  # (2026-08-05, likely concurrent cudnn EXHAUSTIVE autotune — hardcoded
+  # upstream). Raise at your peril.
+  workerCount = 8;
   workerIds = lib.range 1 workerCount;
   workerName = i: "audiomuse-worker-${toString i}";
   workerGpu = i: lib.mod i 2;
 
-  containerNames = [ "audiomuse-postgres" "audiomuse-redis" "audiomuse" ]
-    ++ map workerName workerIds;
+  containerNames = [
+    "audiomuse-postgres"
+    "audiomuse-redis"
+    "audiomuse"
+  ]
+  ++ map workerName workerIds;
 in
 {
-  # Each worker container runs one RQ worker pair (fixed by the image's
-  # supervisord), so parallelism = container count; upstream scales the same
-  # way via Helm replicas. Exposed as an option so ssd0.nix can gate the
-  # generated units without hardcoding the count.
-  options.redline.audiomuse.workerCount = lib.mkOption {
-    type = lib.types.ints.positive;
-    # 4 CUDA-EP processes per GPU is the only density that has never
-    # crashed: 6+/GPU segfaults in onnxruntime CUDA session creation
-    # (2026-08-05, likely concurrent cudnn EXHAUSTIVE autotune — hardcoded
-    # upstream). Raise at your peril.
-    default = 8;
-    description = "Total AudioMuse-AI analysis worker processes, split across the two worker containers.";
+  options.redline.audiomuse.port = lib.mkOption {
+    type = lib.types.port;
+    default = 8800;
+    readOnly = true;
+    description = ''
+      Host port the AudioMuse-AI Flask container is published on. The container
+      itself listens on 8000, which is taken on the host by the ad-hoc
+      `python -m http.server` allowance in configuration.nix.
+    '';
   };
 
   config = {
@@ -128,72 +138,83 @@ in
         environment = pgEnv;
         volumes = [ "${folders.audiomuse}/postgres:/var/lib/postgresql/data:U" ];
         podman.user = "ai";
-        extraOptions = [ "--network=audiomuse" "--userns=keep-id" ];
+        extraOptions = [
+          "--network=audiomuse"
+          "--userns=keep-id"
+        ];
       };
 
       audiomuse-redis = {
         image = "docker.io/library/redis:7-alpine";
         volumes = [ "${folders.audiomuse}/redis:/data:U" ];
         podman.user = "ai";
-        extraOptions = [ "--network=audiomuse" "--userns=keep-id" ];
+        extraOptions = [
+          "--network=audiomuse"
+          "--userns=keep-id"
+        ];
       };
 
       audiomuse = {
         inherit image;
         podman.user = "ai";
-        environment = appEnv // { SERVICE_TYPE = "flask"; };
+        environment = appEnv // {
+          SERVICE_TYPE = "flask";
+        };
         # Published on all interfaces: the Navidrome plugin calls it via
         # 127.0.0.1 and the web UI is used from the LAN; AUDIOMUSE_* auth above
         # is what stands between it and the network. Rootless Podman publishes
         # this port directly, so it is explicitly allowed below in the host
         # firewall.
-        ports = [ "${toString port}:8000" ];
+        ports = [ "${toString config.redline.audiomuse.port}:8000" ];
         volumes = [
           "${folders.audiomuse}/temp-flask:/app/temp_audio:U"
           "${folders.audiomuse}/plugins-flask:/app/plugin/installed:U"
         ];
-        dependsOn = [ "audiomuse-postgres" "audiomuse-redis" ];
+        dependsOn = [
+          "audiomuse-postgres"
+          "audiomuse-redis"
+        ];
         extraOptions = appExtraOptions 0;
       };
-    } // lib.listToAttrs (map (i: lib.nameValuePair (workerName i) {
-      inherit image;
-      podman.user = "ai";
-      environment = appEnv // {
-        SERVICE_TYPE = "worker";
-        USE_GPU_CLUSTERING = "true";
-      };
-      volumes = [
-        "${folders.audiomuse}/temp-${workerName i}:/app/temp_audio:U"
-        "${folders.audiomuse}/plugins-${workerName i}:/app/plugin/installed:U"
-      ];
-      dependsOn = [ "audiomuse-postgres" "audiomuse-redis" ];
-      extraOptions = appExtraOptions (workerGpu i) ++ [ "--cpus=6" ];
-    }) workerIds);
+    }
+    // lib.listToAttrs (
+      map (
+        i:
+        lib.nameValuePair (workerName i) {
+          inherit image;
+          podman.user = "ai";
+          environment = appEnv // {
+            SERVICE_TYPE = "worker";
+            USE_GPU_CLUSTERING = "true";
+          };
+          volumes = [
+            "${folders.audiomuse}/temp-${workerName i}:/app/temp_audio:U"
+            "${folders.audiomuse}/plugins-${workerName i}:/app/plugin/installed:U"
+          ];
+          dependsOn = [
+            "audiomuse-postgres"
+            "audiomuse-redis"
+          ];
+          extraOptions = appExtraOptions (workerGpu i) ++ [ "--cpus=6" ];
+        }
+      ) workerIds
+    );
 
-    # The ssd0 dirs are gated so the kill switch's "nothing touches ssd0"
-    # invariant holds — unconditional rules would recreate them on the root fs
-    # under the unmounted mountpoint. The dump dir lives on the ZFS pool and is
-    # exempt from the switch.
-    systemd.tmpfiles.rules =
-      lib.optionals config.redline.ssd0.enable ([
-        "d ${folders.audiomuse} 0755 ai ai -"
-        "d ${folders.audiomuse}/postgres 0700 ai ai -"
-        "d ${folders.audiomuse}/redis 0755 ai ai -"
-        "d ${folders.audiomuse}/temp-flask 0755 ai ai -"
-        "d ${folders.audiomuse}/plugins-flask 0755 ai ai -"
-      ]
-      ++ lib.concatMap (i: [
-        "d ${folders.audiomuse}/temp-${workerName i} 0755 ai ai -"
-        "d ${folders.audiomuse}/plugins-${workerName i} 0755 ai ai -"
-      ]) workerIds)
-      ++ [ "d ${folders.backup}/audiomuse 0755 ai ai -" ];
+    # The dump dir lives on the ZFS pool, so it does not wait for ssd0 like the rest below.
+    systemd.tmpfiles.rules = [ "d ${folders.backup}/audiomuse 0755 ai ai -" ];
 
     systemd.services = {
       # oci-containers does not manage Podman networks; create ours once.
       podman-network-audiomuse = {
         description = "Podman network for AudioMuse-AI";
-        after = [ "network-online.target" aiRuntimeUnit ];
-        wants = [ "network-online.target" aiRuntimeUnit ];
+        after = [
+          "network-online.target"
+          aiRuntimeUnit
+        ];
+        wants = [
+          "network-online.target"
+          aiRuntimeUnit
+        ];
         requires = [ aiRuntimeUnit ];
         wantedBy = [ "multi-user.target" ];
         before = map (n: "podman-${n}.service") containerNames;
@@ -205,7 +226,11 @@ in
           Group = "ai";
           Environment = [ "HOME=/home/ai" ];
         };
-        path = [ pkgs.podman pkgs.coreutils "/run/wrappers" ];
+        path = [
+          pkgs.podman
+          pkgs.coreutils
+          "/run/wrappers"
+        ];
         script = ''
           export XDG_RUNTIME_DIR="/run/user/$(${pkgs.coreutils}/bin/id -u)"
           podman network exists audiomuse || podman network create audiomuse
@@ -217,15 +242,26 @@ in
       # history/pruning comes for free). Restoring beats re-crunching ~20k tracks.
       audiomuse-pgdump = {
         description = "Dump AudioMuse-AI postgres database for backup";
-        after = [ "podman-audiomuse-postgres.service" aiRuntimeUnit ];
-        requires = [ "podman-audiomuse-postgres.service" aiRuntimeUnit ];
+        after = [
+          "podman-audiomuse-postgres.service"
+          aiRuntimeUnit
+        ];
+        requires = [
+          "podman-audiomuse-postgres.service"
+          aiRuntimeUnit
+        ];
         serviceConfig = {
           Type = "oneshot";
           User = "ai";
           Group = "ai";
           Environment = [ "HOME=/home/ai" ];
         };
-        path = [ pkgs.podman pkgs.gzip pkgs.coreutils "/run/wrappers" ];
+        path = [
+          pkgs.podman
+          pkgs.gzip
+          pkgs.coreutils
+          "/run/wrappers"
+        ];
         script = ''
           set -euo pipefail
           export XDG_RUNTIME_DIR="/run/user/$(${pkgs.coreutils}/bin/id -u)"
@@ -243,7 +279,10 @@ in
       # accepts connections; without RestartSec the default 100ms restart cadence
       # can trip the start-rate limiter and wedge the unit in `failed`).
       podman-audiomuse = {
-        after = [ "navidrome-audiomuse-user.service" aiRuntimeUnit ];
+        after = [
+          "navidrome-audiomuse-user.service"
+          aiRuntimeUnit
+        ];
         wants = [ aiRuntimeUnit ];
         requires = [ aiRuntimeUnit ];
         path = [ "/run/wrappers" ];
@@ -263,15 +302,25 @@ in
         path = [ "/run/wrappers" ];
         serviceConfig.RestartSec = 15;
       };
-    } // lib.listToAttrs (map (i: lib.nameValuePair "podman-${workerName i}" {
-      # Ordering only: the user oneshot for first-boot auth, and flask for
-      # boot-time schema migrations (racing them deadlocked postgres once).
-      after = [ "navidrome-audiomuse-user.service" "podman-audiomuse.service" aiRuntimeUnit ];
-      wants = [ aiRuntimeUnit ];
-      requires = [ aiRuntimeUnit ];
-      path = [ "/run/wrappers" ];
-      serviceConfig.RestartSec = 15;
-    }) workerIds);
+    }
+    // lib.listToAttrs (
+      map (
+        i:
+        lib.nameValuePair "podman-${workerName i}" {
+          # Ordering only: the user oneshot for first-boot auth, and flask for
+          # boot-time schema migrations (racing them deadlocked postgres once).
+          after = [
+            "navidrome-audiomuse-user.service"
+            "podman-audiomuse.service"
+            aiRuntimeUnit
+          ];
+          wants = [ aiRuntimeUnit ];
+          requires = [ aiRuntimeUnit ];
+          path = [ "/run/wrappers" ];
+          serviceConfig.RestartSec = 15;
+        }
+      ) workerIds
+    );
 
     systemd.timers.audiomuse-pgdump = {
       description = "Nightly AudioMuse-AI database dump";
@@ -287,6 +336,32 @@ in
     };
 
     # Rootless Podman publishes this port without Docker's firewall DNAT path.
-    networking.firewall.allowedTCPPorts = [ port ];
+    networking.firewall.allowedTCPPorts = [ config.redline.audiomuse.port ];
+
+    # Every AudioMuse container and unit reads or writes ${folders.audiomuse}
+    # on ssd0. The pgdump lands on the ZFS pool, but it needs the postgres
+    # container, so it goes down with the drive too.
+    redline.ssd0 = {
+      services = [
+        "podman-network-audiomuse"
+        "podman-audiomuse"
+        "podman-audiomuse-postgres"
+        "podman-audiomuse-redis"
+        "audiomuse-pgdump"
+      ]
+      ++ map (i: "podman-${workerName i}") workerIds;
+      timers = [ "audiomuse-pgdump" ];
+      tmpfiles = [
+        "d ${folders.audiomuse} 0755 ai ai -"
+        "d ${folders.audiomuse}/postgres 0700 ai ai -"
+        "d ${folders.audiomuse}/redis 0755 ai ai -"
+        "d ${folders.audiomuse}/temp-flask 0755 ai ai -"
+        "d ${folders.audiomuse}/plugins-flask 0755 ai ai -"
+      ]
+      ++ lib.concatMap (i: [
+        "d ${folders.audiomuse}/temp-${workerName i} 0755 ai ai -"
+        "d ${folders.audiomuse}/plugins-${workerName i} 0755 ai ai -"
+      ]) workerIds;
+    };
   };
 }
