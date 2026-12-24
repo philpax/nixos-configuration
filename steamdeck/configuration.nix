@@ -41,6 +41,13 @@ in
     "systemd/user/steam-launcher.service.d/path.conf".text = hostPathFirst;
   };
 
+  # SteamOS's own link, which NetworkManager can replace with a file that lacks Tailscale's search
+  # domain. Nix's glibc cannot load SteamOS's resolve NSS module, so it needs that domain to look up
+  # machines by their short names.
+  systemd.tmpfiles.rules = [
+    "L+ /etc/resolv.conf - - - - ../run/systemd/resolve/stub-resolv.conf"
+  ];
+
   # The store shares /home with the games, and an upgrade can briefly need a second copy of the
   # system: upgrade only on mains power with room to spare.
   systemd.services.${upgrade} = {
