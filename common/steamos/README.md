@@ -39,6 +39,7 @@ SteamOS does not depend on Nix to boot. The login shell remains `/bin/bash`, so 
 - Interactive shells use fish without changing SteamOS's login shell. `ssh -t <user>@<machine> bash --noprofile` bypasses the fish handoff.
 - The layer supplies user-unit and session-environment support that system-manager lacks. SteamOS retains ownership of accounts, the host compositor, and firewall rules. The `Unit userborn.service not found` activation message is harmless.
 - Nix applications use nixpkgs Mesa through `/run/opengl-driver`; SteamOS's Mesa libraries are not compatible with them. On Frame, Vulkan may log a failed attempt to load the host driver before using Turnip.
+- Nix applications with a desktop entry can be added to Steam. A script starts each one with Nix's `libGL` on the library path when Steam's overlay is present; see `programs/steam-overlay.nix`.
 
 ## Removal
 

@@ -3,6 +3,7 @@
 # Options are declared only as far as the layers need them; anything else fails evaluation rather
 # than being silently ignored.
 {
+  _class,
   config,
   lib,
   pkgs,
@@ -108,7 +109,10 @@ let
   '';
 in
 {
-  imports = [ (nixosModulesPath + "/services/networking/syncthing.nix") ];
+  imports = [
+    (nixosModulesPath + "/services/networking/syncthing.nix")
+  ]
+  ++ import ../../lib/modules.nix _class ./.;
 
   options = {
     philpax.steamos.machine = mkOption {
