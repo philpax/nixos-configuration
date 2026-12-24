@@ -10,6 +10,7 @@
   environment.systemPackages = builtins.filter (lib.meta.availableOn pkgs.stdenv.hostPlatform) (
     with pkgs;
     [
+      jellyfin-desktop
       goldendict-ng
       anki-bin
       gthumb
