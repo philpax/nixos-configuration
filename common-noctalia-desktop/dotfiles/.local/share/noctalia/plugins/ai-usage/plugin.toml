@@ -1,0 +1,85 @@
+id    = "philpax/ai-usage"
+name  = "AI Usage"
+version = "1.0.0"
+plugin_api = 24
+author = "philpax"
+dependencies = ["curl", "jq"]
+description = "Claude 5h/weekly and OpenAI usage meters backed by shell scripts."
+
+[[widget]]
+id = "claude-session"
+entry = "usage.luau"
+  [[widget.setting]]
+  key = "script"
+  type = "string"
+  label_key = "settings.script.label"
+  default = "~/.config/noctalia/scripts/cc-usage.sh"
+  [[widget.setting]]
+  key = "field"
+  type = "string"
+  label_key = "settings.field.label"
+  default = "five_hour"
+  [[widget.setting]]
+  key = "prefix"
+  type = "string"
+  label_key = "settings.prefix.label"
+  default = "cc 5h"
+  [[widget.setting]]
+  key = "interval_s"
+  type = "int"
+  label_key = "settings.interval_s.label"
+  default = 300
+  min = 30
+  max = 3600
+
+[[widget]]
+id = "claude-weekly"
+entry = "usage.luau"
+  [[widget.setting]]
+  key = "script"
+  type = "string"
+  label_key = "settings.script.label"
+  default = "~/.config/noctalia/scripts/cc-usage.sh"
+  [[widget.setting]]
+  key = "field"
+  type = "string"
+  label_key = "settings.field.label"
+  default = "seven_day"
+  [[widget.setting]]
+  key = "prefix"
+  type = "string"
+  label_key = "settings.prefix.label"
+  default = "cc wk"
+  [[widget.setting]]
+  key = "interval_s"
+  type = "int"
+  label_key = "settings.interval_s.label"
+  default = 300
+  min = 30
+  max = 3600
+
+[[widget]]
+id = "openai-usage"
+entry = "usage.luau"
+  [[widget.setting]]
+  key = "script"
+  type = "string"
+  label_key = "settings.script.label"
+  default = "~/.config/noctalia/scripts/openai-usage.sh"
+  [[widget.setting]]
+  key = "field"
+  type = "string"
+  label_key = "settings.field.label"
+  default = ""
+  [[widget.setting]]
+  key = "prefix"
+  type = "string"
+  label_key = "settings.prefix.label"
+  default = "oai wk"
+  [[widget.setting]]
+  key = "interval_s"
+  type = "int"
+  label_key = "settings.interval_s.label"
+  default = 300
+  min = 30
+  max = 3600
