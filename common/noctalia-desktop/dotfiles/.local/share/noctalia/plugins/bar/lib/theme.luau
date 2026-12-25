@@ -2,9 +2,10 @@
 local theme = {
   height = 24,
   border = 3,
+  font = "CozetteUI",
   fontSize = 13,
-  -- Cozette is monospaced, so a sample string's width is its length times this.
-  charWidth = 7,
+  -- It is monospaced, so a sample string's width is its length times this.
+  charWidth = 6,
   padding = 8,
   fg = "#ffffff",
   background = "#2b303b80",
@@ -43,7 +44,7 @@ end
 function theme.label(text: string, color: string?, size: number?)
   return ui.label({
     text = text,
-    fontFamily = "Cozette",
+    fontFamily = theme.font,
     fontSize = size or theme.fontSize,
     color = color or theme.fg,
     maxLines = 1,

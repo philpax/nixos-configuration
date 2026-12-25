@@ -9,7 +9,7 @@ local function render(title: string)
   barWidget.render(ui.row({ height = theme.height, paddingH = theme.padding, align = "center" }, {
     ui.label({
       text = title,
-      fontFamily = "Cozette",
+      fontFamily = theme.font,
       fontSize = theme.fontSize,
       color = theme.fg,
       maxLines = 1,
