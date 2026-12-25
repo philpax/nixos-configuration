@@ -1,5 +1,5 @@
 # Noctalia. The bar matches the niri desktop's (common/dev-desktop); everything else keeps Noctalia's
-# own look and the theme picked in its settings, made denser. Check with
+# own look, made denser. Check with
 # `noctalia config validate <file>`; it does not know the plugin's widgets, so it warns about them.
 
 [accessibility]
@@ -25,6 +25,7 @@ session_placement = "floating"
 
 [theme]
 mode = "dark"
+builtin = "Ayu"
 
 # ==============================================================================
 # Bar
@@ -179,6 +180,8 @@ enabled = true
 [lockscreen]
 enabled = true
 lock_before_suspend = true
+transition = [ "fade" ] # the default picks at random from a dozen effects
+transition_duration = 250
 
 [nightlight]
 enabled = true
