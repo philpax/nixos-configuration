@@ -1,56 +1,75 @@
-# Noctalia shell configuration (paprika).
-#
-# Parity with the quickshell bar: same lane order and density, palette-driven
-# colors replacing the per-pill HSV scheme (the rainbow pills do not carry
-# over). Idle timings match the old swayidle setup. Check with
-# `noctalia config validate <file>`.
+# Noctalia. The bar matches the niri desktop's (common/dev-desktop); everything else keeps Noctalia's
+# own look and the theme picked in its settings, made denser. Check with
+# `noctalia config validate <file>`; it does not know the plugin's widgets, so it warns about them.
+
+[accessibility]
+# Tighter panels, notifications, and lock screen, with captions still large enough for Cozette's
+# bitmap size.
+ui_scale = 0.85
+font_scale = 1.1
+
+[shell]
+font_family = "Cozette"
+polkit_agent = false # polkit-gnome runs instead
+
+[shell.launcher]
+layout = "simple"
+categories = false
+compact = true
+
+# Attached panels take the bar's opacity, which is zero here.
+[shell.panel]
+control_center_placement = "floating"
+wallpaper_placement = "floating"
+session_placement = "floating"
 
 [theme]
 mode = "dark"
-source = "builtin"
-builtin = "Noctalia"   # palette choice pending; the lock tint below keeps Tokyo Night
 
+# ==============================================================================
+# Bar
+# ==============================================================================
+# The plugin in ~/.local/share/noctalia/plugins/bar draws the workspaces, title, and pills.
+# Only the tray is Noctalia's own.
 [bar]
 order = [ "default" ]
 
 [bar.default]
 position = "top"
-thickness = 27             # 24px content + 3px border; no bottom-only border exists
-font_family = "Cozette"
-scale = 1.0
-font_scale = 1.0           # no absolute px knob; tune here for the old 13px text
-font_weight = 500
-background_opacity = 0.5   # the old bar background was 50%-alpha dark
-border = "#646e7d"         # old bar border color (alpha approximated away)
-border_width = 3.0         # full inside outline on all edges
+layer = "top"
+thickness = 24
+margin_opposite_edge = 3 # the line under the bar
+background_opacity = 0.0 # the plugin draws the background and the line
+compositor_blur = false
+shadow = false
+border_width = 0.0
 radius = 0
 radius_top_left = 0
 radius_top_right = 0
 radius_bottom_left = 0
 radius_bottom_right = 0
+concave_edge_corners = false
 margin_ends = 0
-padding = 2
-widget_spacing = 0         # the old pills touched
+padding = 0
+widget_spacing = 0
 capsule = false
-reserve_space = true
-layer = "top"
+capsule_thickness = 1.0
+hover_highlight = false
+font_family = "Cozette"
 
-# Left lane: workspaces + focused window (niri bar parity).
-start = [ "workspaces", "active_window" ]
-
-# Right lane, in the old pill order. gpu/vram dropped: this panel is
-# Intel-only and gpu_vram is unavailable on integrated GPUs.
+start = [ "workspaces", "title" ]
+center = []
 end = [
-  "caffeine",
+  "idle",
   "tailscale",
   "volume",
   "network",
-  "power_profile",
+  "power",
   "claude-session",
   "claude-weekly",
-  "openai-usage",
+  "openai",
   "cpu",
-  "mem",
+  "memory",
   "disk",
   "brightness",
   "battery",
@@ -59,144 +78,125 @@ end = [
 ]
 
 [widget.workspaces]
-type = "workspaces"
-style = "regular"
-show_labels = true
-label_source = "name"      # named workspaces (main/website/music/pkb)
-monitors = []              # the bar's own monitor, as before
+type = "philpax/bar:workspaces"
 
-[widget.active_window]
-type = "active_window"
-display = "icon_and_text"
-max_length = 260
-title_scroll = "on_hover"
+[widget.title]
+type = "philpax/bar:title"
 
-[widget.caffeine]
-type = "caffeine"          # idle-inhibitor indicator; no settings exist
+[widget.idle]
+type = "philpax/bar:pill"
+kind = "idle"
 
 [widget.tailscale]
-type = "davemhammer/tailscale:status"   # community plugin; panel manages exit nodes
+type = "philpax/bar:pill"
+kind = "tailscale"
 
 [widget.volume]
-type = "volume"
-show_glyph = true
-show_label = true
+type = "philpax/bar:pill"
+kind = "volume"
 
 [widget.network]
-type = "network"
-show_label = true
+type = "philpax/bar:pill"
+kind = "network"
 
-[widget.power_profile]
-type = "power_profile"     # works now that power-profiles-daemon is enabled
+[widget.power]
+type = "philpax/bar:pill"
+kind = "power"
 
 [widget.claude-session]
-type = "philpax/ai-usage:claude-session"
+type = "philpax/bar:pill"
+kind = "claude-session"
 
 [widget.claude-weekly]
-type = "philpax/ai-usage:claude-weekly"
+type = "philpax/bar:pill"
+kind = "claude-weekly"
 
-[widget.openai-usage]
-type = "philpax/ai-usage:openai-usage"
+[widget.openai]
+type = "philpax/bar:pill"
+kind = "openai"
 
 [widget.cpu]
-type = "sysmon"
-stat = "cpu_usage"
-visualization = "none"     # text-only for density, as the old pills
-show_glyph = false
-label_min_width = 30       # stop width jitter
+type = "philpax/bar:pill"
+kind = "cpu"
 
-[widget.mem]
-type = "sysmon"
-stat = "ram_used"
-visualization = "none"
-show_glyph = false
+[widget.memory]
+type = "philpax/bar:pill"
+kind = "memory"
 
 [widget.disk]
-type = "sysmon"
-stat = "disk_used_pct"
-path = "/"
-visualization = "none"
-show_glyph = false
+type = "philpax/bar:pill"
+kind = "disk"
 
 [widget.brightness]
-type = "brightness"
-show_glyph = false
-show_label = true
+type = "philpax/bar:pill"
+kind = "brightness"
 
 [widget.battery]
-type = "battery"
-display_mode = "glyph"
-show_label = true
-label_content = "percent"
+type = "philpax/bar:pill"
+kind = "battery"
 
 [widget.tray]
 type = "tray"
-drawer = true              # drawer button instead of inline icons (bar width)
-drawer_columns = 3
+hide_passive = false
+capsule = true
+capsule_fill = "#a54288" # the plugin's hue 15 of 17
+capsule_opacity = 0.5
+capsule_radius = 0
+capsule_padding = 8
 
 [widget.clock]
-type = "clock"
-format = "{:%H:%M}"
+type = "philpax/bar:pill"
+kind = "clock"
 
-# ==============================================================================
-# Plugins
-# ==============================================================================
 [plugins]
-enabled = [ "philpax/ai-usage", "davemhammer/tailscale" ]
-auto_update = "none"       # bump sources deliberately during the trial
-
-[[plugins.source]]
-name = "community"
-kind = "git"
-location = "https://github.com/noctalia-dev/community-plugins"
-enabled = true
+enabled = [ "philpax/bar" ]
+auto_update = "none"
 
 # ==============================================================================
-# Idle, lock screen, night light (swayidle/swaylock/sunsetr replacements)
+# Notifications
+# ==============================================================================
+[notification]
+width = 300
+offset_x = 4
+offset_y = 4
+
+# ==============================================================================
+# Idle, lock screen, night light (replacing swayidle, swaylock, and sunsetr)
 # ==============================================================================
 [idle]
 behavior_order = [ "lock", "suspend" ]
 
 [idle.behavior.lock]
-timeout = 900              # swayidle: lock after 900s
+timeout = 900
 action = "lock"
 enabled = true
 
 [idle.behavior.suspend]
-timeout = 1800             # swayidle: suspend after 1800s
+timeout = 1800
 action = "lock_and_suspend"
 enabled = true
-# No screen-off behavior: the swayidle setup never blanked the panel.
 
 [lockscreen]
 enabled = true
-lock_before_suspend = true   # lid close locks via logind PrepareForSleep
-tint_color = "#1a1b26"       # Tokyo Night parity with the swaylock config
-# The login box defaults to caps-lock + keyboard-layout indicators (swaylock
-# parity: indicator-caps-lock, show-keyboard-layout).
+lock_before_suspend = true
 
 [nightlight]
-enabled = true               # replaces sunsetr
+enabled = true
 temperature_day = 6500
 temperature_night = 4000
 
 [location]
-auto_locate = true           # sunsetr ran in geo mode; fall back to
-                             # address = "..." or custom_schedule times if
-                             # auto-location fails
+auto_locate = true
 
 # ==============================================================================
-# Wallpaper (swaybg replacement)
+# Wallpaper and screenshots
 # ==============================================================================
 [wallpaper]
 enabled = true
 
 [wallpaper.default]
-path = "/home/philpax/wallpapers/16x9/Half_Life_2_Episode_Three_concept_2.jpg"
+path = "~/wallpapers/16x9/Half_Life_2_Episode_Three_concept_2.jpg"
 
-# ==============================================================================
-# Screenshots (save location; niri parity for path and filename)
-# ==============================================================================
 [shell.screenshot]
-directory = "/home/philpax/Pictures/Screenshots"
-filename_pattern = "Screenshot from %Y-%m-%d %H-%M-%S"   # Noctalia appends the format extension
+directory = "~/Pictures/Screenshots"
+filename_pattern = "Screenshot from %Y-%m-%d %H-%M-%S"

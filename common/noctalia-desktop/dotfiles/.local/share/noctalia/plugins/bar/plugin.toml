@@ -1,0 +1,42 @@
+id = "philpax/bar"
+name = "Bar"
+version = "1.0.0"
+plugin_api = 54
+author = "philpax"
+description = "The quickshell bar's workspaces, window title, and coloured pills for Umbriel."
+dependencies = ["fish", "jq", "curl", "pipewire", "upower"]
+
+# Workspace names, with drag to reorder.
+[[widget]]
+id = "workspaces"
+entry = "workspaces.luau"
+hover_highlight = false
+
+[[widget]]
+id = "title"
+entry = "title.luau"
+hover_highlight = false
+
+# One status pill; `kind` picks which. lib/pills.luau lists them.
+[[widget]]
+id = "pill"
+entry = "pill.luau"
+hover_highlight = false
+
+  [[widget.setting]]
+  key = "kind"
+  type = "string"
+  label_key = "settings.kind.label"
+  default = "clock"
+
+# The bar's background and the line under it. Noctalia's own bar background takes its colour from the
+# theme, and its border runs along every edge.
+[[layer]]
+id = "background"
+entry = "background.luau"
+layer = "bottom"
+anchors = ["top", "left", "right"]
+height = 27
+exclusive_zone = -1
+click_through = true
+visible = true
