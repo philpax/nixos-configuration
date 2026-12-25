@@ -183,10 +183,18 @@ local PROFILES = {
   ["power-saver"] = theme.good,
 }
 
+-- Noctalia runs power-profiles-daemon on every machine. Without firmware power modes behind it, the
+-- profiles only adjust the CPU's own preference, which is not worth a pill.
+local FIRMWARE_MODES = "/sys/firmware/acpi/platform_profile"
+
 pills.power = {
   hue = 0,
   interval = 10000,
   poll = function(show)
+    if not noctalia.fileExists(FIRMWARE_MODES) then
+      show(nil)
+      return
+    end
     run({ "powerprofilesctl", "get" }, function(profile)
       show(if profile ~= "" then {
         text = "pwr",
@@ -317,7 +325,8 @@ pills.battery = {
     run({ "upower", "-i", "/org/freedesktop/UPower/devices/DisplayDevice" }, function(output)
       local percent = tonumber(output:match("percentage:%s+(%d+)"))
       local state = output:match("state:%s+(%S+)")
-      if percent == nil or not output:find("present:%s+yes") then
+      -- A desktop has no battery here, or a UPS, which has its own heading.
+      if percent == nil or not output:find("\n  battery\n", 1, true) then
         show(nil)
       elseif state == "charging" then
         show({ text = `chg {percent}%{remaining(output, "time to full")}`, color = theme.good })
