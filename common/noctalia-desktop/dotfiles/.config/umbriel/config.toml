@@ -133,6 +133,24 @@ match.namespace = '^launcher$' # fuzzel
 blur = true
 
 # ==============================================================================
+# Scratchpads
+# ==============================================================================
+# Naming any scratchpad removes Umbriel's unnamed one, so the general one is named as well.
+[[scratchpad]]
+name = "stash"
+
+[[scratchpad]]
+name = "terminal"
+spawn_when_empty = "ghostty --gtk-single-instance=false --class=net.philpax.scratchpad"
+hide_when_empty = true
+
+[[window_rule]]
+match.app_id = '^net\.philpax\.scratchpad$'
+default_scratchpad = "terminal"
+default_floating_size = { width = 0.6, height = 0.6 }
+blur = true
+
+# ==============================================================================
 # Keybinds
 # ==============================================================================
 [keybinds]
@@ -271,19 +289,26 @@ blur = true
 "Mod+V" = { action = "window-toggle-floating", repeat = false }
 "Mod+Shift+V" = { action = "window-focus-switch-floating", repeat = false }
 
-# Prompts, recording, and screenshots
+# Prompts, recording, and screenshots. Mod+Shift+S opens the region for annotation; Print saves it.
 "Mod+Shift+W" = { action = "spawn ~/.local/bin/window-action.sh", repeat = false }
 "Mod+Shift+A" = { action = "spawn ~/.local/bin/audio-action.sh", repeat = false }
 "Mod+Shift+R" = { action = "spawn ~/.local/bin/record-screen.sh area", repeat = false }
 "Mod+Shift+Ctrl+R" = { action = "spawn ~/.local/bin/record-screen.sh window", repeat = false }
 "Print" = { action = "spawn noctalia msg screenshot-region", repeat = false }
-"Mod+Shift+S" = { action = "spawn noctalia msg screenshot-region", repeat = false }
+"Mod+Shift+S" = { action = "spawn noctalia msg screenshot-region --annotate", repeat = false }
 "Ctrl+Print" = { action = "spawn noctalia msg screenshot-fullscreen", repeat = false }
 "Alt+Print" = { action = "spawn noctalia msg screenshot-window", repeat = false }
 "Mod+Ctrl+Shift+S" = { action = "spawn noctalia msg screenshot-window", repeat = false }
 
+# Noctalia's clipboard history, window switcher, and drawing on the screen
+"Mod+Shift+C" = { action = "spawn noctalia msg panel-toggle clipboard", repeat = false }
+"Alt+Tab" = { action = "spawn noctalia msg window-switcher hold", repeat = false }
+"Alt+Shift+Tab" = { action = "spawn noctalia msg window-switcher hold reverse", repeat = false }
+"Mod+Shift+D" = { action = "spawn noctalia msg annotate", repeat = false }
+
 # Scratchpads, which niri does not have
-"Mod+Space" = "scratchpad-toggle"
-"Mod+Shift+Space" = { action = "window-move-to-scratchpad", repeat = false }
-"Mod+Ctrl+Space" = { action = "window-restore-from-scratchpad", repeat = false }
-"Mod+Tab" = "scratchpad-focus-next"
+"Mod+grave" = "scratchpad-toggle terminal"
+"Mod+Space" = "scratchpad-toggle stash"
+"Mod+Shift+Space" = { action = "window-move-to-scratchpad stash", repeat = false }
+"Mod+Ctrl+Space" = { action = "window-restore-from-scratchpad stash", repeat = false }
+"Mod+Tab" = "scratchpad-focus-next stash"
