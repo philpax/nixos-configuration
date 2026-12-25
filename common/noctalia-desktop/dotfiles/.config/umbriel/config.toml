@@ -132,6 +132,14 @@ blur = true
 match.namespace = '^launcher$' # fuzzel
 blur = true
 
+# The bar plugin's track popup, translucent like the terminals. It can be over windows, so it needs
+# more than the wallpaper's blur, and its surface is wider than the card while that opens.
+[[layer_rule]]
+match.namespace = '^noctalia-plugin:philpax/bar:track$'
+blur = true
+blur_optimized = false
+blur_ignore_alpha = 0.1
+
 # ==============================================================================
 # Scratchpads
 # ==============================================================================

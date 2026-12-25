@@ -178,6 +178,9 @@ position = "top_right"
 offset_x = 4
 offset_y = 4
 
+[osd.kinds]
+media = false # the bar plugin shows the track instead, without cutting its title short
+
 # ==============================================================================
 # Idle, lock screen, night light (replacing swayidle, swaylock, and sunsetr)
 # ==============================================================================
