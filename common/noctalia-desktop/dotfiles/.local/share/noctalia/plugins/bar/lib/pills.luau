@@ -335,32 +335,12 @@ pills.battery = {
 
 -- Clock --------------------------------------------------------------------------------------
 
--- This month as a grid, with today in brackets.
-local function month(): string
-  local today = os.date("*t")
-  local first = os.date("*t", os.time({ year = today.year, month = today.month, day = 1, hour = 12 }))
-  local days = os.date("*t", os.time({ year = today.year, month = today.month + 1, day = 0, hour = 12 })).day
-  local lines = { os.date("%B %Y"), " Su  Mo  Tu  We  Th  Fr  Sa " }
-  local line = string.rep("    ", first.wday - 1)
-  for day = 1, days do
-    line ..= string.format(if day == today.day then "[%2d]" else " %2d ", day)
-    if (first.wday - 1 + day) % 7 == 0 then
-      table.insert(lines, line)
-      line = ""
-    end
-  end
-  if line ~= "" then
-    table.insert(lines, line .. string.rep(" ", 28 - #line))
-  end
-  return table.concat(lines, "\n")
-end
-
 pills.clock = {
   hue = 16,
   sample = "Wed 2026-12-30 00:00:00",
   interval = 1000,
   poll = function(show)
-    show({ text = os.date("%a %Y-%m-%d %H:%M:%S"), tooltip = month() })
+    show({ text = os.date("%a %Y-%m-%d %H:%M:%S") })
   end,
   click = function()
     noctalia.runAsync({ "noctalia", "msg", "panel-toggle", "control-center", "calendar" })

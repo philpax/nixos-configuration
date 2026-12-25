@@ -3,12 +3,13 @@
 # `noctalia config validate <file>`; it does not know the plugin's widgets, so it warns about them.
 
 [accessibility]
-# Tighter panels, notifications, and lock screen, with captions still large enough for Cozette's
-# bitmap size.
-ui_scale = 0.85
-font_scale = 1.1
+# Noctalia has no padding setting, so everything shrinks and the text grows back to Cozette's bitmap
+# size.
+ui_scale = 0.7
+font_scale = 1.35
 
 [shell]
+corner_radius_scale = 0.0
 font_family = "CozetteUI" # Cozette, spaced correctly: packages/cozette-ui.nix
 polkit_agent = false # polkit-gnome runs instead
 
@@ -20,8 +21,12 @@ compact = true
 # Attached panels take the bar's opacity, which is zero here.
 [shell.panel]
 control_center_placement = "floating"
+control_center_position = "top_right" # below the clock, which opens it
 wallpaper_placement = "floating"
 session_placement = "floating"
+
+[shell.window_switcher]
+mru = true # a quick Alt+Tab returns to the last window
 
 [theme]
 mode = "dark"
@@ -40,6 +45,7 @@ position = "top"
 layer = "top"
 thickness = 24
 margin_opposite_edge = 3 # the line under the bar
+font_scale = 0.74 # undoes the one above, for the size quickshell used
 background_opacity = 0.0 # the plugin draws the background and the line
 compositor_blur = false
 shadow = false
