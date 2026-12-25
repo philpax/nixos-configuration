@@ -41,13 +41,15 @@ function theme.slice(index: number): string
   return theme.hue(360 * index / PILLS)
 end
 
-function theme.label(text: string, color: string?, size: number?)
+-- Noctalia centres text two pixels lower than Qt did.
+function theme.label(text: string, color: string?, drop: number?)
   return ui.label({
     text = text,
     fontFamily = theme.font,
-    fontSize = size or theme.fontSize,
+    fontSize = theme.fontSize,
     color = color or theme.fg,
     maxLines = 1,
+    translateY = (drop or 0) - 2,
   })
 end
 

@@ -240,7 +240,7 @@ local function percentage(hue: number, name: string, interval: number, read: () 
     interval = interval,
     poll = function(show)
       local value = read()
-      show({ text = name .. " " .. (if value then string.format("%.0f", value) else "?") .. "%" })
+      show({ text = name .. " " .. (if value then tostring(math.floor(value)) else "?") .. "%" })
     end,
   }
 end
@@ -260,7 +260,8 @@ pills.disk = {
   sample = "disk 100%",
   interval = 30000,
   poll = function(show)
-    run("df --output=pcent / | tail -1 | tr -d ' %'", function(output)
+    -- Of the whole disk; df's own percentage leaves out the space reserved for root.
+    run("df --output=used,size / | awk 'NR == 2 {print int($1 * 100 / $2)}'", function(output)
       show({ text = `disk {if output ~= "" then output else "?"}%` })
     end)
   end,

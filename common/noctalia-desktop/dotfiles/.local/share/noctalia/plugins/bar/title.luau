@@ -14,6 +14,7 @@ local function render(title: string)
       color = theme.fg,
       maxLines = 1,
       maxWidth = MAX_WIDTH,
+      translateY = -2,
     }),
   }))
 end

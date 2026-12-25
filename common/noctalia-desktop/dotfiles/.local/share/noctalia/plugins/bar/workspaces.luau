@@ -23,7 +23,7 @@ local function cell(workspace)
   local width = theme.textWidth(name) + GAP
   -- The position, as a subscript, unless the name already says it.
   if name ~= position then
-    table.insert(labels, ui.row({ translateY = 3 }, { theme.label(position, "#ffffff80", 9) }))
+    table.insert(labels, theme.label(position, "#ffffff80", 4))
     width += theme.textWidth(position) + 2
   end
 
@@ -66,10 +66,10 @@ local function gap(slot: number, width: number)
 end
 
 local function render()
-  local cells = { gap(1, 1) }
+  local cells = { gap(1, 0) }
   for slot, workspace in shown do
     table.insert(cells, cell(workspace))
-    table.insert(cells, gap(slot + 1, if slot < #shown then GAP else 1))
+    table.insert(cells, gap(slot + 1, if slot < #shown then GAP else 0))
   end
   barWidget.render(ui.row({ height = theme.height, align = "center" }, cells))
 end

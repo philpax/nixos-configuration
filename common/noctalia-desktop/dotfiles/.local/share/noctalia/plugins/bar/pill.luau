@@ -22,6 +22,7 @@ local function show(state)
     align = "center",
     justify = "center",
     fill = state.color or theme.slice(pill.hue),
+    radius = 0,
   }, { theme.label(state.text) }))
   barWidget.setTooltip(state.tooltip)
 end
