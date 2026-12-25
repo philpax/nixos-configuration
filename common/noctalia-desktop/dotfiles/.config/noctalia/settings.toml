@@ -165,10 +165,16 @@ enabled = [ "philpax/bar" ]
 auto_update = "none"
 
 # ==============================================================================
-# Notifications
+# Notifications and on-screen display
 # ==============================================================================
 [notification]
 width = 300
+offset_x = 4
+offset_y = 4
+
+# Volume, brightness, media, lock keys, and the like
+[osd]
+position = "top_right"
 offset_x = 4
 offset_y = 4
 
