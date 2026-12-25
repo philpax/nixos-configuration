@@ -12,6 +12,10 @@ font_scale = 1.35
 corner_radius_scale = 0.0
 font_family = "CozetteUI" # Cozette, spaced correctly: packages/cozette-ui.nix
 polkit_agent = false # polkit-gnome runs instead
+date_format = "%a %Y-%m-%d" # as in the bar
+
+[calendar]
+event_date_format = "%a %Y-%m-%d"
 
 [shell.launcher]
 layout = "simple"
