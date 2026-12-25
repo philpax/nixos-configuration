@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+"""Name, reorder, and pick Umbriel workspaces, and keep the result across sessions.
+
+    umbriel-workspaces name [NAME]      name the focused workspace; "-" clears; prompts without NAME
+    umbriel-workspaces pick             move the focused column to a workspace picked from a list
+    umbriel-workspaces move up|down     move the focused workspace along its output's list
+    umbriel-workspaces place ID INDEX   move a workspace to a one-based position (the bar's drag)
+
+Umbriel only knows the names declared in its configuration and has no rename action. Renaming
+therefore declares the new name, swaps the windows into it with their layout, and drops the old
+name. Every change is written to workspaces.toml, which the main configuration includes. It is a
+link into this repository, so a change shows up there as an uncommitted edit.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import time
+import tomllib
+from pathlib import Path
+
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+FILE = CONFIG / "umbriel" / "workspaces.toml"
+HEADER = "# Named workspaces in order. umbriel-workspaces (Mod+N, bar drag) rewrites this file.\n"
+
+
+class Failure(Exception):
+    pass
+
+
+def umbriel(*args: str) -> str:
+    result = subprocess.run(["umbriel", *args], capture_output=True, text=True)
+    if result.returncode:
+        raise Failure((result.stderr or result.stdout).strip())
+    return result.stdout
+
+
+def live() -> list[dict]:
+    return json.loads(umbriel("workspaces", "--json"))
+
+
+def focused(workspaces: list[dict]) -> dict:
+    for workspace in workspaces:
+        if workspace["focused"]:
+            return workspace
+    raise Failure("no focused workspace")
+
+
+def wait_for(condition) -> list[dict]:
+    """Poll until the live workspaces satisfy the condition, then return them."""
+    deadline = time.monotonic() + 2
+    while not condition(workspaces := live()):
+        if time.monotonic() > deadline:
+            raise Failure("Umbriel did not apply the change")
+        time.sleep(0.02)
+    return workspaces
+
+
+def parse(text: str) -> dict[str, str | None]:
+    """Map each declared name to its home output."""
+    homes = {}
+    for entry in tomllib.loads(text).get("workspace", []):
+        if extra := set(entry) - {"name", "home_output"}:
+            raise Failure(f"{FILE.name} has keys this tool would drop: {', '.join(sorted(extra))}")
+        homes[entry["name"]] = entry.get("home_output")
+    return homes
+
+
+def render(entries: list[tuple[str, str | None]]) -> str:
+    blocks = [HEADER]
+    for name, home in entries:
+        block = f"[[workspace]]\nname = {json.dumps(name, ensure_ascii=False)}\n"
+        if home:
+            block += f"home_output = {json.dumps(home, ensure_ascii=False)}\n"
+        blocks.append(block)
+    return "\n".join(blocks)
+
+
+def entries_for(
+    workspaces: list[dict], homes: dict[str, str | None], outputs: dict[str, str]
+) -> list[tuple[str, str | None]]:
+    """The live named workspaces in order. A new one is pinned only if there are several outputs."""
+    result = []
+    for workspace in sorted(workspaces, key=lambda w: (w["output"], w["index"])):
+        if not workspace["named"]:
+            continue
+        name, home = workspace["name"], None
+        if name in homes:
+            home = homes[name]
+        elif len(outputs) > 1:
+            home = outputs.get(workspace["output"])
+        result.append((name, home))
+    return result
+
+
+def saved() -> dict[str, str | None]:
+    return parse(FILE.read_text()) if FILE.exists() else {}
+
+
+def declared() -> list[tuple[str, str | None]]:
+    homes = saved()
+    outputs = {o["name"]: o["config_name"] for o in json.loads(umbriel("outputs", "--json"))}
+    return entries_for(live(), homes, outputs)
+
+
+def write(entries: list[tuple[str, str | None]]) -> None:
+    # Resolve the link, so the replacement lands in the repository instead of over the link.
+    target = FILE.resolve()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(f".{target.name}.new")
+    temporary.write_text(render(entries))
+    temporary.replace(target)
+    umbriel("msg", "config-reload")
+
+
+def move_focused_to(index: int) -> None:
+    current = focused(live())
+    while current["index"] != index:
+        before = current["index"]
+        umbriel("msg", "workspace-move-up" if before > index else "workspace-move-down")
+        current = focused(live())
+        if current["index"] == before:
+            return
+
+
+def rename(name: str) -> None:
+    workspaces = live()
+    current = focused(workspaces)
+    if current["named"] and current["name"] == name:
+        return
+    if any(w["named"] and w["name"] == name for w in workspaces):
+        raise Failure(f"a workspace named {name!r} already exists")
+
+    entries = declared()
+    old = current["name"] if current["named"] else None
+    outputs = {o["name"]: o["config_name"] for o in json.loads(umbriel("outputs", "--json"))}
+    home = outputs.get(current["output"]) if len(outputs) > 1 else None
+    if old is None:
+        after = entries + [(name, home)]
+    else:
+        at = [entry[0] for entry in entries].index(old)
+        after = entries[:at] + [(name, entries[at][1])] + entries[at + 1 :]
+
+    # Both names exist until the windows have moved, so a failure in between loses nothing.
+    write(after if old is None else after + [entries[at]])
+    wait_for(lambda ws: any(w["named"] and w["name"] == name for w in ws))
+    umbriel("msg", "workspace-swap", name)
+    umbriel("msg", "workspace-switch", name)
+    wait_for(lambda ws: focused(ws)["name"] == name)
+    if old is not None:
+        write(after)
+        wait_for(lambda ws: not any(w["named"] and w["name"] == old for w in ws))
+    move_focused_to(current["index"])
+    write(declared())
+
+
+def clear() -> None:
+    saved()
+    workspaces = live()
+    current = focused(workspaces)
+    if not current["named"]:
+        raise Failure("this workspace has no name")
+    spare = [
+        w
+        for w in workspaces
+        if w["output"] == current["output"] and not w["named"] and not w["occupied"]
+    ]
+    if not spare:
+        raise Failure("there is no unnamed workspace to move the windows to")
+    umbriel("msg", "workspace-swap", "--index", str(spare[-1]["index"]))
+    umbriel("msg", "workspace-switch", "--index", str(spare[-1]["index"]))
+    wait_for(lambda ws: focused(ws)["id"] == spare[-1]["id"])
+    write([entry for entry in declared() if entry[0] != current["name"]])
+
+
+def place(workspace_id: str, index: int) -> None:
+    """Umbriel can only move the active workspace, so visit the dragged one and come back."""
+    saved()
+    workspaces = live()
+    target = next((w for w in workspaces if w["id"] == workspace_id), None)
+    if target is None:
+        raise Failure(f"no workspace {workspace_id}")
+    visible = next(w for w in workspaces if w["output"] == target["output"] and w["active"])
+    select(target)
+    move_focused_to(index)
+    if visible["id"] != target["id"]:
+        select(next(w for w in live() if w["id"] == visible["id"]))
+    write(declared())
+
+
+def select(workspace: dict) -> None:
+    umbriel(
+        "msg",
+        "workspace-switch",
+        "--index",
+        str(workspace["index"]),
+        "--output",
+        workspace["output"],
+    )
+    wait_for(lambda ws: focused(ws)["id"] == workspace["id"])
+
+
+def pick() -> None:
+    workspaces = sorted(live(), key=lambda w: (w["output"], w["index"]))
+    labels = [f"{w['index']} {w['name'] if w['named'] else ''}".strip() for w in workspaces]
+    if len({w["output"] for w in workspaces}) > 1:
+        labels = [f"{w['output']}: {label}" for w, label in zip(workspaces, labels)]
+    choice = prompt("Move to workspace: ", labels)
+    if choice not in labels:
+        return
+    target = workspaces[labels.index(choice)]
+    umbriel(
+        "msg",
+        "column-move-to-workspace",
+        "--index",
+        str(target["index"]),
+        "--output",
+        target["output"],
+    )
+
+
+def prompt(text: str, choices: list[str]) -> str:
+    result = subprocess.run(
+        ["fuzzel", "--dmenu", "--prompt", text],
+        input="\n".join(choices),
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout.strip()
+
+
+def main(argv: list[str]) -> int:
+    try:
+        match argv:
+            case ["name", *rest] if len(rest) < 2:
+                name = rest[0].strip() if rest else prompt("Workspace name (-=clear): ", [])
+                if name == "-":
+                    clear()
+                elif name:
+                    rename(name)
+            case ["pick"]:
+                pick()
+            case ["move", ("up" | "down") as direction]:
+                saved()
+                umbriel("msg", f"workspace-move-{direction}")
+                write(declared())
+            case ["place", workspace_id, index]:
+                place(workspace_id, int(index))
+            case _:
+                print(__doc__, file=sys.stderr)
+                return 2
+    except (Failure, OSError, tomllib.TOMLDecodeError) as error:
+        print(f"umbriel-workspaces: {error}", file=sys.stderr)
+        subprocess.run(["notify-send", "Workspaces", str(error)], check=False)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

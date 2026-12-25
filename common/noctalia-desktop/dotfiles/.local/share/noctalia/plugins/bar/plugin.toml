@@ -1,0 +1,55 @@
+id = "philpax/bar"
+name = "Bar"
+version = "1.0.0"
+plugin_api = 54
+author = "philpax"
+description = "The quickshell bar's workspaces, window title, and coloured pills for Umbriel."
+dependencies = ["fish", "jq", "curl", "systemd", "pipewire", "upower"]
+
+# Workspace names, with drag to reorder.
+[[widget]]
+id = "workspaces"
+entry = "workspaces.luau"
+hover_highlight = false
+
+[[widget]]
+id = "title"
+entry = "title.luau"
+hover_highlight = false
+
+# One status pill; `kind` picks which. lib/pills.luau lists them.
+[[widget]]
+id = "pill"
+entry = "pill.luau"
+hover_highlight = false
+
+  [[widget.setting]]
+  key = "kind"
+  type = "string"
+  label_key = "settings.kind.label"
+  default = "clock"
+
+# The bar's background and the line under it. Noctalia's own bar background takes its colour from the
+# theme, and its border runs along every edge.
+[[layer]]
+id = "background"
+entry = "background.luau"
+layer = "bottom"
+anchors = ["top", "left", "right"]
+height = 40 # more than the 27 it draws, whatever the interface scale
+exclusive_zone = -1
+click_through = true
+visible = true
+
+# The track that just started. Noctalia's own popup has a fixed width, which cuts most titles short.
+[[layer]]
+id = "track"
+entry = "track.luau"
+layer = "overlay"
+anchors = ["top", "right"]
+margins = { top = 4, right = 4 }
+click_through = true
+
+[[service]]
+id = "tracks"
+entry = "tracks.luau"

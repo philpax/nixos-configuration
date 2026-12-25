@@ -6,12 +6,17 @@
   description = "Pinned upstreams";
 
   inputs = {
-    # Flakes whose outputs are used.
+    # Flakes whose outputs are used. The Noctalia family's cachix branches hold the newest commits
+    # that its binary cache has.
     ananke.url = "github:philpax/ananke";
     biri.url = "github:barrulus/biri";
     blackbird.url = "github:philpax/blackbird";
     ik-llama-cpp.url = "github:ikawrakow/ik_llama.cpp";
     llama-cpp.url = "github:ggml-org/llama.cpp";
+    luciole.url = "github:noctalia-dev/luciole/cachix";
+    noctalia.url = "github:noctalia-dev/noctalia/cachix";
+    noctalia-greeter.url = "github:noctalia-dev/noctalia-greeter/cachix";
+    umbriel.url = "github:noctalia-dev/umbriel/cachix";
     makima.url = "github:lun-4/makima";
     moonshine.url = "github:hgaiser/moonshine";
     nix-vrft.url = "github:Naraenda/nix-vrft";

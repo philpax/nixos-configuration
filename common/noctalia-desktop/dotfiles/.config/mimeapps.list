@@ -1,0 +1,27 @@
+[Added Associations]
+image/jpeg=firefox.desktop;org.gnome.gthumb.desktop;
+video/mp4=vlc.desktop;
+application/pdf=firefox.desktop;
+video/x-matroska=vlc.desktop;
+
+[Default Applications]
+x-scheme-handler/http=firefox.desktop
+x-scheme-handler/https=firefox.desktop
+x-scheme-handler/chrome=firefox.desktop
+text/html=firefox.desktop
+application/xhtml+xml=firefox.desktop
+inode/directory=org.gnome.Nautilus.desktop
+image/jpeg=org.gnome.gthumb.desktop
+image/png=org.gnome.gthumb.desktop
+image/gif=org.gnome.gthumb.desktop
+image/bmp=org.gnome.gthumb.desktop
+image/tiff=org.gnome.gthumb.desktop
+image/webp=org.gnome.gthumb.desktop
+image/svg+xml=org.gnome.gthumb.desktop
+image/x-icon=org.gnome.gthumb.desktop
+video/mp4=vlc.desktop
+x-scheme-handler/claude-cli=claude-code-url-handler.desktop
+x-scheme-handler/discord=vesktop.desktop
+video/x-matroska=vlc.desktop
+text/markdown=inlyne.desktop
+text/x-markdown=inlyne.desktop

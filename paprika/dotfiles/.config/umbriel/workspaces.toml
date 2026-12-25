@@ -1,0 +1,13 @@
+# Named workspaces in order. umbriel-workspaces (Mod+N, bar drag) rewrites this file.
+
+[[workspace]]
+name = "main"
+
+[[workspace]]
+name = "website"
+
+[[workspace]]
+name = "music"
+
+[[workspace]]
+name = "pkb"

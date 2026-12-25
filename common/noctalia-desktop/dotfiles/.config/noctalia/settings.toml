@@ -1,0 +1,226 @@
+# Noctalia. The bar matches the niri desktop's (common/dev-desktop); everything else keeps Noctalia's
+# own look, made denser. Check with
+# `noctalia config validate <file>`; it does not know the plugin's widgets, so it warns about them.
+
+[accessibility]
+# Noctalia has no padding setting, so everything shrinks and the text grows back to Cozette's bitmap
+# size.
+ui_scale = 0.7
+font_scale = 1.35
+
+[shell]
+corner_radius_scale = 0.0
+font_family = "CozetteUI" # Cozette, spaced correctly: packages/cozette-ui.nix
+polkit_agent = false # polkit-gnome runs instead
+date_format = "%a %Y-%m-%d" # as in the bar
+
+[calendar]
+event_date_format = "%a %Y-%m-%d"
+
+[shell.launcher]
+layout = "simple"
+categories = false
+compact = true
+
+# Attached panels take the bar's opacity, which is zero here.
+[shell.panel]
+control_center_placement = "floating"
+control_center_position = "top_right" # below the clock, which opens it
+wallpaper_placement = "floating"
+session_placement = "floating"
+
+[shell.window_switcher]
+mru = true # a quick Alt+Tab returns to the last window
+
+[theme]
+mode = "dark"
+builtin = "Ayu"
+
+# ==============================================================================
+# Bar
+# ==============================================================================
+# The plugin in ~/.local/share/noctalia/plugins/bar draws the workspaces, title, and pills.
+# Only the tray is Noctalia's own.
+[bar]
+order = [ "default" ]
+
+[bar.default]
+position = "top"
+layer = "top"
+thickness = 24
+margin_opposite_edge = 3 # the line under the bar
+font_scale = 0.74 # undoes the one above, for the size quickshell used
+background_opacity = 0.0 # the plugin draws the background and the line
+compositor_blur = false
+shadow = false
+border_width = 0.0
+radius = 0
+radius_top_left = 0
+radius_top_right = 0
+radius_bottom_left = 0
+radius_bottom_right = 0
+concave_edge_corners = false
+margin_ends = 0
+padding = 0
+widget_spacing = 0
+capsule = false
+capsule_thickness = 1.0
+hover_highlight = false
+font_family = "CozetteUI"
+
+start = [ "workspaces", "title" ]
+center = []
+end = [
+  "idle",
+  "tailscale",
+  "volume",
+  "network",
+  "power",
+  "claude-session",
+  "claude-weekly",
+  "openai",
+  "cpu",
+  "memory",
+  "disk",
+  "brightness",
+  "battery",
+  "tray",
+  "clock",
+]
+
+[widget.workspaces]
+type = "philpax/bar:workspaces"
+
+[widget.title]
+type = "philpax/bar:title"
+
+[widget.idle]
+type = "philpax/bar:pill"
+kind = "idle"
+
+[widget.tailscale]
+type = "philpax/bar:pill"
+kind = "tailscale"
+
+[widget.volume]
+type = "philpax/bar:pill"
+kind = "volume"
+
+[widget.network]
+type = "philpax/bar:pill"
+kind = "network"
+
+[widget.power]
+type = "philpax/bar:pill"
+kind = "power"
+
+[widget.claude-session]
+type = "philpax/bar:pill"
+kind = "claude-session"
+
+[widget.claude-weekly]
+type = "philpax/bar:pill"
+kind = "claude-weekly"
+
+[widget.openai]
+type = "philpax/bar:pill"
+kind = "openai"
+
+[widget.cpu]
+type = "philpax/bar:pill"
+kind = "cpu"
+
+[widget.memory]
+type = "philpax/bar:pill"
+kind = "memory"
+
+[widget.disk]
+type = "philpax/bar:pill"
+kind = "disk"
+
+[widget.brightness]
+type = "philpax/bar:pill"
+kind = "brightness"
+
+[widget.battery]
+type = "philpax/bar:pill"
+kind = "battery"
+
+[widget.tray]
+type = "tray"
+hide_passive = false
+capsule = true
+capsule_fill = "#a54288" # the plugin's hue 15 of 17
+capsule_opacity = 0.5
+capsule_radius = 0
+capsule_padding = 5
+match_adjacent_spacing = true # twice the padding between icons
+
+[widget.clock]
+type = "philpax/bar:pill"
+kind = "clock"
+
+[plugins]
+enabled = [ "philpax/bar" ]
+auto_update = "none"
+
+# ==============================================================================
+# Notifications and on-screen display
+# ==============================================================================
+[notification]
+width = 300
+offset_x = 4
+offset_y = 4
+
+# Volume, brightness, media, lock keys, and the like
+[osd]
+position = "top_right"
+offset_x = 4
+offset_y = 4
+
+[osd.kinds]
+media = false # the bar plugin shows the track instead, without cutting its title short
+
+# ==============================================================================
+# Idle, lock screen, night light (replacing swayidle, swaylock, and sunsetr)
+# ==============================================================================
+# A machine that should also suspend defines idle.behavior.suspend in ~/.config/noctalia/machine.toml.
+[idle]
+behavior_order = [ "lock", "screen-off", "suspend" ]
+
+[idle.behavior.lock]
+timeout = 900
+action = "lock"
+enabled = true
+
+[idle.behavior.screen-off]
+timeout = 960
+action = "screen_off"
+enabled = true
+
+[lockscreen]
+enabled = true
+lock_before_suspend = true
+transition = [ "fade" ] # the default picks at random from a dozen effects
+transition_duration = 250
+
+[nightlight]
+enabled = true
+temperature_day = 6500
+temperature_night = 4000
+
+[location]
+auto_locate = true
+
+# ==============================================================================
+# Wallpaper and screenshots
+# ==============================================================================
+[wallpaper]
+enabled = true
+
+[wallpaper.default]
+path = "~/wallpapers/16x9/Half_Life_2_Episode_Three_concept_2.jpg"
+
+[shell.screenshot]
+directory = "~/Pictures/Screenshots"
+filename_pattern = "Screenshot from %Y-%m-%d %H-%M-%S"

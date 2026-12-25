@@ -1,0 +1,322 @@
+# Umbriel, set up to match the niri session (common/dev-desktop/dotfiles/.config/niri/config.kdl).
+#
+# Binds here replace Umbriel's built-in bind on the same chord; its others stay active: Mod+T
+# (floating), Mod+P (pin), Mod+F1 (next window), and Mod+Shift+1..9 (move window).
+# Check with `umbriel config validate -c <file>`.
+
+[general]
+# Umbriel starts on the unnamed workspace after the named ones; niri starts on the first.
+autostart = [ "noctalia", "umbriel msg workspace-switch --index 1" ]
+show_cheatsheet = false
+
+# Machines supply their monitors in outputs.toml. workspaces.toml holds the workspace names and is
+# rewritten by umbriel-workspaces, so nothing else belongs in it.
+[include.optional]
+files = [ "outputs.toml", "workspaces.toml" ]
+
+# ==============================================================================
+# Input
+# ==============================================================================
+[input.focus]
+follows_mouse = "sloppy"
+follows_mouse_max_scroll = 0.0 # only onto windows that are fully in view
+
+[input.touchpad]
+tap = true
+natural_scroll = true
+
+[input.keyboard]
+options = "lv3:ralt_switch"
+
+[input.cursor]
+theme = "volantes_light_cursors"
+size = 24
+
+# ==============================================================================
+# Layout and appearance
+# ==============================================================================
+[layout]
+mode = "scrolling"
+# niri's 4px gaps contain its focus ring. Umbriel adds the 2px borders to the gap, so the borders of
+# neighbouring windows make up the whole gap, and the struts do the rest at the screen's edges.
+gap = 0
+extent_presets = [ 0.25, 0.33333, 0.5, 0.66667 ]
+
+[layout.struts]
+left = 2
+right = 2
+top = 2
+bottom = 2
+
+[layout.scrolling]
+default_extent_fraction = 0.5
+center_focused = "never"
+center_underfull_strip = false # columns start at the left edge
+
+# niri's focus ring: 2px around the focused window only, with square corners and no shadow.
+[appearance]
+border_width = 2
+corner_radius = 0
+prefer_no_csd = true
+
+[appearance.shadow]
+enabled = false
+
+[colors.border]
+focused = "#7fc8ff"
+unfocused = "#00000000"
+
+[appearance.tab_bar]
+style = "indicator"
+position = "left"
+height = 4
+gap = 0
+
+[colors.tab_bar]
+active = "#7fc8ff"
+active_unfocused = "#505050"
+
+[animation.workspaces]
+enabled = false
+
+# ==============================================================================
+# Window and layer rules
+# ==============================================================================
+[[window_rule]]
+match.app_id = '^dev\.noctalia\.'
+default_floating = true
+
+[[window_rule]]
+match.app_id = '^firefox$'
+match.title = '^Picture-in-Picture$'
+default_floating = true
+
+[[window_rule]]
+match.title = '^Biome'
+default_floating = true
+
+[[window_rule]]
+match.app_id = '^rashomon$'
+match.title = '^rashomon'
+default_floating = true
+
+[[window_rule]]
+match.title = '^Witchspire'
+default_floating = true
+
+[[window_rule]]
+match.title = '^lunette'
+default_floating = true
+
+[[window_rule]]
+match.app_id = '^steam_app_225540$'   # Just Cause 3
+default_floating = true
+default_floating_size_px = { width = 1920, height = 1080 }
+
+[[window_rule]]
+match.app_id = '^world_engine_rs\.interactive$'
+default_floating = true
+
+[[window_rule]]
+match.app_id = '^niri$'               # nested niri for development
+match.title = '^niri$'
+default_floating = true
+default_floating_size_px = { width = 1920, height = 1080 }
+
+# The terminals are translucent.
+[[window_rule]]
+match.app_id = [ '^Alacritty$', '^com\.mitchellh\.ghostty$' ]
+blur = true
+
+[[layer_rule]]
+match.namespace = '^launcher$' # fuzzel
+blur = true
+
+# The bar plugin's track popup, translucent like the terminals. It can be over windows, so it needs
+# more than the wallpaper's blur, and its surface is wider than the card while that opens.
+[[layer_rule]]
+match.namespace = '^noctalia-plugin:philpax/bar:track$'
+blur = true
+blur_optimized = false
+blur_ignore_alpha = 0.1
+
+# ==============================================================================
+# Scratchpads
+# ==============================================================================
+# Naming any scratchpad removes Umbriel's unnamed one, so the general one is named as well.
+[[scratchpad]]
+name = "stash"
+
+[[scratchpad]]
+name = "terminal"
+spawn_when_empty = "ghostty --gtk-single-instance=false --class=net.philpax.scratchpad"
+hide_when_empty = true
+
+[[window_rule]]
+match.app_id = '^net\.philpax\.scratchpad$'
+default_scratchpad = "terminal"
+default_floating_size = { width = 0.6, height = 0.6 }
+blur = true
+
+# ==============================================================================
+# Keybinds
+# ==============================================================================
+[keybinds]
+# Applications and session
+"Mod+Return" = { action = "spawn ghostty", repeat = false }
+"Mod+D" = { action = "spawn noctalia msg panel-toggle launcher", repeat = false }
+"Mod+Q" = { action = "window-close", repeat = false }
+"Mod+Shift+E" = "session-quit"
+"Ctrl+Alt+Delete" = "session-quit"
+"Super+Alt+L" = { action = "spawn noctalia msg session lock", repeat = false }
+"Mod+Escape" = { action = "shortcuts-inhibit-toggle", allow_when_inhibited = true, repeat = false }
+"Mod+Shift+Slash" = "cheatsheet-toggle"
+"Mod+Shift+P" = { action = "spawn noctalia msg dpms-off", repeat = false }
+"Mod+O" = { action = "overview-toggle", repeat = false }
+
+# Media, volume, and brightness go through Noctalia, which shows its on-screen display.
+"XF86AudioRaiseVolume" = { action = "spawn noctalia msg volume-up", allow_when_locked = true }
+"XF86AudioLowerVolume" = { action = "spawn noctalia msg volume-down", allow_when_locked = true }
+"XF86AudioMute" = { action = "spawn noctalia msg volume-mute", allow_when_locked = true, repeat = false }
+"XF86AudioPlay" = { action = "spawn noctalia msg media toggle", allow_when_locked = true, repeat = false }
+"XF86AudioPause" = { action = "spawn noctalia msg media toggle", allow_when_locked = true, repeat = false }
+"XF86AudioNext" = { action = "spawn noctalia msg media next", allow_when_locked = true }
+"XF86AudioPrev" = { action = "spawn noctalia msg media previous", allow_when_locked = true }
+"XF86MonBrightnessUp" = { action = "spawn noctalia msg brightness-up", allow_when_locked = true }
+"XF86MonBrightnessDown" = { action = "spawn noctalia msg brightness-down", allow_when_locked = true }
+
+# Focus and move within a workspace
+"Mod+Left" = "window-focus-left"
+"Mod+Down" = "window-focus-down"
+"Mod+Up" = "window-focus-up"
+"Mod+Right" = "window-focus-right"
+"Mod+H" = "window-focus-left"
+"Mod+J" = "window-focus-down"
+"Mod+K" = "window-focus-up"
+"Mod+L" = "window-focus-right"
+"Mod+Ctrl+Left" = "column-move-left"
+"Mod+Ctrl+Down" = "window-move-down"
+"Mod+Ctrl+Up" = "window-move-up"
+"Mod+Ctrl+Right" = "column-move-right"
+"Mod+Ctrl+H" = "column-move-left"
+"Mod+Ctrl+J" = "window-move-down"
+"Mod+Ctrl+K" = "window-move-up"
+"Mod+Ctrl+L" = "column-move-right"
+"Mod+Home" = "column-focus-first"
+"Mod+End" = "column-focus-last"
+"Mod+Ctrl+Home" = "column-move-to-first"
+"Mod+Ctrl+End" = "column-move-to-last"
+
+# Focus and move between monitors
+"Mod+Shift+Left" = "output-focus-left"
+"Mod+Shift+Down" = "output-focus-down"
+"Mod+Shift+Up" = "output-focus-up"
+"Mod+Shift+Right" = "output-focus-right"
+"Mod+Shift+H" = "output-focus-left"
+"Mod+Shift+J" = "output-focus-down"
+"Mod+Shift+K" = "output-focus-up"
+"Mod+Shift+L" = "output-focus-right"
+"Mod+Shift+Ctrl+Left" = "column-move-to-output-left"
+"Mod+Shift+Ctrl+Down" = "column-move-to-output-down"
+"Mod+Shift+Ctrl+Up" = "column-move-to-output-up"
+"Mod+Shift+Ctrl+Right" = "column-move-to-output-right"
+"Mod+Shift+Ctrl+H" = "column-move-to-output-left"
+"Mod+Shift+Ctrl+J" = "column-move-to-output-down"
+"Mod+Shift+Ctrl+K" = "column-move-to-output-up"
+"Mod+Shift+Ctrl+L" = "column-move-to-output-right"
+
+# Workspaces, by position on the focused monitor
+"Mod+1" = "workspace-switch --index 1"
+"Mod+2" = "workspace-switch --index 2"
+"Mod+3" = "workspace-switch --index 3"
+"Mod+4" = "workspace-switch --index 4"
+"Mod+5" = "workspace-switch --index 5"
+"Mod+6" = "workspace-switch --index 6"
+"Mod+7" = "workspace-switch --index 7"
+"Mod+8" = "workspace-switch --index 8"
+"Mod+9" = "workspace-switch --index 9"
+"Mod+Ctrl+1" = "column-move-to-workspace --index 1"
+"Mod+Ctrl+2" = "column-move-to-workspace --index 2"
+"Mod+Ctrl+3" = "column-move-to-workspace --index 3"
+"Mod+Ctrl+4" = "column-move-to-workspace --index 4"
+"Mod+Ctrl+5" = "column-move-to-workspace --index 5"
+"Mod+Ctrl+6" = "column-move-to-workspace --index 6"
+"Mod+Ctrl+7" = "column-move-to-workspace --index 7"
+"Mod+Ctrl+8" = "column-move-to-workspace --index 8"
+"Mod+Ctrl+9" = "column-move-to-workspace --index 9"
+"Mod+Page_Down" = "workspace-next"
+"Mod+Page_Up" = "workspace-previous"
+"Mod+I" = "workspace-next"
+"Mod+U" = "workspace-previous"
+"Mod+Ctrl+Page_Down" = "column-move-to-workspace-next"
+"Mod+Ctrl+Page_Up" = "column-move-to-workspace-previous"
+"Mod+Ctrl+I" = "column-move-to-workspace-next"
+"Mod+Ctrl+U" = "column-move-to-workspace-previous"
+
+# Name, reorder, and pick workspaces. The script saves names and order to workspaces.toml.
+"Mod+N" = { action = "spawn ~/.local/bin/umbriel-workspaces name", repeat = false }
+"Mod+M" = { action = "spawn ~/.local/bin/umbriel-workspaces pick", repeat = false }
+"Mod+Shift+Page_Down" = { action = "spawn ~/.local/bin/umbriel-workspaces move down", repeat = false }
+"Mod+Shift+Page_Up" = { action = "spawn ~/.local/bin/umbriel-workspaces move up", repeat = false }
+"Mod+Shift+I" = { action = "spawn ~/.local/bin/umbriel-workspaces move down", repeat = false }
+"Mod+Shift+U" = { action = "spawn ~/.local/bin/umbriel-workspaces move up", repeat = false }
+
+# Wheel: workspaces vertically, columns horizontally or with Shift
+"Mod+WheelDown" = { action = "workspace-next", cooldown_ms = 150 }
+"Mod+WheelUp" = { action = "workspace-previous", cooldown_ms = 150 }
+"Mod+Ctrl+WheelDown" = { action = "column-move-to-workspace-next", cooldown_ms = 150 }
+"Mod+Ctrl+WheelUp" = { action = "column-move-to-workspace-previous", cooldown_ms = 150 }
+"Mod+WheelRight" = "window-focus-right"
+"Mod+WheelLeft" = "window-focus-left"
+"Mod+Ctrl+WheelRight" = "column-move-right"
+"Mod+Ctrl+WheelLeft" = "column-move-left"
+"Mod+Shift+WheelDown" = "window-focus-right"
+"Mod+Shift+WheelUp" = "window-focus-left"
+"Mod+Ctrl+Shift+WheelDown" = "column-move-right"
+"Mod+Ctrl+Shift+WheelUp" = "column-move-left"
+
+# Columns. Umbriel has no plain expel, so Mod+Period on a window that is alone in its column stacks
+# it into the next one instead of doing nothing.
+"Mod+BracketLeft" = "window-consume-or-expel-left"
+"Mod+BracketRight" = "window-consume-or-expel-right"
+"Mod+Comma" = "window-consume-from-right"
+"Mod+Period" = "window-consume-or-expel-right"
+"Mod+W" = { action = "column-toggle-tabbed", repeat = false }
+"Mod+C" = "column-center"
+
+# Size. Umbriel cannot expand a column into the free space, so Mod+Ctrl+F fills the screen instead.
+"Mod+R" = "window-cycle-primary-extent"
+"Mod+Ctrl+R" = "window-set-secondary-extent 0.5"
+"Mod+F" = { action = "window-toggle-maximize", repeat = false }
+"Mod+Shift+F" = { action = "window-toggle-fullscreen", repeat = false }
+"Mod+Ctrl+F" = { action = "window-toggle-maximize-to-edges", repeat = false }
+"Mod+Minus" = "window-modify-primary-extent -0.1"
+"Mod+Equal" = "window-modify-primary-extent +0.1"
+"Mod+Shift+Minus" = "window-modify-secondary-extent -0.1"
+"Mod+Shift+Equal" = "window-modify-secondary-extent +0.1"
+"Mod+V" = { action = "window-toggle-floating", repeat = false }
+"Mod+Shift+V" = { action = "window-focus-switch-floating", repeat = false }
+
+# Prompts, recording, and screenshots. Mod+Shift+S opens the region for annotation; Print saves it.
+"Mod+Shift+W" = { action = "spawn ~/.local/bin/window-action.sh", repeat = false }
+"Mod+Shift+A" = { action = "spawn ~/.local/bin/audio-action.sh", repeat = false }
+"Mod+Shift+R" = { action = "spawn ~/.local/bin/record-screen.sh area", repeat = false }
+"Mod+Shift+Ctrl+R" = { action = "spawn ~/.local/bin/record-screen.sh window", repeat = false }
+"Print" = { action = "spawn noctalia msg screenshot-region", repeat = false }
+"Mod+Shift+S" = { action = "spawn noctalia msg screenshot-region --annotate", repeat = false }
+"Ctrl+Print" = { action = "spawn noctalia msg screenshot-fullscreen", repeat = false }
+"Alt+Print" = { action = "spawn noctalia msg screenshot-window", repeat = false }
+"Mod+Ctrl+Shift+S" = { action = "spawn noctalia msg screenshot-window", repeat = false }
+
+# Noctalia's clipboard history, window switcher, and drawing on the screen
+"Mod+Shift+C" = { action = "spawn noctalia msg panel-toggle clipboard", repeat = false }
+"Alt+Tab" = { action = "spawn noctalia msg window-switcher hold", repeat = false }
+"Alt+Shift+Tab" = { action = "spawn noctalia msg window-switcher hold reverse", repeat = false }
+"Mod+Shift+D" = { action = "spawn noctalia msg annotate", repeat = false }
+
+# Scratchpads, which niri does not have
+"Mod+grave" = "scratchpad-toggle terminal"
+"Mod+Space" = "scratchpad-toggle stash"
+"Mod+Shift+Space" = { action = "window-move-to-scratchpad stash", repeat = false }
+"Mod+Ctrl+Space" = { action = "window-restore-from-scratchpad stash", repeat = false }
+"Mod+Tab" = "scratchpad-focus-next stash"
