@@ -48,6 +48,7 @@ Each machine and each shared layer under `common/` has the same structure:
 | `common/desktop` | Fonts, audio, desktop applications |
 | `common/dev` | Development tools and Docker |
 | `common/dev-desktop` | Niri, panels, terminals, Steam and Wine |
+| `common/noctalia-desktop` | Umbriel, the Noctalia shell and greeter; replaces `common/dev-desktop` on a machine |
 | `common/steamos` | SteamOS machines: NixOS options, bootstrap, and rebuild |
 
 The SteamOS machines import the same layers as the NixOS machines. system-manager is not NixOS, so they skip the `nixos/` directories. `common/steamos` implements the NixOS options that the remaining modules use; anything it does not declare fails their evaluation rather than being ignored. Put a setting in `nixos/` only when SteamOS cannot use it. These machines build against root's `nixos` and `system-manager` channels, set to the same release.
@@ -57,6 +58,8 @@ A machine gets the dotfiles of the layers it imports, and its own override them.
 Modules must use `config.mainUser` and `config.users.users.${config.mainUser}.home` rather than hardcoded user names or home paths.
 
 Syncthing membership is declared in `common/all/services/syncthing/topology.nix`. Machines select `philpax.syncthing.device` and supply their folder paths. A null device ID marks an unprovisioned peer, excluded until the generated ID is recorded.
+
+The two desktop layers share the applications and session services in `common/dev-desktop/base/`. `common/noctalia-desktop` reproduces the niri desktop: a Noctalia plugin in `dotfiles/.local/share/noctalia/plugins/bar` draws the bar, and `umbriel-workspaces` names and reorders workspaces. That script rewrites the machine's `workspaces.toml`, so changed names appear as uncommitted edits. A machine describes its monitors in `dotfiles/.config/umbriel/outputs.toml`.
 
 ### Dotfiles and sync
 
