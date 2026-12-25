@@ -1,31 +1,44 @@
 #!/usr/bin/env bash
-# Window actions via umbriel IPC (niri parity: resize presets + center).
-# Umbriel has no pixel sizing; the presets convert to extents relative to the
-# focused output's usable area.
+# Resize the focused window to a size in pixels, or center its column.
+# Usage: window-action.sh ["resize WxH" | center]; prompts without an argument.
 actions=(
     "resize 1280x720"
     "resize 1600x900"
     "resize 1920x1080"
-    "center"
+    center
 )
-res=$(printf '%s\n' "${actions[@]}" | fuzzel --dmenu --prompt "Window action:")
+res=${1-$(printf '%s\n' "${actions[@]}" | fuzzel --dmenu --prompt "Window action:")}
 [ -z "$res" ] && exit 0
+
+win=$(umbriel focused-window --json)
+floating=$(jq -r '.floating' <<<"$win")
 if [ "$res" = "center" ]; then
-    umbriel msg column-center
-    exit 0
+    if [ "$floating" = true ]; then
+        umbriel msg window-center
+    else
+        umbriel msg column-center
+    fi
+    exit
 fi
 res=${res#resize }
 if [[ ! "$res" =~ ^([0-9]+)x([0-9]+)$ ]]; then
     notify-send "window-action" "Invalid resolution: $res (expected WxH, e.g. 1280x960)"
     exit 1
 fi
-w=${BASH_REMATCH[1]}
-h=${BASH_REMATCH[2]}
-# TODO(trial): confirm the usable_area/logical_size key names against
-# `umbriel outputs --json`; the fallback is the paprika panel.
-dims=$(umbriel outputs --json | jq -r '.[] | select(.focused) | (.usable_area // .logical_size) | "\(.width) \(.height)"' 2>/dev/null)
-[ -n "$dims" ] || dims="1920 1080"
-read -r uw uh <<< "$dims"
-frac() { jq -nr --argjson a "$1" --argjson b "$2" '$a/$b | .*1000 | round / 1000'; }
-umbriel msg window-set-primary-extent "$(frac "$w" "$uw")"
-umbriel msg window-set-secondary-extent "$(frac "$h" "$uh")"
+
+# Umbriel sizes windows as fractions of the usable area. A tiled window's share also covers its
+# borders and one gap, out of an area less one gap.
+gap=0 border=0
+if [ "$floating" != true ]; then
+    gap=$(umbriel config get layout.gap)
+    border=$(umbriel config get appearance.border_width)
+fi
+output=$(jq -r '.output' <<<"$win")
+read -r width height < <(umbriel outputs --json | jq -r --arg output "$output" \
+    --argjson w "${BASH_REMATCH[1]}" --argjson h "${BASH_REMATCH[2]}" \
+    --argjson gap "$gap" --argjson border "$border" '
+    def share($size; $area): ($size + $gap + 2 * $border) / ($area - $gap);
+    .[] | select(.name == $output) | .usable_area
+    | "\(share($w; .width)) \([share($h; .height), 1] | min)"')
+umbriel msg window-set-primary-extent "$width"
+umbriel msg window-set-secondary-extent "$height"
