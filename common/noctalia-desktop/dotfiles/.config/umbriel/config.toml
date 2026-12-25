@@ -37,8 +37,16 @@ size = 24
 # ==============================================================================
 [layout]
 mode = "scrolling"
-gap = 4
+# niri's 4px gaps contain its focus ring. Umbriel adds the 2px borders to the gap, so the borders of
+# neighbouring windows make up the whole gap, and the struts do the rest at the screen's edges.
+gap = 0
 extent_presets = [ 0.25, 0.33333, 0.5, 0.66667 ]
+
+[layout.struts]
+left = 2
+right = 2
+top = 2
+bottom = 2
 
 [layout.scrolling]
 default_extent_fraction = 0.5
