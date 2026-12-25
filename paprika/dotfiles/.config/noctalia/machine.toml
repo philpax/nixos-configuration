@@ -1,0 +1,5 @@
+# Settings for this machine, beside the shared settings.toml.
+[idle.behavior.suspend]
+timeout = 1800
+action = "lock_and_suspend"
+enabled = true

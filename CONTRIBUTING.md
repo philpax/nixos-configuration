@@ -59,7 +59,7 @@ Modules must use `config.mainUser` and `config.users.users.${config.mainUser}.ho
 
 Syncthing membership is declared in `common/all/services/syncthing/topology.nix`. Machines select `philpax.syncthing.device` and supply their folder paths. A null device ID marks an unprovisioned peer, excluded until the generated ID is recorded.
 
-The two desktop layers share the applications and session services in `common/dev-desktop/base/`. `common/noctalia-desktop` reproduces the niri desktop: a Noctalia plugin in `dotfiles/.local/share/noctalia/plugins/bar` draws the bar, and `umbriel-workspaces` names and reorders workspaces. That script rewrites the machine's `workspaces.toml`, so changed names appear as uncommitted edits. A machine describes its monitors in `dotfiles/.config/umbriel/outputs.toml`.
+The two desktop layers share the applications and session services in `common/dev-desktop/base/`. `common/noctalia-desktop` reproduces the niri desktop: a Noctalia plugin in `dotfiles/.local/share/noctalia/plugins/bar` draws the bar, and `umbriel-workspaces` names and reorders workspaces. That script rewrites the machine's `workspaces.toml`, so changed names appear as uncommitted edits. A machine describes its monitors in `dotfiles/.config/umbriel/outputs.toml`, and whether it suspends in `dotfiles/.config/noctalia/machine.toml`.
 
 ### Dotfiles and sync
 

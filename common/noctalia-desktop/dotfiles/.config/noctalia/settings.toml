@@ -175,17 +175,18 @@ offset_y = 4
 # ==============================================================================
 # Idle, lock screen, night light (replacing swayidle, swaylock, and sunsetr)
 # ==============================================================================
+# A machine that should also suspend defines idle.behavior.suspend in ~/.config/noctalia/machine.toml.
 [idle]
-behavior_order = [ "lock", "suspend" ]
+behavior_order = [ "lock", "screen-off", "suspend" ]
 
 [idle.behavior.lock]
 timeout = 900
 action = "lock"
 enabled = true
 
-[idle.behavior.suspend]
-timeout = 1800
-action = "lock_and_suspend"
+[idle.behavior.screen-off]
+timeout = 960
+action = "screen_off"
 enabled = true
 
 [lockscreen]
