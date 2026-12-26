@@ -6,8 +6,8 @@ font-style = Regular
 background = 000000
 background-opacity = 0.8
 
-window-padding-x = 4
-window-padding-y = 4
+window-padding-x = 0
+window-padding-y = 0
 
 # New windows inherit the current window's working directory (via shell
 # integration's cwd reporting), so ctrl+shift+enter opens in the same dir.
