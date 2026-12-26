@@ -25,15 +25,14 @@ in
 {
   imports = [
     moonshine.nixosModules.default
-    ({ lib, utils, ... }: {
-      systemd.services.moonshine = {
+    ({ lib, ... }: {
+      systemd.services."moonshine@${cfg.user}" = {
         unitConfig.AssertPathExists = configFile;
-        serviceConfig.ExecStart = lib.mkForce (
-          utils.escapeSystemdExecArgs [
-            (lib.getExe cfg.package)
-            configFile
-          ]
-        );
+        # The empty entry clears the template's ExecStart.
+        serviceConfig.ExecStart = lib.mkForce [
+          ""
+          "${lib.getExe' cfg.package "start-moonshine.sh"} ${configFile}"
+        ];
       };
     })
   ];
