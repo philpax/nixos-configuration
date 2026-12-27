@@ -2,7 +2,7 @@ function vclip --description 'Cut, transcode, and downscale a video clip for soc
 
     argparse -n vclip --min-args 0 --max-args 2 \
         h/help \
-        start= end= duration= \
+        start= end= duration= speed= \
         crf= preset= max-height= suffix= \
         force dry-run -- $argv
     or return 1
@@ -14,7 +14,8 @@ function vclip --description 'Cut, transcode, and downscale a video clip for soc
             'Cut a video and re-encode it as a social-media-ready H.264/AAC MP4: yuv420p,' \
             'High profile, a two-second keyframe interval, faststart, and audio downmixed to' \
             'stereo AAC at 48 kHz. The video is downscaled to --max-height but never upscaled,' \
-            'and metadata and chapters are dropped.' \
+            'and metadata and chapters are dropped. Playback speed changes with --speed while' \
+            'preserving pitch.' \
             '' \
             'Times accept [HH:]MM:SS[.fff] or plain seconds.' \
             '' \
@@ -24,6 +25,7 @@ function vclip --description 'Cut, transcode, and downscale a video clip for soc
             '  --duration <time>    Length of the clip.' \
             '' \
             'Options:' \
+            '  --speed <factor>     Playback speed; below 1 slows, above 1 speeds up (default: 1).' \
             '  --crf <0-51>         x264 quality; lower is better (default: 23).' \
             '  --preset <name>      x264 speed/quality preset (default: slow).' \
             '  --max-height <px>    Maximum output height; 0 disables scaling (default: 1080).' \
@@ -97,6 +99,15 @@ function vclip --description 'Cut, transcode, and downscale a video clip for soc
         return 1
     end
 
+    set -l speed 1
+    if set -q _flag_speed
+        if not string match -qr '^([0-9]+(\.[0-9]+)?|\.[0-9]+)$' -- "$_flag_speed"; or test (math "$_flag_speed") -le 0
+            echo 'vclip: --speed must be a positive number (e.g. 0.5 or 2)' >&2
+            return 1
+        end
+        set speed (math "$_flag_speed")
+    end
+
     set -l crf 23
     if set -q _flag_crf
         set crf $_flag_crf
@@ -141,11 +152,22 @@ function vclip --description 'Cut, transcode, and downscale a video clip for soc
     end
 
     # A two-second keyframe interval keeps seeking, cuts, and platform re-uploads predictable.
+    # avg_frame_rate is reliable for variable-frame-rate recordings, whose r_frame_rate is often
+    # just the container timebase (for example 90000/1).
     set -l gop 120
-    set -l rate (ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 -- "$input")
-    if string match -qr '^[0-9]+(/[0-9]+)?$' -- "$rate"
-        set -l g (math "round($rate * 2)")
-        test $g -gt 0; and set gop $g
+    set -l output_rate
+    set -l rate (ffprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate -of csv=p=0 -- "$input")
+    if not string match -qr '^[1-9][0-9]*(/[1-9][0-9]*)?$' -- "$rate"
+        set rate (ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 -- "$input")
+    end
+    if string match -qr '^[1-9][0-9]*(/[1-9][0-9]*)?$' -- "$rate"
+        set output_rate $rate
+        if test $speed -lt 1
+            # Slowing down stretches frame timestamps; lower the output rate to match rather
+            # than duplicating frames to fill the original rate.
+            set output_rate (math -s 6 "$rate * $speed")
+        end
+        set gop (math "max(1, round($output_rate * 2))")
     end
 
     # Without scaling, crop the odd pixel off a non-standard source so x264 accepts it.
@@ -154,11 +176,34 @@ function vclip --description 'Cut, transcode, and downscale a video clip for soc
         set vf "scale=w=-2:h='min($max_height,ih)':flags=lanczos,setsar=1,format=yuv420p"
     end
 
+    set -l af_args
+    set -l output_duration $duration
+    if test $speed -ne 1
+        if test -n "$output_rate"
+            set vf "setpts=PTS/$speed,fps=$output_rate,$vf"
+        else
+            set vf "setpts=PTS/$speed,$vf"
+        end
+        set output_duration (math -s 6 "$duration / $speed")
+        set -l remaining $speed
+        set -l chain
+        while test $remaining -gt 2
+            set -a chain atempo=2
+            set remaining (math "$remaining / 2")
+        end
+        while test $remaining -lt 0.5
+            set -a chain atempo=0.5
+            set remaining (math "$remaining / 0.5")
+        end
+        set -a chain "atempo=$remaining"
+        set af_args -af (string join , $chain)
+    end
+
     set -l cmd ffmpeg -hide_banner -nostdin -loglevel warning -stats \
-        -ss $start -i "$input" -t $duration \
+        -ss $start -i "$input" -t $output_duration \
         -map 0:v:0 -map '0:a:0?' \
         -c:v libx264 -preset $preset -crf $crf -profile:v high -g $gop \
-        -vf $vf \
+        -vf $vf $af_args \
         -c:a aac -b:a 192k -ar 48000 -ac 2 \
         -sn -dn -map_metadata -1 -map_chapters -1 \
         -movflags +faststart
@@ -174,6 +219,6 @@ function vclip --description 'Cut, transcode, and downscale a video clip for soc
         return 0
     end
 
-    printf 'Clip: %ss at %ss, crf %s, preset %s -> %s\n' "$duration" "$start" "$crf" "$preset" "$output"
+    printf 'Clip: %ss at %ss, %sx, crf %s, preset %s -> %s\n' "$duration" "$start" "$speed" "$crf" "$preset" "$output"
     $cmd
 end
