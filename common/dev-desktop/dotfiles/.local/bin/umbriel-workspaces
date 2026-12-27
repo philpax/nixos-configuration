@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -36,6 +37,25 @@ def umbriel(*args: str) -> str:
     if result.returncode:
         raise Failure((result.stderr or result.stdout).strip())
     return result.stdout
+
+
+def release_launch() -> None:
+    """Tell Umbriel that this launch opens no window.
+
+    Until then it keeps the workspace the key was pressed on, even once it is empty and undeclared.
+    It only accepts this from the launched process itself, so the umbriel command cannot be used.
+    """
+    token = os.environ.pop("UMBRIEL_LAUNCH_TOKEN", None)
+    path = os.environ.get("UMBRIEL_SOCKET")
+    if not token or not path:
+        return
+    with socket.socket(socket.AF_UNIX) as connection:
+        connection.settimeout(2)
+        connection.connect(path)
+        request = {"cmd": "workspaces", "launch_token": token}
+        connection.sendall(json.dumps(request).encode() + b"\n")
+        # The reply is sent after the release.
+        connection.recv(1)
 
 
 def live() -> list[dict]:
@@ -174,6 +194,7 @@ def clear() -> None:
     umbriel("msg", "workspace-switch", "--index", str(spare[-1]["index"]))
     wait_for(lambda ws: focused(ws)["id"] == spare[-1]["id"])
     write([entry for entry in declared() if entry[0] != current["name"]])
+    wait_for(lambda ws: not any(w["named"] and w["name"] == current["name"] for w in ws))
 
 
 def place(workspace_id: str, index: int) -> None:
@@ -234,6 +255,7 @@ def prompt(text: str, choices: list[str]) -> str:
 
 def main(argv: list[str]) -> int:
     try:
+        release_launch()
         match argv:
             case ["name", *rest] if len(rest) < 2:
                 name = rest[0].strip() if rest else prompt("Workspace name (-=clear): ", [])
