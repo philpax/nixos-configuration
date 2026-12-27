@@ -9,7 +9,6 @@
     # Flakes whose outputs are used. The Noctalia family's cachix branches hold the newest commits
     # that its binary cache has.
     ananke.url = "github:philpax/ananke";
-    biri.url = "github:barrulus/biri";
     blackbird.url = "github:philpax/blackbird";
     ik-llama-cpp.url = "github:ikawrakow/ik_llama.cpp";
     llama-cpp.url = "github:ggml-org/llama.cpp";
@@ -22,7 +21,6 @@
     nix-vrft.url = "github:Naraenda/nix-vrft";
     paseo.url = "github:getpaseo/paseo";
     ttt.url = "github:eugenioenko/ttt";
-    xwayland-satellite.url = "github:Supreeeme/xwayland-satellite";
 
     # Source trees.
     alsa-ucm-conf = {
@@ -55,10 +53,6 @@
     };
     nixpkgs-xr = {
       url = "github:nix-community/nixpkgs-xr";
-      flake = false;
-    };
-    qml-niri = {
-      url = "github:imiric/qml-niri";
       flake = false;
     };
     redlib = {
