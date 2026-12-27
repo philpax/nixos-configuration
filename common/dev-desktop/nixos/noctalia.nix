@@ -35,7 +35,6 @@ in
 
   programs.luciole.enable = true;
 
-  services.displayManager.sddm.enable = false;
   services.displayManager.noctalia-greeter = {
     enable = true;
     settings = {

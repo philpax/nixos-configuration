@@ -1,9 +1,6 @@
-{ lib, pkgs, ... }:
+{ pkgs, ... }:
 {
   networking.networkmanager.enable = true;
-
-  # A layer with its own greeter overrides this.
-  services.displayManager.sddm.enable = lib.mkDefault true;
 
   services.pulseaudio.enable = false;
   security.rtkit.enable = true;
