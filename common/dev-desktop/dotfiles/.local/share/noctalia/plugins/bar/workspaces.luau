@@ -70,19 +70,24 @@ local function cell(slot: number, workspace)
   }, { source })
 end
 
--- What is drawn between two workspaces, or at either end of the list. The slope belongs mostly to the left
--- one in its top half, and to the right one in its bottom half, so those are what a click there focuses.
+-- What is drawn between two workspaces, or at either end of the list. The slope belongs mostly to the right
+-- one in its top half, and to the left one in its bottom half, so those are what a click there focuses.
 local function join(left, right)
   if left == nil then
     -- The bar starts upright, so this makes up for the padding of a slope.
     return ui.box({ width = theme.padding - theme.bodyPadding, height = theme.height, fill = colorOf(right) })
   end
   local line = if right and not left.named and not right.named then theme.tones.neutral.line else nil
-  local strips = theme.join(
+  local slope = theme.join(
     theme.plain(colorOf(left)),
     theme.plain(if right then colorOf(right) else theme.clear),
     line
   )
+  -- Workspaces lean the other way from the status pills, so the steps go from the bottom.
+  local strips = {}
+  for step = #slope, 1, -1 do
+    table.insert(strips, slope[step])
+  end
   local function half(first: number, last: number, workspace)
     return ui.column({
       width = theme.joinWidth(line),
@@ -93,8 +98,8 @@ local function join(left, right)
   end
   local middle = #strips / 2
   return ui.column({ width = theme.joinWidth(line), height = theme.height, gap = 0 }, {
-    half(1, middle, left),
-    half(middle + 1, #strips, right),
+    half(1, middle, right),
+    half(middle + 1, #strips, left),
   })
 end
 
