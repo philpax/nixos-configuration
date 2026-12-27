@@ -167,7 +167,7 @@ end
 
 pills.network = {
   group = "network",
-  sample = "net 255.255.255.255 ↓999K ↑999K",
+  sample = "net ↓999K ↑999K",
   interval = 5000,
   poll = function(show)
     run(NETWORK, function(output)
@@ -182,9 +182,10 @@ pills.network = {
       else
         show({
           parts = {
-            dim(if address == "-" then "net" else `net {address}`),
+            dim("net"),
             `↓{rate(tonumber(received))} ↑{rate(tonumber(sent))}`,
           },
+          tooltip = if address ~= "-" then address else nil,
         })
       end
     end)
