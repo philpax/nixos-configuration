@@ -75,11 +75,11 @@
         "nixpkgs": "nixpkgs_3"
       },
       "locked": {
-        "lastModified": 1797958288,
-        "narHash": "sha256-W9PFGhnNdl3oIZn8ekUHRqkJdi5fwU7+lhKDJxMRMkA=",
+        "lastModified": 1798341612,
+        "narHash": "sha256-jBs9j/WyRDT3KVOsAhY9NCXgVOl4yy2Kct/8/Dxpemg=",
         "owner": "philpax",
         "repo": "blackbird",
-        "rev": "6e722cda8a51d64d024d61c03ce5e0a9df961d88",
+        "rev": "7bd2a825fdf1eb7487d773d3326092b787a0275b",
         "type": "github"
       },
       "original": {
