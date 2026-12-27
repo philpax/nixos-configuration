@@ -7,7 +7,7 @@ import pytest
 
 SCRIPT = (
     Path(__file__).resolve().parent.parent
-    / "common/noctalia-desktop/dotfiles/.local/bin/umbriel-workspaces"
+    / "common/dev-desktop/dotfiles/.local/bin/umbriel-workspaces"
 )
 
 
@@ -55,7 +55,8 @@ def test_only_new_workspaces_are_pinned_to_the_current_output(tool):
     ]
 
 
-def test_paprika_declares_names_the_tool_can_edit(tool):
-    file = SCRIPT.parents[5] / "paprika/dotfiles/.config/umbriel/workspaces.toml"
+@pytest.mark.parametrize("machine", ["mindgame", "paprika", "patlabor"])
+def test_machines_declare_names_the_tool_can_edit(tool, machine):
+    file = SCRIPT.parents[5] / machine / "dotfiles/.config/umbriel/workspaces.toml"
     text = file.read_text()
     assert tool.render(list(tool.parse(text).items())) == text

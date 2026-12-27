@@ -1,6 +1,5 @@
 {
   _class,
-  config,
   pkgs,
   ...
 }:
@@ -32,7 +31,7 @@
   boot.loader.systemd-boot.sortKey = "z_nixos";
 
   # Load the NVIDIA modules in the initrd so the GPU is fully up long before
-  # graphical.target. Otherwise SDDM's weston greeter can open the DRM node
+  # graphical.target. Otherwise the greeter's compositor can open the DRM node
   # while nvidia-drm is still initialising, EGL fails, and the greeter dies
   # without a retry — leaving a black screen at "Reached target Graphical Interface".
   boot.initrd.kernelModules = [
@@ -44,34 +43,9 @@
 
   services.xserver.videoDrivers = [ "nvidia" ];
 
-  # Restrict the SDDM greeter to the MSI ultrawide — the Dell portrait's
-  # hotplug churn crashes the weston greeter. Connector names can change.
-  services.displayManager.sddm.wayland.compositorCommand =
-    let
-      # Written by hand: the nixpkgs INI generator can't emit repeated
-      # [output] sections, which is how weston expresses multiple outputs.
-      greeterIni = pkgs.writeText "sddm-greeter.ini" ''
-        [keyboard]
-        keymap_model=${config.services.xserver.xkb.model}
-        keymap_layout=${config.services.xserver.xkb.layout}
-        keymap_variant=${config.services.xserver.xkb.variant}
-        keymap_options=${config.services.xserver.xkb.options}
-
-        [libinput]
-        enable-tap=${if config.services.libinput.mouse.tapping then "true" else "false"}
-        left-handed=${if config.services.libinput.mouse.leftHanded then "true" else "false"}
-
-        # Only the MSI (DP-1) stays on; unlisted outputs keep their current mode.
-        [output]
-        name=HDMI-A-2
-        mode=off
-
-        [output]
-        name=DP-3
-        mode=off
-      '';
-    in
-    "${pkgs.weston}/bin/weston --shell=kiosk -c ${greeterIni}";
+  # Log in on the ultrawide only: the portrait Dell's hotplugging has crashed greeters before.
+  services.displayManager.noctalia-greeter.settings.output.name =
+    "Microstep MSI MAG342CQR DB6H261C01393";
 
   # RTX 5090 (Blackwell, sm_120).
   ai.cudaCapabilities = [ "12.0" ];

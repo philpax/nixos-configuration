@@ -2,7 +2,7 @@ function refresh-display-env --description 'Re-sync display/session env vars fro
     # Multiplexer servers (zellij, tmux) capture their environment when the server
     # starts and never update it. If the compositor restarts, or the server outlives
     # the login session, every shell inside inherits a stale WAYLAND_DISPLAY and GUI
-    # programs fail with "NoCompositorListening". niri-session imports the live values
+    # programs fail with "NoCompositorListening". start-umbriel imports the live values
     # into the systemd user manager, so that's the authoritative source to re-read.
 
     set -l vars WAYLAND_DISPLAY DISPLAY XDG_RUNTIME_DIR XAUTHORITY \

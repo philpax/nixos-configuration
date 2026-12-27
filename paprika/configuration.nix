@@ -7,7 +7,7 @@
     ../common/desktop/configuration.nix
     ../common/ai-use/configuration.nix
     ../common/dev/configuration.nix
-    ../common/noctalia-desktop/configuration.nix
+    ../common/dev-desktop/configuration.nix
   ];
 
   system.stateVersion = "24.11";

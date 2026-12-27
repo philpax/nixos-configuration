@@ -4,6 +4,6 @@ function lovr.conf(t)
   -- sort order (higher = nearer the top of the overlay stack).
   t.headset.overlay = 6
 
-  -- Headset-only: no desktop mirror window cluttering the niri layout.
+  -- Headset-only: no desktop mirror window cluttering the desktop.
   t.window = nil
 end

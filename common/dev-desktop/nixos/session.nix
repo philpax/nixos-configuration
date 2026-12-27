@@ -1,37 +1,79 @@
+# What the session needs besides the compositor and shell in noctalia.nix.
 { pkgs, ... }:
-
-let
-  # Tracking the upstream flake directly rather than the nixpkgs channel build
-  # (the flake's default package builds from git HEAD, so it carries newer fixes).
-  pins = import ../../../lib/pins.nix;
-  xwayland-satellite =
-    pins.inputs.xwayland-satellite.packages.${pkgs.stdenv.hostPlatform.system}.default;
-in
 {
-  imports = [ ../base/session.nix ];
+  programs.dconf.enable = true;
+  environment.pathsToLink = [ "/share/gsettings-schemas" ];
+  services.gvfs.enable = true;
+  services.udisks2.enable = true;
+  services.upower.enable = true;
+  hardware.bluetooth.enable = true;
+  services.blueman.enable = true;
+  services.udev.packages = [ pkgs.libgphoto2 ];
 
-  # Niri compositor + fork/config selection: see ./niri.nix.
+  # Enable 32-bit graphics support for Wine etc.
+  hardware.graphics.enable32Bit = true;
 
-  environment.systemPackages = with pkgs; [
-    mako
-    swaybg
-    anyrun # Mod+D launcher; rink plugin gives live arithmetic and unit conversion
-    swaylock
-    swayidle
-    xwayland-satellite
-    sunsetr
-  ];
+  programs.steam.enable = true;
 
-  # Route portal requests away from xdg-desktop-portal-gnome, which leaks
-  # memory unboundedly waiting for gnome-shell on non-GNOME sessions
-  # (was peaking at >100G swap before the OOM killer caught it).
-  # niri's nixpkgs module forces the gnome backend into extraPortals; this
-  # config keeps it installed but idle by sending real traffic to gtk/wlr.
-  xdg.portal = {
-    config.common = {
-      "org.freedesktop.impl.portal.ScreenCast" = [ "wlr" ];
-      "org.freedesktop.impl.portal.Screenshot" = [ "wlr" ];
+  # gpu-screen-recorder (sets cap_sys_admin on gsr-kms-server to avoid root prompts)
+  programs.gpu-screen-recorder.enable = true;
+
+  security.polkit.enable = true;
+
+  environment.systemPackages =
+    import ../packages/session.nix { inherit pkgs; }
+    ++ (with pkgs; [
+      glib # provides gsettings
+      gsettings-desktop-schemas # provides org.gnome.desktop.interface schema
+      nwg-look # GTK theme/icon/cursor/font configuration
+      polkit_gnome
+      nautilus
+      ffmpegthumbnailer # video thumbnails/previews in nautilus
+      file-roller
+      gvfs
+      samba
+      wsdd
+      gpu-screen-recorder
+      slurp
+      art
+
+      # Wine (Full variant includes wine-mono)
+      wineWow64Packages.stableFull
+      winetricks
+      umu-launcher # run arbitrary Windows apps/installers under Proton (umu-run)
+
+      quickemu
+      quickgui
+
+      appimage-run
+    ]);
+
+  systemd.user.services.polkit-gnome-authentication-agent-1 = {
+    description = "polkit-gnome-authentication-agent-1";
+    wantedBy = [ "graphical-session.target" ];
+    wants = [ "graphical-session.target" ];
+    after = [ "graphical-session.target" ];
+    serviceConfig = {
+      Type = "simple";
+      ExecStart = "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
+      Restart = "on-failure";
+      RestartSec = 1;
+      TimeoutStopSec = 10;
     };
-    extraPortals = [ pkgs.xdg-desktop-portal-wlr ];
   };
+
+  xdg.portal.config.common.default = [ "gtk" ];
+
+  # Belt-and-braces against the Realtime-portal leak (flatpak/xdg-desktop-portal#1416).
+  # 1.21.1 and later should fix the leak itself; these caps just ensure that if
+  # it ever recurs, the portal gets killed quickly instead of burning tens of GB
+  # of swap.
+  systemd.user.services.xdg-desktop-portal.serviceConfig = {
+    MemoryMax = "512M";
+    MemorySwapMax = "0";
+    RuntimeMaxSec = "1h";
+    Restart = "always";
+  };
+
+  services.gnome.gcr-ssh-agent.enable = false;
 }
