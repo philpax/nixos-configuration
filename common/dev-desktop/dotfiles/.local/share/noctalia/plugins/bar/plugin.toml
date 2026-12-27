@@ -29,14 +29,13 @@ hover_highlight = false
   label_key = "settings.kind.label"
   default = "clock"
 
-# The bar's background and the line under it. Noctalia's own bar background takes its colour from the
-# theme, and its border runs along every edge.
+# The bar's background. Noctalia's own takes its colour from the theme.
 [[layer]]
 id = "background"
 entry = "background.luau"
 layer = "bottom"
 anchors = ["top", "left", "right"]
-height = 40 # more than the 27 it draws, whatever the interface scale
+height = 40 # more than the 24 it draws, whatever the interface scale
 exclusive_zone = -1
 click_through = true
 visible = true

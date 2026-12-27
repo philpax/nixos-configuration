@@ -1,7 +1,6 @@
 -- Shared look.
 local theme = {
   height = 24,
-  border = 3,
   font = "CozetteUI",
   fontSize = 13,
   -- It is monospaced, so a sample string's width is its length times this.
@@ -9,37 +8,77 @@ local theme = {
   padding = 8,
   fg = "#ffffff",
   background = "#2b303b80",
-  line = "#646e7d80",
-  good = "#3aa54b80",
-  critical = "#a53a3a80",
-  muted = "#696c7280",
-  idleActive = "#848aa580",
+  dimmed = "#ffffffa0",
+  -- The same two, on a warning's light background
+  ink = "#0c0e14",
+  inkDimmed = "#0c0e14b0",
 }
 
--- Pills share one saturation, value, and alpha, and differ by hue.
-function theme.hue(degrees: number): string
-  local s, v = 0.6, 0.647
-  local c = v * s
-  local h = (degrees % 360) / 60
-  local x = c * (1 - math.abs(h % 2 - 1))
-  local r, g, b = 0, 0, 0
-  if h < 1 then r, g = c, x
-  elseif h < 2 then r, g = x, c
-  elseif h < 3 then g, b = c, x
-  elseif h < 4 then g, b = x, c
-  elseif h < 5 then r, b = x, c
-  else r, b = c, x end
-  local function byte(channel: number): number
-    return math.floor((channel + v - c) * 255 + 0.5)
-  end
-  return string.format("#%02x%02x%02x80", byte(r), byte(g), byte(b))
+local function byte(linear: number): number
+  local value = if linear <= 0.0031308 then 12.92 * linear else 1.055 * linear ^ (1 / 2.4) - 0.055
+  return math.floor(math.clamp(value, 0, 1) * 255 + 0.5)
 end
 
--- Each pill takes an even slice of the colour wheel, in bar order.
-local PILLS = 17
-function theme.slice(index: number): string
-  return theme.hue(360 * index / PILLS)
+-- OKLCH, unlike HSV, keeps every hue equally bright.
+local function oklch(lightness: number, chroma: number, hue: number, alpha: number): string
+  local a, b = chroma * math.cos(math.rad(hue)), chroma * math.sin(math.rad(hue))
+  local l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ^ 3
+  local m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ^ 3
+  local s = (lightness - 0.0894841775 * a - 1.2914855480 * b) ^ 3
+  return string.format(
+    "#%02x%02x%02x%02x",
+    byte(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+    byte(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+    byte(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s),
+    math.floor(alpha * 255 + 0.5)
+  )
 end
+
+-- The colour that `top` gives when drawn over `bottom`, both "#rrggbbaa"
+local function over(top: string, bottom: string): string
+  local function channel(color: string, index: number): number
+    return tonumber(color:sub(2 * index, 2 * index + 1), 16) / 255
+  end
+  local topAlpha, bottomAlpha = channel(top, 4), channel(bottom, 4) * (1 - channel(top, 4))
+  local alpha = topAlpha + bottomAlpha
+  local result = "#"
+  for index = 1, 3 do
+    local mixed = (channel(top, index) * topAlpha + channel(bottom, index) * bottomAlpha) / alpha
+    result ..= string.format("%02x", math.floor(mixed * 255 + 0.5))
+  end
+  return result .. string.format("%02x", math.floor(alpha * 255 + 0.5))
+end
+
+-- `base` is behind the whole pill, and `fill` is drawn over it as far as the pill's level. A warning
+-- keeps the hue but takes the light pair, under dark text. `filled` is what the two look like together,
+-- and `line` divides the pills of a group.
+local function tone(lightness: number, chroma: number, hue: number, base: string?)
+  local function pair(base: string, fill: string)
+    return { base = base, fill = fill, filled = over(fill, base) }
+  end
+  local normal = pair(base or oklch(lightness, chroma, hue, 0.35), oklch(lightness, chroma, hue, 0.7))
+  normal.line = oklch(0.68, chroma, hue, 0.6)
+  normal.light = pair(oklch(0.64, chroma, hue, 0.9), oklch(0.8, chroma, hue, 1))
+  return normal
+end
+
+-- Groups meet without a line, so an empty pill has to show its hue: its base is the more saturated.
+local function group(hue: number)
+  return tone(0.52, 0.08, hue, oklch(0.5, 0.13, hue, 0.42))
+end
+
+-- A pill has its group's tone until its state calls for one of the last two. The groups stay clear
+-- of red and green, so that those always mean something.
+theme.tones = {
+  network = group(250),
+  device = group(272),
+  ai = group(294),
+  system = group(316),
+  power = group(338),
+  neutral = tone(0.52, 0.02, 294), -- the tray's colour in common.toml is this one's base
+  good = tone(0.58, 0.14, 148),
+  critical = tone(0.56, 0.18, 25),
+}
 
 -- Noctalia centres text two pixels too low for this font.
 function theme.label(text: string, color: string?, drop: number?)

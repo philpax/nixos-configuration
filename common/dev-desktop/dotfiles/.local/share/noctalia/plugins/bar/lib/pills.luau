@@ -1,12 +1,10 @@
 --!nonstrict
 -- The status pills. Each has:
---   hue            its slice of the colour wheel, in bar order
+--   group          its tone in theme.tones, shared with its neighbours
 --   sample         the widest text to expect
 --   interval       milliseconds between polls
 --   poll(show)     read the value and call show(state), or show(nil) to hide the pill
 --   start, click, step   optional: set up, handle a click, handle a scroll
-local theme = require("./theme.luau")
-
 local SCRIPTS = noctalia.expandPath("~/.config/noctalia/scripts")
 
 local function run(command, callback: (string) -> ())
@@ -21,6 +19,15 @@ local function stepped(value: number, steps: number): number
   return math.clamp(from + steps * 5, 0, 100)
 end
 
+local function dim(text: string)
+  return { dim = text }
+end
+
+-- The tone for a level that is a problem when high, or nil below both limits.
+local function above(level: number, warning: number, critical: number): string?
+  return if level >= critical then "critical" elseif level >= warning then "warning" else nil
+end
+
 local pills = {}
 
 -- Idle inhibitor -----------------------------------------------------------------------------
@@ -33,14 +40,14 @@ local inhibited = false
 
 local function showIdle(show)
   show({
-    text = if inhibited then "idl on" else "idl",
-    color = if inhibited then theme.idleActive else nil,
+    parts = if inhibited then { "idl on" } else { dim("idl") },
+    level = if inhibited then 1 else 0,
     tooltip = if inhibited then "Staying awake" else "Idle lock and suspend are on",
   })
 end
 
 pills.idle = {
-  hue = 0,
+  group = "power",
   interval = 3600000,
   start = function()
     noctalia.runAsync(`{RELEASE}; noctalia msg caffeine-disable`)
@@ -63,18 +70,19 @@ pills.idle = {
 -- Tailscale ----------------------------------------------------------------------------------
 
 pills.tailscale = {
-  hue = 1,
+  group = "network",
   interval = 5000,
   poll = function(show)
     run({ "fish", SCRIPTS .. "/tailscale-exit.fish" }, function(output)
       local status = noctalia.json.decode(output)
       if status == nil then
-        show({ text = "ts" })
+        show({ parts = { dim("ts") } })
         return
       end
       show({
-        text = status.text,
-        color = if status.class == "on" then theme.good else nil,
+        parts = { if status.class == "off" then dim(status.text) else status.text },
+        level = if status.class == "on" then 1 else 0,
+        tone = if status.class == "on" then "good" else nil,
         tooltip = status.tooltip,
       })
     end)
@@ -90,8 +98,12 @@ pills.tailscale = {
 
 local volume = 0
 
+local function showVolume(show)
+  show({ parts = { dim("vol"), `{volume}%` }, level = volume / 100 })
+end
+
 pills.volume = {
-  hue = 2,
+  group = "device",
   sample = "vol 100%",
   interval = 10000,
   start = function(show)
@@ -107,14 +119,14 @@ pills.volume = {
     run({ "wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@" }, function(output)
       local level = tonumber(output:match("Volume: ([%d.]+)"))
       if level == nil then
-        show({ text = "vol ?" })
+        show({ parts = { dim("vol"), "?" } })
         return
       end
       volume = math.floor(level * 100 + 0.5)
       if output:find("MUTED", 1, true) then
-        show({ text = "vol mute", color = theme.muted })
+        show({ parts = { dim("vol"), dim("mute") }, tone = "neutral" })
       else
-        show({ text = `vol {volume}%` })
+        showVolume(show)
       end
     end)
   end,
@@ -123,7 +135,7 @@ pills.volume = {
   end,
   step = function(steps, show)
     volume = stepped(volume, steps)
-    show({ text = `vol {volume}%` })
+    showVolume(show)
     noctalia.runAsync({ "wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", `{volume}%` })
   end,
 }
@@ -154,7 +166,7 @@ local function rate(bytes: number): string
 end
 
 pills.network = {
-  hue = 3,
+  group = "network",
   sample = "net 255.255.255.255 ↓999K ↑999K",
   interval = 5000,
   poll = function(show)
@@ -162,14 +174,18 @@ pills.network = {
       -- NetworkManager's states can contain spaces, as in "connected (local only)".
       local state, address, received, sent = output:match("^(.-) (%S+) (%d+) (%d+)$")
       if state == "disconnected" then
-        show({ text = "net ✗", color = theme.critical })
+        show({ parts = { dim("net"), "✗" }, level = 1, tone = "critical" })
       elseif state == "connecting" then
-        show({ text = "net…" })
+        show({ parts = { dim("net…") } })
       elseif state == nil then
-        show({ text = "net" })
+        show({ parts = { dim("net") } })
       else
-        local prefix = if address == "-" then "" else address .. " "
-        show({ text = `net {prefix}↓{rate(tonumber(received))} ↑{rate(tonumber(sent))}` })
+        show({
+          parts = {
+            dim(if address == "-" then "net" else `net {address}`),
+            `↓{rate(tonumber(received))} ↑{rate(tonumber(sent))}`,
+          },
+        })
       end
     end)
   end,
@@ -177,10 +193,11 @@ pills.network = {
 
 -- Power profile ------------------------------------------------------------------------------
 
+-- Whether the pill is lit, and its tone if that is not the group's
 local PROFILES = {
-  performance = theme.critical,
-  balanced = theme.hue(222),
-  ["power-saver"] = theme.good,
+  performance = { lit = true },
+  balanced = { lit = false },
+  ["power-saver"] = { lit = true, tone = "good" },
 }
 
 -- Noctalia runs power-profiles-daemon on every machine. Without firmware power modes behind it, the
@@ -188,7 +205,7 @@ local PROFILES = {
 local FIRMWARE_MODES = "/sys/firmware/acpi/platform_profile"
 
 pills.power = {
-  hue = 0,
+  group = "power",
   interval = 10000,
   poll = function(show)
     if not noctalia.fileExists(FIRMWARE_MODES) then
@@ -196,9 +213,11 @@ pills.power = {
       return
     end
     run({ "powerprofilesctl", "get" }, function(profile)
+      local style = PROFILES[profile] or PROFILES.balanced
       show(if profile ~= "" then {
-        text = "pwr",
-        color = PROFILES[profile] or "#00000000",
+        parts = { if style.lit then "pwr" else dim("pwr") },
+        level = if style.lit then 1 else 0,
+        tone = style.tone,
         tooltip = profile,
       } else nil)
     end)
@@ -208,9 +227,9 @@ pills.power = {
 -- AI usage -----------------------------------------------------------------------------------
 
 -- The scripts print "<percent>|<reset time>|<status>", or nothing for an unused provider.
-local function usage(hue: number, prefix: string, command: { string })
+local function usage(prefix: string, command: { string })
   return {
-    hue = hue,
+    group = "ai",
     sample = prefix .. " 100% (Wed 00:00)",
     interval = 300000,
     poll = function(show)
@@ -220,99 +239,124 @@ local function usage(hue: number, prefix: string, command: { string })
           show(nil)
           return
         end
-        local body
+        local parts = { dim(prefix) }
         if percent == "" then
-          body = ({ auth = "sign in", ["rate-limit"] = "rate limited" })[status] or "unavailable"
-        elseif status ~= "ok" then
-          local stale = ({ auth = "stale: auth", ["rate-limit"] = "stale: limited" })[status] or "stale"
-          body = `{percent}% ({stale})`
+          table.insert(parts, ({ auth = "sign in", ["rate-limit"] = "rate limited" })[status] or "unavailable")
         else
-          body = percent .. "%" .. (if reset ~= "" then ` ({reset})` else "")
+          table.insert(parts, percent .. "%")
+          if status ~= "ok" then
+            local stale = ({ auth = "stale: auth", ["rate-limit"] = "stale: limited" })[status] or "stale"
+            table.insert(parts, dim(`({stale})`))
+          elseif reset ~= "" then
+            table.insert(parts, dim(`({reset})`))
+          end
         end
-        show({ text = `{prefix} {body}` })
+        local level = (tonumber(percent) or 0) / 100
+        show({ parts = parts, level = level, tone = above(level, 0.8, 0.95) })
       end)
     end,
   }
 end
 
-pills["claude-session"] = usage(4, "cc 5h", { SCRIPTS .. "/cc-usage.sh", "five_hour" })
-pills["claude-weekly"] = usage(5, "cc wk", { SCRIPTS .. "/cc-usage.sh", "seven_day" })
-pills.openai = usage(6, "oai wk", { SCRIPTS .. "/openai-usage.sh" })
+pills["claude-session"] = usage("cc 5h", { SCRIPTS .. "/cc-usage.sh", "five_hour" })
+pills["claude-weekly"] = usage("cc wk", { SCRIPTS .. "/cc-usage.sh", "seven_day" })
+pills.openai = usage("oai wk", { SCRIPTS .. "/openai-usage.sh" })
 
 -- System metrics -----------------------------------------------------------------------------
 
-local function percentage(hue: number, name: string, interval: number, read: () -> number?)
+-- `tone` picks one from the level, for a metric that is a problem when high.
+local function showLevel(show, name: string, value: number?, tone: ((number) -> string?)?)
+  local level = (value or 0) / 100
+  show({
+    parts = { dim(name), (if value then tostring(math.floor(value)) else "?") .. "%" },
+    level = level,
+    tone = if tone then tone(level) else nil,
+  })
+end
+
+local function percentage(name: string, interval: number, read: () -> number?, tone: ((number) -> string?)?)
   return {
-    hue = hue,
+    group = "system",
     sample = name .. " 100%",
     interval = interval,
     poll = function(show)
-      local value = read()
-      show({ text = name .. " " .. (if value then tostring(math.floor(value)) else "?") .. "%" })
+      showLevel(show, name, read(), tone)
     end,
   }
 end
 
-pills.cpu = percentage(7, "cpu", 2000, function()
+pills.cpu = percentage("cpu", 2000, function()
   local stats = noctalia.systemStats()
   return stats and stats.cpu.usagePercent
 end)
 
-pills.memory = percentage(8, "mem", 5000, function()
+pills.memory = percentage("mem", 5000, function()
   local stats = noctalia.systemStats()
   return stats and stats.ram.usagePercent
-end)
+end, function(level) return above(level, 0.8, 0.92) end)
 
 pills.disk = {
-  hue = 9,
+  group = "system",
   sample = "disk 100%",
   interval = 30000,
   poll = function(show)
     -- Of the whole disk; df's own percentage leaves out the space reserved for root.
     run("df --output=used,size / | awk 'NR == 2 {print int($1 * 100 / $2)}'", function(output)
-      show({ text = `disk {if output ~= "" then output else "?"}%` })
+      showLevel(show, "disk", tonumber(output), function(level) return above(level, 0.8, 0.9) end)
     end)
   end,
 }
 
 -- nvidia-smi ships with the driver, so it can outlast a GPU that has been taken off the bus. It then
 -- fails, or prints something other than numbers.
-local function nvidia(hue: number, name: string, query: string, percent: (string) -> number?)
+local function nvidia(name: string, query: string, percent: (string) -> number?, tone: ((number) -> string?)?)
   return {
-    hue = hue,
+    group = "system",
     sample = name .. " 100%",
     interval = 5000,
     poll = function(show)
       run({ "nvidia-smi", "--query-gpu=" .. query, "--format=csv,noheader,nounits" }, function(output)
         local value = percent(output)
-        show(if value then { text = `{name} {value}%` } else nil)
+        if value then
+          showLevel(show, name, value, tone)
+        else
+          show(nil)
+        end
       end)
     end,
   }
 end
 
-pills.gpu = nvidia(10, "gpu", "utilization.gpu", function(output)
+pills.gpu = nvidia("gpu", "utilization.gpu", function(output)
   return tonumber(output:match("^%d+"))
 end)
 
-pills.vram = nvidia(11, "vram", "memory.used,memory.total", function(output)
+pills.vram = nvidia("vram", "memory.used,memory.total", function(output)
   local used, total = output:match("^(%d+), (%d+)")
   return if used and tonumber(total) > 0 then math.floor(used * 100 / total) else nil
-end)
+end, function(level) return above(level, 0.9, 0.97) end)
 
 -- Brightness ---------------------------------------------------------------------------------
 
 local BACKLIGHT = noctalia.expandPath("~/.local/bin/panel-backlight")
 local brightness = nil
 
+local function showBrightness(show)
+  show({ parts = { dim("bri"), `{brightness}%` }, level = brightness / 100 })
+end
+
 pills.brightness = {
-  hue = 13,
+  group = "device",
   sample = "bri 100%",
   interval = 5000,
   poll = function(show)
     run({ BACKLIGHT, "-m" }, function(output)
       brightness = tonumber(output:match("(%d+)%%"))
-      show(if brightness then { text = `bri {brightness}%` } else nil)
+      if brightness then
+        showBrightness(show)
+      else
+        show(nil)
+      end
     end)
   end,
   step = function(steps, show)
@@ -320,7 +364,7 @@ pills.brightness = {
       return
     end
     brightness = stepped(brightness, steps)
-    show({ text = `bri {brightness}%` })
+    showBrightness(show)
     noctalia.runAsync({ BACKLIGHT, "set", `{brightness}%` })
   end,
 }
@@ -339,11 +383,11 @@ local function remaining(output: string, field: string): string
     unit ..= "s"
   end
   local minutes = math.floor((tonumber((amount:gsub(",", "."))) or 0) * (UNITS[unit] or 0))
-  return if minutes > 0 then string.format(" (%d:%02d)", minutes // 60, minutes % 60) else ""
+  return if minutes > 0 then string.format("(%d:%02d)", minutes // 60, minutes % 60) else ""
 end
 
 pills.battery = {
-  hue = 14,
+  group = "power",
   sample = "chg 100% (12:34)",
   interval = 10000,
   poll = function(show)
@@ -353,15 +397,21 @@ pills.battery = {
       -- A desktop has no battery here, or a UPS, which has its own heading.
       if percent == nil or not output:find("\n  battery\n", 1, true) then
         show(nil)
-      elseif state == "charging" then
-        show({ text = `chg {percent}%{remaining(output, "time to full")}`, color = theme.good })
-      elseif state == "fully-charged" then
-        show({ text = `plg {percent}%`, color = theme.good })
       else
-        show({
-          text = `bat {percent}%{remaining(output, "time to empty")}`,
-          color = if percent < 15 then theme.critical else nil,
-        })
+        local level = percent / 100
+        local name, time, tone = "bat", remaining(output, "time to empty"), nil
+        if state == "charging" then
+          name, time, tone = "chg", remaining(output, "time to full"), "good"
+        elseif state == "fully-charged" then
+          name, time = "plg", ""
+        elseif percent < 30 then
+          tone = if percent < 15 then "critical" else "warning"
+        end
+        local parts = { dim(name), `{percent}%` }
+        if time ~= "" then
+          table.insert(parts, dim(time))
+        end
+        show({ parts = parts, level = level, tone = tone })
       end
     end)
   end,
@@ -370,11 +420,11 @@ pills.battery = {
 -- Clock --------------------------------------------------------------------------------------
 
 pills.clock = {
-  hue = 16,
+  group = "neutral",
   sample = "Wed 2026-12-30 00:00:00",
   interval = 1000,
   poll = function(show)
-    show({ text = os.date("%a %Y-%m-%d %H:%M:%S") })
+    show({ parts = { dim(os.date("%a %Y-%m-%d")), os.date("%H:%M:%S") } })
   end,
   click = function()
     noctalia.runAsync({ "noctalia", "msg", "panel-toggle", "control-center", "calendar" })

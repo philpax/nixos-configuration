@@ -51,9 +51,9 @@ order = [ "default" ]
 position = "top"
 layer = "top"
 thickness = 24
-margin_opposite_edge = 3 # the line under the bar
+margin_opposite_edge = 0
 font_scale = 0.74 # undoes the one above
-background_opacity = 0.0 # the plugin draws the background and the line
+background_opacity = 0.0 # the plugin draws the background
 compositor_blur = false
 shadow = false
 border_width = 0.0
@@ -65,7 +65,7 @@ radius_bottom_right = 0
 concave_edge_corners = false
 margin_ends = 0
 padding = 0
-widget_spacing = 0
+widget_spacing = 0 # the pills draw what divides them
 capsule = false
 capsule_thickness = 1.0
 hover_highlight = false
@@ -73,21 +73,22 @@ font_family = "CozetteUI"
 
 start = [ "workspaces", "title" ]
 center = []
+# The pills find their neighbours here by name, so a pill's name has to be its kind.
 end = [
-  "idle",
   "tailscale",
-  "volume",
   "network",
-  "power",
+  "volume",
+  "brightness",
   "claude-session",
   "claude-weekly",
   "openai",
+  "disk",
   "cpu",
   "memory",
-  "disk",
   "gpu",
   "vram",
-  "brightness",
+  "idle",
+  "power",
   "battery",
   "tray",
   "clock",
@@ -163,8 +164,8 @@ kind = "battery"
 type = "tray"
 hide_passive = false
 capsule = true
-capsule_fill = "#a54288" # the plugin's hue 15 of 17
-capsule_opacity = 0.5
+capsule_fill = "#696774" # the plugin's neutral tone
+capsule_opacity = 0.35
 capsule_radius = 0
 capsule_padding = 5
 match_adjacent_spacing = true # twice the padding between icons
