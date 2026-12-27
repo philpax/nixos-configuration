@@ -7,7 +7,7 @@ local theme = {
   charWidth = 6,
   padding = 8,
   fg = "#ffffff",
-  background = "#2b303b80",
+  background = "#000000cc",
   dimmed = "#ffffffa0",
   -- The same two, on a warning's light background
   ink = "#0c0e14",
