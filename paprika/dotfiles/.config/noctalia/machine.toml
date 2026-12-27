@@ -3,3 +3,8 @@
 timeout = 1800
 action = "lock_and_suspend"
 enabled = true
+
+# The screen is too narrow for a centred title, which would cut off the status pills.
+[bar.default]
+start = [ "workspaces", "title" ]
+center = []

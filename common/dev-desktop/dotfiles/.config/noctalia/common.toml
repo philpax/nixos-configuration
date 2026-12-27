@@ -71,8 +71,8 @@ capsule_thickness = 1.0
 hover_highlight = false
 font_family = "CozetteUI"
 
-start = [ "workspaces", "title" ]
-center = []
+start = [ "workspaces" ]
+center = [ "title" ]
 # The pills find their neighbours here by name, so a pill's name has to be its kind.
 end = [
   "tailscale",
