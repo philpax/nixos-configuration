@@ -231,7 +231,7 @@ pills.power = {
 local function usage(prefix: string, command: { string })
   return {
     group = "ai",
-    sample = prefix .. " 100% (Wed 00:00)",
+    sample = prefix .. " 100%",
     interval = 300000,
     poll = function(show)
       run(command, function(output)
@@ -240,20 +240,22 @@ local function usage(prefix: string, command: { string })
           show(nil)
           return
         end
-        local parts = { dim(prefix) }
-        if percent == "" then
-          table.insert(parts, ({ auth = "sign in", ["rate-limit"] = "rate limited" })[status] or "unavailable")
-        else
+        local parts, below, tooltip = { dim(prefix) }, reset, nil
+        if percent ~= "" then
           table.insert(parts, percent .. "%")
-          if status ~= "ok" then
-            local stale = ({ auth = "stale: auth", ["rate-limit"] = "stale: limited" })[status] or "stale"
-            table.insert(parts, dim(`({stale})`))
-          elseif reset ~= "" then
-            table.insert(parts, dim(`({reset})`))
+        end
+        if status ~= "ok" then
+          below = ({ auth = "sign in", ["rate-limit"] = "limited" })[status] or (if percent == "" then "no data" else "stale")
+          tooltip = ({ auth = "Not signed in", ["rate-limit"] = "Rate limited" })[status] or "Usage unavailable"
+          if percent ~= "" then
+            tooltip ..= ", so this is the last known usage"
           end
         end
+        if below ~= "" then
+          parts = { { above = parts, below = { dim(below) } } }
+        end
         local level = (tonumber(percent) or 0) / 100
-        show({ parts = parts, level = level, tone = above(level, 0.8, 0.95) })
+        show({ parts = parts, level = level, tone = above(level, 0.8, 0.95), tooltip = tooltip })
       end)
     end,
   }
@@ -409,7 +411,7 @@ pills.battery = {
           tone = if percent < 15 then "critical" else "warning"
         end
         local value = `{percent}%`
-        show({ parts = { dim(name), if time ~= "" then { above = value, below = time } else value }, level = level, tone = tone })
+        show({ parts = { dim(name), if time ~= "" then { above = { value }, below = { dim(time) } } else value }, level = level, tone = tone })
       end
     end)
   end,

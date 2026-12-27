@@ -72,38 +72,43 @@ end
 
 -- Content ------------------------------------------------------------------------------------
 
-local function partWidth(part): number
-  if type(part) == "string" then
-    return theme.textWidth(part)
-  elseif part.dim then
-    return theme.textWidth(part.dim)
-  end
-  return math.max(theme.textWidth(part.above), theme.textWidth(part.below))
-end
-
 -- Parts are separated by the width of a character.
 local function partsWidth(parts): number
   local width = (#parts - 1) * theme.charWidth
   for _, part in parts do
-    width += partWidth(part)
+    if type(part) == "string" then
+      width += theme.textWidth(part)
+    elseif part.dim then
+      width += theme.textWidth(part.dim)
+    else
+      width += math.max(partsWidth(part.above), partsWidth(part.below))
+    end
   end
   return width
 end
 
-local function drawPart(part, fg: string, dimmed: string)
-  if type(part) == "string" then
-    return theme.label(part, fg)
-  elseif part.dim then
-    return theme.label(part.dim, dimmed)
+local function drawParts(parts, fg: string, dimmed: string, drop: number?)
+  local drawn = {}
+  for _, part in parts do
+    if type(part) == "string" then
+      table.insert(drawn, theme.label(part, fg, drop))
+    elseif part.dim then
+      table.insert(drawn, theme.label(part.dim, dimmed, drop))
+    else
+      -- Two lines only just fit, so they are moved together, away from the edges of the bar.
+      local function line(lineParts, lineDrop: number)
+        return ui.row(
+          { height = theme.height / 2, gap = theme.charWidth, align = "center", justify = "end" },
+          drawParts(lineParts, fg, dimmed, lineDrop)
+        )
+      end
+      table.insert(drawn, ui.column({ width = partsWidth({ part }), height = theme.height, gap = 0 }, {
+        line(part.above, 1),
+        line(part.below, 0),
+      }))
+    end
   end
-  -- Two lines only just fit, so they are moved together, away from the edges of the bar.
-  local function line(text: string, color: string, drop: number)
-    return ui.row({ height = theme.height / 2, align = "center", justify = "end" }, { theme.label(text, color, drop) })
-  end
-  return ui.column({ width = partWidth(part), height = theme.height, gap = 0 }, {
-    line(part.above, fg, 1),
-    line(part.below, dimmed, 0),
-  })
+  return drawn
 end
 
 -- What to draw, or nil while the pill is hidden
@@ -119,10 +124,7 @@ local function measure(state)
   end
   local fg = if warning then theme.ink else theme.fg
   local dimmed = if warning then theme.inkDimmed else theme.dimmed
-  local labels = {}
-  for _, part in state.parts do
-    table.insert(labels, drawPart(part, fg, dimmed))
-  end
+  local labels = drawParts(state.parts, fg, dimmed)
   -- The sample holds the width, so neighbours stay put as the value changes.
   local content = math.max(theme.textWidth(pill.sample or ""), partsWidth(state.parts))
   local width = content + 2 * theme.bodyPadding
@@ -172,8 +174,8 @@ local function render()
 end
 
 -- state: { parts, level?, tone?, tooltip? }, or nil to hide the pill.
---   parts   strings, { dim = string } for text that matters less, or { above = string, below = string }
---           for two lines, of which the lower matters less
+--   parts   strings, { dim = string } for text that matters less, or { above = parts, below = parts } for
+--           two lines
 --   level   how much of the pill to fill, from 0 to 1
 --   tone    a name from theme.tones, in place of the group's, or "warning" to invert the group's
 local function show(state)
