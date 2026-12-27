@@ -80,6 +80,109 @@ theme.tones = {
   critical = tone(0.56, 0.18, 25),
 }
 
+-- Colours for names: the accents of Catppuccin Mocha, which were designed as a set. Consecutive ones are
+-- kept apart in hue, as that is where a name goes when its own colour is taken.
+local PALETTE = {
+  "#f5e0dc", -- rosewater
+  "#eba0ac", -- maroon
+  "#89dceb", -- sky
+  "#f2cdcd", -- flamingo
+  "#fab387", -- peach
+  "#74c7ec", -- sapphire
+  "#f5c2e7", -- pink
+  "#f9e2af", -- yellow
+  "#89b4fa", -- blue
+  "#cba6f7", -- mauve
+  "#a6e3a1", -- green
+  "#b4befe", -- lavender
+  "#f38ba8", -- red
+  "#94e2d5", -- teal
+}
+
+-- The tone for each of a list of names. A name's hash picks its colour, or the next free one if another name
+-- has that. Names take their turn alphabetically, so their order in the list makes no difference.
+function theme.nameTones(names: { string })
+  local sorted = table.clone(names)
+  table.sort(sorted)
+  local tones, taken = {}, {}
+  for count, name in sorted do
+    local hash = 5381
+    for _, code in { string.byte(name, 1, -1) } do
+      hash = (hash * 31 + code) % 2 ^ 32
+    end
+    local slot = hash % 997 % #PALETTE + 1
+    while count <= #PALETTE and taken[slot] do
+      slot = slot % #PALETTE + 1
+    end
+    taken[slot] = true
+    -- They are pastels, meant for text, so they are thinned over the dark bar to go behind it.
+    tones[name] = { base = PALETTE[slot] .. "5c", filled = PALETTE[slot] .. "a8" }
+  end
+  return tones
+end
+
+-- Pills are parallelograms, whose sloping ends are drawn separately from the body between them. A slope is
+-- drawn as steps, from the top: the pill on its right gains a pixel at each, and the one on its left loses
+-- one.
+local STEPS = 12
+local STEP_HEIGHT = theme.height / STEPS
+local LINE = 1
+theme.clear = "#00000000"
+theme.slope = STEPS + 1 -- how much longer a pill is than its body
+theme.bodyPadding = 3 -- the slopes add to it
+
+-- The ends of a pill:
+--   filled, base   its colours where its level reaches, and past that
+--   start          how many pixels are filled, up to the length of the slope
+--   finish         how many are filled past the body
+-- This is a pill of one colour.
+function theme.plain(color: string)
+  return { filled = color, base = color, start = 0, finish = 0 }
+end
+
+-- One step of a slope or body, from { width, colour } pairs
+local function strip(spans)
+  local boxes = {}
+  for _, span in spans do
+    if span[1] > 0 then
+      table.insert(boxes, ui.box({ width = span[1], height = STEP_HEIGHT, fill = span[2] }))
+    end
+  end
+  return ui.row({ height = STEP_HEIGHT, gap = 0 }, boxes)
+end
+
+-- The steps where two pills meet, with an optional line between them. `theme.joinWidth` is their width.
+function theme.join(left, right, line: string?)
+  local strips = {}
+  for step = 1, STEPS do
+    local leftWidth = theme.slope - step
+    local leftFilled = math.clamp(left.finish - step, 0, leftWidth)
+    local rightFilled = math.min(right.start, step)
+    table.insert(strips, strip({
+      { leftFilled, left.filled },
+      { leftWidth - leftFilled, left.base },
+      { if line then LINE else 0, line or theme.clear },
+      { rightFilled, right.filled },
+      { step - rightFilled, right.base },
+    }))
+  end
+  return strips
+end
+
+function theme.joinWidth(line: string?): number
+  return theme.slope + (if line then LINE else 0)
+end
+
+-- A body whose level ends in a slope
+function theme.body(width: number, filled: number, tone)
+  local strips = {}
+  for step = 1, STEPS do
+    local stepFilled = math.clamp(filled - step, 0, width)
+    table.insert(strips, strip({ { stepFilled, tone.filled }, { width - stepFilled, tone.base } }))
+  end
+  return ui.column({ width = width, height = theme.height, gap = 0 }, strips)
+end
+
 -- Noctalia centres text two pixels too low for this font.
 function theme.label(text: string, color: string?, drop: number?)
   return ui.label({

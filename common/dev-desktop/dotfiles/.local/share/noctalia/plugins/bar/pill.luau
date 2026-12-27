@@ -10,27 +10,10 @@ end
 
 -- Edges --------------------------------------------------------------------------------------
 
--- Pills are parallelograms. Those of a group have a thin line between them, and groups meet directly.
--- Each pill draws the join after it, which is the sloping ends on both sides and any line. For that, a
--- pill publishes what its ends look like, or false while it is hidden. Widgets are found by name, which
--- has to match their `kind`.
---
--- A slope is drawn as steps, from the top: the pill on its right gains a pixel at each, and the one on
--- its left loses one.
-local STEPS = 12
-local STEP_HEIGHT = theme.height / STEPS
-local SLOPE = STEPS + 1 -- how much longer a pill is than its body, the part between its slopes
-local LINE = 1
-local PADDING = 3 -- the slopes add to it
-local CLEAR = "#00000000"
-
--- filled, base   the colours of the pill where its level reaches, and past that
--- start          how many pixels are filled, up to the length of the slope
--- finish         how many are filled past the body
-local function plain(color: string)
-  return { filled = color, base = color, start = 0, finish = 0 }
-end
-local TRAY = plain(theme.tones.neutral.base)
+-- The pills of a group have a thin line between them, and groups meet directly. Each pill draws the join
+-- after it. For that, a pill publishes what its ends look like, or false while it is hidden. Widgets are
+-- found by name, which has to match their `kind`.
+local TRAY = theme.plain(theme.tones.neutral.base)
 
 local order = noctalia.getSetting("bar.default.end") or {}
 local position = table.find(order, kind)
@@ -80,42 +63,11 @@ local function publish(edges)
   end
 end
 
--- One step of a slope or body, from { width, colour } pairs
-local function strip(spans)
-  local boxes = {}
-  for _, span in spans do
-    if span[1] > 0 then
-      table.insert(boxes, ui.box({ width = span[1], height = STEP_HEIGHT, fill = span[2] }))
-    end
-  end
-  return ui.row({ height = STEP_HEIGHT, gap = 0 }, boxes)
-end
-
-local function slope(key: string, left, right, line: string?)
-  local gap = if line then LINE else 0
-  local strips = {}
-  for step = 1, STEPS do
-    local leftWidth = SLOPE - step
-    local leftFilled = math.clamp(left.finish - step, 0, leftWidth)
-    local rightFilled = math.min(right.start, step)
-    table.insert(strips, strip({
-      { leftFilled, left.filled },
-      { leftWidth - leftFilled, left.base },
-      { gap, line or CLEAR },
-      { rightFilled, right.filled },
-      { step - rightFilled, right.base },
-    }))
-  end
-  return ui.column({ key = key, width = SLOPE + gap, height = theme.height, gap = 0 }, strips)
-end
-
-local function background(width: number, filled: number, tone)
-  local strips = {}
-  for step = 1, STEPS do
-    local stepFilled = math.clamp(filled - step, 0, width)
-    table.insert(strips, strip({ { stepFilled, tone.filled }, { width - stepFilled, tone.base } }))
-  end
-  return ui.column({ width = width, height = theme.height, gap = 0 }, strips)
+local function join(key: string, left, right, line: string?)
+  return ui.column(
+    { key = key, width = theme.joinWidth(line), height = theme.height, gap = 0 },
+    theme.join(left, right, line)
+  )
 end
 
 -- Content ------------------------------------------------------------------------------------
@@ -148,12 +100,12 @@ local function measure(state)
   end
   -- The sample holds the width, so neighbours stay put as the value changes.
   local content = math.max(theme.textWidth(pill.sample or ""), partsWidth(state.parts))
-  local width = content + 2 * PADDING
-  local filled = math.floor((width + SLOPE) * math.clamp(state.level or 0, 0, 1) + 0.5)
+  local width = content + 2 * theme.bodyPadding
+  local filled = math.floor((width + theme.slope) * math.clamp(state.level or 0, 0, 1) + 0.5)
   local edges = {
     filled = tone.filled,
     base = tone.base,
-    start = math.min(filled, SLOPE),
+    start = math.min(filled, theme.slope),
     finish = math.max(filled - width, 0),
   }
   return { labels = labels, width = width, filled = filled, tone = tone, edges = edges }
@@ -169,12 +121,12 @@ local function render()
   before, after = neighbour(-1), neighbour(1)
   local children = {}
   if before == nil then
-    table.insert(children, slope("before", plain(CLEAR), edges))
+    table.insert(children, join("before", theme.plain(theme.clear), edges))
   elseif before.name == "tray" then
-    table.insert(children, slope("before", TRAY, edges, lineTo(before.name))) -- the tray cannot draw its own
+    table.insert(children, join("before", TRAY, edges, lineTo(before.name))) -- the tray cannot draw its own
   end
   table.insert(children, ui.column({ key = "body", width = width, height = theme.height, align = "start", gap = 0 }, {
-    background(width, filled, tone),
+    theme.body(width, filled, tone),
     -- Laid out below the background, and drawn over it.
     ui.row({
       width = width,
@@ -186,10 +138,10 @@ local function render()
     }, labels),
   }))
   if after ~= nil then
-    table.insert(children, slope("after", edges, after.edges, lineTo(after.name)))
+    table.insert(children, join("after", edges, after.edges, lineTo(after.name)))
   else
     -- The end of the bar is upright, so it needs the padding that a slope would have added.
-    table.insert(children, ui.box({ key = "after", width = theme.padding - PADDING, height = theme.height, fill = tone.base }))
+    table.insert(children, ui.box({ key = "after", width = theme.padding - theme.bodyPadding, height = theme.height, fill = tone.base }))
   end
   barWidget.render(ui.row({ height = theme.height, gap = 0 }, children))
 end

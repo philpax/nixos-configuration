@@ -4,9 +4,13 @@
 local theme = require("./lib/theme.luau")
 
 local TOOL = noctalia.expandPath("~/.local/bin/umbriel-workspaces")
-local GAP = 12
 
 local shown = {}
+local tones = {}
+-- While the tool moves a workspace, it passes through every position on the way. Those are not shown: the
+-- latest list is kept here until the tool is done.
+local placing = false
+local latest = nil
 
 local function focus(workspace)
   noctalia.umbriel.action({
@@ -16,78 +20,111 @@ local function focus(workspace)
   })
 end
 
-local function cell(workspace)
+local function toneOf(workspace)
+  return if workspace.named then tones[workspace.name] else theme.tones.neutral
+end
+
+local function colorOf(workspace): string
+  local tone = toneOf(workspace)
+  return if workspace.active then tone.filled else tone.base
+end
+
+local function cell(slot: number, workspace)
   local position = tostring(workspace.index)
   local name = if workspace.named then workspace.name else position
-  local labels = { theme.label(name, if workspace.focused then theme.fg else "#aaaaaa") }
-  local width = theme.textWidth(name) + GAP
+  local labels = { theme.label(name, if workspace.focused then theme.fg else theme.dimmed) }
+  local width = theme.textWidth(name) + 2 * theme.bodyPadding
   -- The position, as a subscript, unless the name already says it.
   if name ~= position then
     table.insert(labels, theme.label(position, "#ffffff80", 4))
     width += theme.textWidth(position) + 2
   end
 
-  return ui.dragSource({
+  local source = ui.dragSource({
     key = "workspace-" .. workspace.id,
     dragType = "workspace",
     payload = workspace.id,
-    liftFromLayout = true,
     grabCursor = false,
     width = width,
     height = theme.height,
     onClick = function() focus(workspace) end,
   }, {
-    ui.column({ width = width, height = theme.height }, {
-      ui.row({ width = width, height = theme.height, gap = 2, align = "center", justify = "center" }, labels),
-      -- Laid out below the row, and drawn over its last pixel.
-      ui.box({
-        width = width,
-        height = 1,
-        translateY = -1,
-        fill = if workspace.active then theme.fg else "#00000000",
-      }),
-    }),
+    ui.row({ width = width, height = theme.height, gap = 2, align = "center", justify = "center" }, labels),
   })
-end
-
--- The space between two workspaces, which opens up while one is dragged over it.
-local function gap(slot: number, width: number)
+  -- Dropping a workspace on another takes its position. The drop zone has the background, as Noctalia
+  -- outlines it from behind its contents. It cannot go on top, where it would take the clicks.
   return ui.dropZone({
-    key = "gap-" .. slot,
+    key = "drop-" .. workspace.id,
     accepts = { "workspace" },
     value = tostring(slot),
     onDrop = "onDrop",
     direction = "row",
     width = width,
     height = theme.height,
-    expandOnDrag = true,
-    hitSlop = 40,
+    fill = colorOf(workspace),
+    radius = 0,
+    gap = 0,
+    hitSlop = math.ceil(theme.slope / 2),
+  }, { source })
+end
+
+-- What is drawn between two workspaces, or at either end of the list. The slope belongs mostly to the left
+-- one in its top half, and to the right one in its bottom half, so those are what a click there focuses.
+local function join(left, right)
+  if left == nil then
+    -- The bar starts upright, so this makes up for the padding of a slope.
+    return ui.box({ width = theme.padding - theme.bodyPadding, height = theme.height, fill = colorOf(right) })
+  end
+  local line = if right and not left.named and not right.named then theme.tones.neutral.line else nil
+  local strips = theme.join(
+    theme.plain(colorOf(left)),
+    theme.plain(if right then colorOf(right) else theme.clear),
+    line
+  )
+  local function half(first: number, last: number, workspace)
+    return ui.column({
+      width = theme.joinWidth(line),
+      height = theme.height / 2,
+      gap = 0,
+      onClick = if workspace then function() focus(workspace) end else nil,
+    }, table.move(strips, first, last, 1, {}))
+  end
+  local middle = #strips / 2
+  return ui.column({ width = theme.joinWidth(line), height = theme.height, gap = 0 }, {
+    half(1, middle, left),
+    half(middle + 1, #strips, right),
   })
 end
 
 local function render()
-  local cells = { gap(1, 0) }
-  for slot, workspace in shown do
-    table.insert(cells, cell(workspace))
-    table.insert(cells, gap(slot + 1, if slot < #shown then GAP else 0))
+  if #shown == 0 then
+    return
   end
-  barWidget.render(ui.row({ height = theme.height, align = "center" }, cells))
+  local cells = { join(nil, shown[1]) }
+  for slot, workspace in shown do
+    table.insert(cells, cell(slot, workspace))
+    table.insert(cells, join(workspace, shown[slot + 1]))
+  end
+  barWidget.render(ui.row({ height = theme.height, gap = 0, align = "center" }, cells))
 end
 
--- `slot` counts the gaps, so a workspace that moves right lands one position before it.
 function onDrop(id: string, slot: string)
   local target = tonumber(slot) or 1
   for from, workspace in shown do
     if workspace.id == id then
-      if from < target then
-        target -= 1
-      end
       if from == target then
         return
       end
       table.insert(shown, target, table.remove(shown, from))
       render()
-      noctalia.runAsync({ TOOL, "place", id, tostring(target) })
+      placing = true
+      noctalia.runAsync({ TOOL, "place", id, tostring(target) }, function()
+        placing = false
+        if latest ~= nil then
+          shown, latest = latest, nil
+          render()
+        end
+      end)
       return
     end
   end
@@ -98,12 +135,21 @@ noctalia.compositor.subscribe({ events = { "workspaces" } }, function(event, dat
     return
   end
   local output = barWidget.outputName()
-  shown = {}
+  local workspaces, names = {}, {}
   for _, workspace in data do
+    if workspace.named then
+      table.insert(names, workspace.name)
+    end
     if output == nil or workspace.output == output then
-      table.insert(shown, workspace)
+      table.insert(workspaces, workspace)
     end
   end
-  table.sort(shown, function(a, b) return a.index < b.index end)
+  table.sort(workspaces, function(a, b) return a.index < b.index end)
+  tones = theme.nameTones(names)
+  if placing then
+    latest = workspaces
+    return
+  end
+  shown = workspaces
   render()
 end)
