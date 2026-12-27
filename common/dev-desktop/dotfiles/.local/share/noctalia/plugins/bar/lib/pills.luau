@@ -384,12 +384,12 @@ local function remaining(output: string, field: string): string
     unit ..= "s"
   end
   local minutes = math.floor((tonumber((amount:gsub(",", "."))) or 0) * (UNITS[unit] or 0))
-  return if minutes > 0 then string.format("(%d:%02d)", minutes // 60, minutes % 60) else ""
+  return if minutes > 0 then string.format("%d:%02d", minutes // 60, minutes % 60) else ""
 end
 
 pills.battery = {
   group = "power",
-  sample = "chg 100% (12:34)",
+  sample = "plg 100%",
   interval = 10000,
   poll = function(show)
     run({ "upower", "-i", "/org/freedesktop/UPower/devices/DisplayDevice" }, function(output)
@@ -408,11 +408,8 @@ pills.battery = {
         elseif percent < 30 then
           tone = if percent < 15 then "critical" else "warning"
         end
-        local parts = { dim(name), `{percent}%` }
-        if time ~= "" then
-          table.insert(parts, dim(time))
-        end
-        show({ parts = parts, level = level, tone = tone })
+        local value = `{percent}%`
+        show({ parts = { dim(name), if time ~= "" then { above = value, below = time } else value }, level = level, tone = tone })
       end
     end)
   end,
