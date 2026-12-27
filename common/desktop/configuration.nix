@@ -11,6 +11,7 @@
     with pkgs;
     [
       jellyfin-desktop
+      plezy
       goldendict-ng
       anki-bin
       gthumb
