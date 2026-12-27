@@ -6,7 +6,6 @@ with pkgs;
   fuzzel # also the dmenu backend for audio-action.sh / window-action.sh
   volantes-cursors
   wl-clipboard
-  playerctl
   libnotify
   brightnessctl
   pavucontrol

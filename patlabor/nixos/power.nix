@@ -12,10 +12,10 @@
 #     below follows the adapter instead.
 #   * The RTX 5070 Ti drew ~5.9 W at P8 around the clock. `powerManagement.
 #     finegrained` is armed (the driver reports DynamicPowerManagement: 2) but
-#     can never engage while a compositor holds a GL context on it, as niri did
-#     for as long as the session lived. Umbriel is told to ignore it, in
-#     ../dotfiles/.config/umbriel/machine.toml. supergfxd takes
-#     the card off the PCI bus entirely, which is 0 W rather than a better idle.
+#     can never engage while a compositor holds a GL context on it. Umbriel is
+#     told to ignore it, in ../dotfiles/.config/umbriel/machine.toml. supergfxd
+#     takes the card off the PCI bus entirely, which is 0 W rather than a better
+#     idle.
 { pkgs, lib, ... }:
 
 let
@@ -245,7 +245,7 @@ in
   };
 
   # supergfxd claims its bus name before the rmmod pass, so `After=` on it is
-  # not enough; wait for the module and the card to actually be gone. The SDDM
+  # not enough; wait for the module and the card to actually be gone. The
   # greeter can otherwise open card1 in that window and pin the driver.
   systemd.services.dgpu-settled = {
     description = "Wait for supergfxd to finish taking the dGPU off the bus";
