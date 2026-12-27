@@ -58,6 +58,35 @@ def release_launch() -> None:
         connection.recv(1)
 
 
+def run_together(actions: list[dict]) -> None:
+    """Run actions without a frame drawn between them.
+
+    Umbriel handles all the requests it has already read before it draws again. It reads 4096 bytes
+    at a time, and closes a connection after the first reply unless it is subscribed to something.
+    The theme is only for that.
+    """
+    path = os.environ.get("UMBRIEL_SOCKET")
+    if not path:
+        raise Failure("UMBRIEL_SOCKET is not set")
+    requests = [{"cmd": "subscribe", "events": ["theme"]}]
+    requests += [{"cmd": "action", **action} for action in actions]
+    lines = [json.dumps(request, separators=(",", ":")) + "\n" for request in requests]
+    with socket.socket(socket.AF_UNIX) as connection:
+        connection.settimeout(2)
+        connection.connect(path)
+        connection.sendall("".join(lines).encode())
+        remaining = len(actions)
+        with connection.makefile(encoding="utf-8") as replies:
+            while remaining:
+                line = replies.readline()
+                if not line:
+                    raise Failure("Umbriel closed the connection")
+                reply = json.loads(line)
+                if "err" in reply:
+                    raise Failure(reply["err"])
+                remaining -= "ok" in reply
+
+
 def live() -> list[dict]:
     return json.loads(umbriel("workspaces", "--json"))
 
@@ -198,30 +227,36 @@ def clear() -> None:
 
 
 def place(workspace_id: str, index: int) -> None:
-    """Umbriel can only move the active workspace, so visit the dragged one and come back."""
     saved()
     workspaces = live()
     target = next((w for w in workspaces if w["id"] == workspace_id), None)
     if target is None:
         raise Failure(f"no workspace {workspace_id}")
-    visible = next(w for w in workspaces if w["output"] == target["output"] and w["active"])
-    select(target)
-    move_focused_to(index)
-    if visible["id"] != target["id"]:
-        select(next(w for w in live() if w["id"] == visible["id"]))
+    run_together(steps_to_place(workspaces, target, index))
     write(declared())
 
 
-def select(workspace: dict) -> None:
-    umbriel(
-        "msg",
-        "workspace-switch",
-        "--index",
-        str(workspace["index"]),
-        "--output",
-        workspace["output"],
+def steps_to_place(workspaces: list[dict], target: dict, index: int) -> list[dict]:
+    """Umbriel can only move the active workspace, so visit the dragged one and come back."""
+
+    def switch(position: int) -> dict:
+        return {"action": "workspace-switch", "workspace": position, "output": target["output"]}
+
+    order = sorted(
+        (w for w in workspaces if w["output"] == target["output"]), key=lambda w: w["index"]
     )
-    wait_for(lambda ws: focused(ws)["id"] == workspace["id"])
+    visible = next(w for w in order if w["active"])
+    # Nothing can go after the empty workspace at the end.
+    if order[-1] is not target and not order[-1]["named"] and not order[-1]["occupied"]:
+        index = min(index, len(order) - 1)
+    distance = index - target["index"]
+    move = {"action": "workspace-move-down" if distance > 0 else "workspace-move-up"}
+    steps = [switch(target["index"])] + [move] * abs(distance)
+    if visible is not target:
+        order.remove(target)
+        order.insert(index - 1, target)
+        steps.append(switch(order.index(visible) + 1))
+    return steps
 
 
 def pick() -> None:
