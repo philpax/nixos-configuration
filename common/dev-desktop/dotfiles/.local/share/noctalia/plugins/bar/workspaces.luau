@@ -4,6 +4,8 @@
 local theme = require("./lib/theme.luau")
 
 local TOOL = noctalia.expandPath("~/.local/bin/umbriel-workspaces")
+-- Read once, as it is missing inside callbacks.
+local output = barWidget.outputName()
 
 local shown = {}
 local tones = {}
@@ -134,7 +136,6 @@ noctalia.compositor.subscribe({ events = { "workspaces" } }, function(event, dat
   if event ~= "workspaces" then
     return
   end
-  local output = barWidget.outputName()
   local workspaces, names = {}, {}
   for _, workspace in data do
     if workspace.named then
