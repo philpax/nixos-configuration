@@ -80,24 +80,17 @@ theme.tones = {
   critical = tone(0.56, 0.18, 25),
 }
 
--- Colours for names: the accents of Catppuccin Mocha, which were designed as a set. Consecutive ones are
--- kept apart in hue, as that is where a name goes when its own colour is taken.
-local PALETTE = {
-  "#f5e0dc", -- rosewater
-  "#eba0ac", -- maroon
-  "#89dceb", -- sky
-  "#f2cdcd", -- flamingo
-  "#fab387", -- peach
-  "#74c7ec", -- sapphire
-  "#f5c2e7", -- pink
-  "#f9e2af", -- yellow
-  "#89b4fa", -- blue
-  "#cba6f7", -- mauve
-  "#a6e3a1", -- green
-  "#b4befe", -- lavender
-  "#f38ba8", -- red
-  "#94e2d5", -- teal
-}
+-- Colours for names: hues spaced evenly from green through blue to red, alternately darker and lighter to tell
+-- neighbours apart. The hues around yellow are left out, as they are brown and olive when dark. The colours are
+-- dark and nearly opaque, so that light text is readable on them. Consecutive ones are kept apart in hue, as
+-- that is where a name goes when its own colour is taken.
+local PALETTE = {}
+for slot = 1, 12 do
+  local step = slot * 5 % 12
+  local hue = 150 + step * 235 / 11
+  local lightness = if step % 2 == 0 then 0.36 else 0.46
+  PALETTE[slot] = { base = oklch(lightness, 0.08, hue, 0.85), filled = oklch(0.57, 0.1, hue, 1) }
+end
 
 -- The tone for each of a list of names. A name's hash picks its colour, or the next free one if another name
 -- has that. Names take their turn alphabetically, so their order in the list makes no difference.
@@ -115,8 +108,7 @@ function theme.nameTones(names: { string })
       slot = slot % #PALETTE + 1
     end
     taken[slot] = true
-    -- They are pastels, meant for text, so they are thinned over the dark bar to go behind it.
-    tones[name] = { base = PALETTE[slot] .. "5c", filled = PALETTE[slot] .. "a8" }
+    tones[name] = PALETTE[slot]
   end
   return tones
 end

@@ -34,11 +34,11 @@ end
 local function cell(slot: number, workspace)
   local position = tostring(workspace.index)
   local name = if workspace.named then workspace.name else position
-  local labels = { theme.label(name, if workspace.focused then theme.fg else theme.dimmed) }
+  local labels = { theme.label(name, if workspace.focused then theme.fg else "#ffffffd0") }
   local width = theme.textWidth(name) + 2 * theme.bodyPadding
   -- The position, as a subscript, unless the name already says it.
   if name ~= position then
-    table.insert(labels, theme.label(position, "#ffffff80", 4))
+    table.insert(labels, theme.label(position, theme.dimmed, 4))
     width += theme.textWidth(position) + 2
   end
 
