@@ -7,14 +7,15 @@
 # damage:
 #
 #   * power-profiles-daemon has no AC/battery logic of its own — GNOME and KDE
-#     drive it and niri has no equivalent — so it sat on whatever profile it was
+#     drive it and Umbriel has no equivalent — so it sat on whatever profile it was
 #     last given, holding EPP=performance across all 16 cores. `ac-power-profile`
 #     below follows the adapter instead.
 #   * The RTX 5070 Ti drew ~5.9 W at P8 around the clock. `powerManagement.
 #     finegrained` is armed (the driver reports DynamicPowerManagement: 2) but
-#     can never engage, because niri enumerates /dev/dri/card1 at startup and
-#     holds a GL context on it for as long as the session lives. supergfxd takes
-#     the card off the PCI bus entirely, which is 0 W rather than a better idle.
+#     can never engage while a compositor holds a GL context on it. Umbriel is
+#     told to ignore it, in ../dotfiles/.config/umbriel/machine.toml. supergfxd
+#     takes the card off the PCI bus entirely, which is 0 W rather than a better
+#     idle.
 { pkgs, lib, ... }:
 
 let
@@ -51,9 +52,9 @@ let
         echo "unknown (supergfxd not answering; reboot to clear it)"
     }
 
-    # Processes with the dGPU open. niri opens /dev/nvidia0 and /dev/nvidiactl
-    # through EGL as well as the card's DRM nodes, and keeps them until it
-    # exits, so any of these pins the driver. lsof only sees our own processes
+    # Processes with the dGPU open. A program can open /dev/nvidia0 and
+    # /dev/nvidiactl through EGL as well as the card's DRM nodes, and keep them
+    # until it exits, so any of these pins the driver. lsof only sees our own processes
     # unprivileged, which covers the session.
     holders() {
       nodes=""
@@ -118,7 +119,7 @@ let
   '';
 in
 {
-  # Driven by ac-power-profile below; nothing else on a niri session sets it.
+  # Driven by ac-power-profile below; nothing else in the session sets it.
   services.power-profiles-daemon.enable = true;
 
   # services.supergfxd.settings is deliberately unset: the daemon rewrites
@@ -128,7 +129,7 @@ in
   services.supergfxd.enable = true;
 
   # Never restart supergfxd on a switch. The new daemon comes up, re-runs
-  # supergfxd-boot-integrated, and tries to take a card niri still holds off
+  # supergfxd-boot-integrated, and tries to take a card the session still holds off
   # the bus; the nvidia unbind then spins in the kernel waiting for the usage
   # count to drop, and a task stuck there cannot be frozen, so every suspend
   # after it fails with EBUSY. An unattended autoUpgrade did exactly this. Mode
@@ -143,7 +144,7 @@ in
   # The mode has to be right *before* supergfxd starts, not after. Asking the
   # running daemon to switch is what the first version did, and it fails: with
   # no mode configured supergfxd starts in Hybrid, modprobes the nvidia stack
-  # and hands card1 to niri, so the switch to Integrated then needs a logout and
+  # and hands card1 to the compositor, so the switch to Integrated then needs a logout and
   # times out. Pinning the config first means the daemon comes up integrated
   # having never loaded the driver at all.
   #
@@ -151,7 +152,7 @@ in
   # graphical session exists, without distinguishing adding the card from
   # removing it, so turning the dGPU on — which only adds a PCI device and loads
   # the driver — otherwise costs a logout for no reason. Turning it back off is
-  # the direction that genuinely wants the session gone, since niri holds card1;
+  # the direction that genuinely wants the session gone, since a program may hold card1;
   # reboot for that rather than trusting gfx battery to unpick it live.
   #
   # Only these three keys are rewritten, so anything else the daemon persists
@@ -244,7 +245,7 @@ in
   };
 
   # supergfxd claims its bus name before the rmmod pass, so `After=` on it is
-  # not enough; wait for the module and the card to actually be gone. The SDDM
+  # not enough; wait for the module and the card to actually be gone. The
   # greeter can otherwise open card1 in that window and pin the driver.
   systemd.services.dgpu-settled = {
     description = "Wait for supergfxd to finish taking the dGPU off the bus";

@@ -2,8 +2,6 @@
 {
   networking.networkmanager.enable = true;
 
-  services.displayManager.sddm.enable = true;
-
   services.pulseaudio.enable = false;
   security.rtkit.enable = true;
   services.pipewire = {

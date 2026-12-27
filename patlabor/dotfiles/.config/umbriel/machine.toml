@@ -1,0 +1,15 @@
+[output.eDP-1]
+mode = "2880x1800@120"
+scale = 1
+
+# The FocalTech pad reports no pressure or size, so a resting palm counts as a finger and every tap
+# becomes a two-finger tap. Physical clicks only.
+[input.touchpad]
+tap = false
+click_method = "button_areas"
+
+# Leave the dGPU alone. A compositor that opens it keeps it awake for as long as the session lasts,
+# and in the way of `gfx battery`. Programs can still render on it. A display on an output that is
+# wired to it needs this removed.
+[drm]
+ignored_pci_addresses = [ "0000:01:00.0" ]

@@ -1,0 +1,14 @@
+# Settings for this machine, over the shared ones in common.toml. Sleep is broken on it, so there is
+# no idle.behavior.suspend.
+
+# The portrait Dell is too narrow for a centred title, which would cut off the status pills.
+[bar.default.monitor.HDMI-A-2]
+start = [ "workspaces", "title" ]
+center = []
+
+# The ultrawide, and the portrait Dell.
+[wallpaper.monitors.DP-1]
+path = "~/wallpapers/21x9/wallhaven-vq72xm.png"
+
+[wallpaper.monitors.HDMI-A-2]
+path = "~/wallpapers/9x16/wallhaven-7j91ee.png"

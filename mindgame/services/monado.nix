@@ -31,10 +31,10 @@
     LH_DISCOVER_WAIT_MS = "20000";
 
     # Nvidia + Wayland: Monado otherwise picks its Nvidia/Xlib direct backend,
-    # whose vkAcquireXlibDisplayEXT can't lease the HMD panel from niri (the DRM
+    # whose vkAcquireXlibDisplayEXT can't lease the HMD panel from Umbriel (the DRM
     # master) and fails with VK_ERROR_UNKNOWN. Forcing the Wayland-direct backend
-    # makes Monado acquire the Index via niri's wp_drm_lease protocol instead,
-    # which works. niri offers the Index as a non-desktop leasable connector.
+    # makes Monado acquire the Index via Umbriel's wp_drm_lease protocol instead.
+    # Umbriel offers the Index as a non-desktop leasable connector.
     XRT_COMPOSITOR_FORCE_WAYLAND_DIRECT = "1";
 
     # Defaults to false, in which case teardown only Deactivate()s the headset

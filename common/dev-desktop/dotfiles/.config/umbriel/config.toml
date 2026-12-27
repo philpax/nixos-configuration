@@ -1,0 +1,11 @@
+# Umbriel. Later files win, so a machine can change anything the common one sets. workspaces.toml holds
+# the workspace names and is rewritten by umbriel-workspaces, so nothing else belongs in it.
+# Check with `umbriel config validate`.
+[include]
+files = [ "common.toml" ]
+
+[include.optional]
+files = [ "machine.toml", "workspaces.toml" ]
+
+# Umbriel wants this here if an included file may exclude a GPU.
+[drm]

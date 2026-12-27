@@ -88,7 +88,8 @@ sys.exit(7)
 
 
 @pytest.mark.parametrize(
-    "runtime", ["/run/user/4242", "/run/user/4242/nested_plasma", "/run/user/4242/frame-niri-abcd"]
+    "runtime",
+    ["/run/user/4242", "/run/user/4242/nested_plasma", "/run/user/4242/frame-umbriel-abcd"],
 )
 @pytest.mark.parametrize("bus", [None, "unix:path=/nested/bus"])
 def test_shared_socket_and_scope_preserve_compositor_environment(launch, tmp_path, runtime, bus):

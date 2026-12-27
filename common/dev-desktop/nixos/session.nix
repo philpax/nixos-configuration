@@ -1,12 +1,5 @@
+# What the session needs besides the compositor and shell in noctalia.nix.
 { pkgs, ... }:
-
-let
-  # Tracking the upstream flake directly rather than the nixpkgs channel build
-  # (the flake's default package builds from git HEAD, so it carries newer fixes).
-  pins = import ../../../lib/pins.nix;
-  xwayland-satellite =
-    pins.inputs.xwayland-satellite.packages.${pkgs.stdenv.hostPlatform.system}.default;
-in
 {
   programs.dconf.enable = true;
   environment.pathsToLink = [ "/share/gsettings-schemas" ];
@@ -16,8 +9,6 @@ in
   hardware.bluetooth.enable = true;
   services.blueman.enable = true;
   services.udev.packages = [ pkgs.libgphoto2 ];
-
-  # Niri compositor + fork/config selection: see ./niri.nix.
 
   # Enable 32-bit graphics support for Wine etc.
   hardware.graphics.enable32Bit = true;
@@ -35,19 +26,13 @@ in
       glib # provides gsettings
       gsettings-desktop-schemas # provides org.gnome.desktop.interface schema
       nwg-look # GTK theme/icon/cursor/font configuration
-      anyrun # Mod+D launcher; rink plugin gives live arithmetic and unit conversion
       polkit_gnome
-      swaylock
-      swayidle
       nautilus
       ffmpegthumbnailer # video thumbnails/previews in nautilus
       file-roller
-      xwayland-satellite
-      sunsetr
       gvfs
       samba
       wsdd
-      wf-recorder
       gpu-screen-recorder
       slurp
       art
@@ -77,19 +62,7 @@ in
     };
   };
 
-  # Route portal requests away from xdg-desktop-portal-gnome, which leaks
-  # memory unboundedly waiting for gnome-shell on non-GNOME sessions
-  # (was peaking at >100G swap before the OOM killer caught it).
-  # niri's nixpkgs module forces the gnome backend into extraPortals; this
-  # config keeps it installed but idle by sending real traffic to gtk/wlr.
-  xdg.portal = {
-    config.common = {
-      default = [ "gtk" ];
-      "org.freedesktop.impl.portal.ScreenCast" = [ "wlr" ];
-      "org.freedesktop.impl.portal.Screenshot" = [ "wlr" ];
-    };
-    extraPortals = [ pkgs.xdg-desktop-portal-wlr ];
-  };
+  xdg.portal.config.common.default = [ "gtk" ];
 
   # Belt-and-braces against the Realtime-portal leak (flatpak/xdg-desktop-portal#1416).
   # 1.21.1 and later should fix the leak itself; these caps just ensure that if

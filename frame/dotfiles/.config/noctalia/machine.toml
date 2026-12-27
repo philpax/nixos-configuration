@@ -1,0 +1,13 @@
+# Settings for this machine, over the shared ones in common.toml. The desktop is an application inside
+# SteamOS's session, which looks after the screen and sleep.
+[idle.behavior.lock]
+enabled = false
+
+[idle.behavior.screen-off]
+enabled = false
+
+[lockscreen]
+enabled = false
+
+[nightlight]
+enabled = false

@@ -47,7 +47,7 @@ Each machine and each shared layer under `common/` has the same structure:
 | `common/ai-use` | Using models: Makima, Paseo, Polytoken, Claude Code, skills and plugins |
 | `common/desktop` | Fonts, audio, desktop applications |
 | `common/dev` | Development tools and Docker |
-| `common/dev-desktop` | Niri, panels, terminals, Steam and Wine |
+| `common/dev-desktop` | Umbriel, the Noctalia shell and greeter, terminals, Steam and Wine |
 | `common/steamos` | SteamOS machines: NixOS options, bootstrap, and rebuild |
 
 The SteamOS machines import the same layers as the NixOS machines. system-manager is not NixOS, so they skip the `nixos/` directories. `common/steamos` implements the NixOS options that the remaining modules use; anything it does not declare fails their evaluation rather than being ignored. Put a setting in `nixos/` only when SteamOS cannot use it. These machines build against root's `nixos` and `system-manager` channels, set to the same release.
@@ -57,6 +57,8 @@ A machine gets the dotfiles of the layers it imports, and its own override them.
 Modules must use `config.mainUser` and `config.users.users.${config.mainUser}.home` rather than hardcoded user names or home paths.
 
 Syncthing membership is declared in `common/all/services/syncthing/topology.nix`. Machines select `philpax.syncthing.device` and supply their folder paths. A null device ID marks an unprovisioned peer, excluded until the generated ID is recorded.
+
+The desktop is the Umbriel compositor with the Noctalia shell. A machine changes the shared configuration of either in a `machine.toml` beside it, under its own `dotfiles/.config/umbriel/` and `dotfiles/.config/noctalia/`: its monitors and wallpapers, and whether it suspends when idle. `umbriel-workspaces` names and reorders workspaces and rewrites the machine's `workspaces.toml`, so changed names appear as uncommitted edits. A Noctalia plugin in `dotfiles/.local/share/noctalia/plugins/bar` draws the bar. Frame nests the same desktop in SteamOS's session.
 
 ### Dotfiles and sync
 

@@ -1,0 +1,53 @@
+# Named workspaces in order. umbriel-workspaces (Mod+N, bar drag) rewrites this file.
+
+[[workspace]]
+name = "main"
+home_output = "Microstep MSI MAG342CQR DB6H261C01393"
+
+[[workspace]]
+name = "work"
+home_output = "Microstep MSI MAG342CQR DB6H261C01393"
+
+[[workspace]]
+name = "makima"
+home_output = "Microstep MSI MAG342CQR DB6H261C01393"
+
+[[workspace]]
+name = "ananke"
+home_output = "Microstep MSI MAG342CQR DB6H261C01393"
+
+[[workspace]]
+name = "jc3vr"
+home_output = "Microstep MSI MAG342CQR DB6H261C01393"
+
+[[workspace]]
+name = "zuihitsu"
+home_output = "Microstep MSI MAG342CQR DB6H261C01393"
+
+[[workspace]]
+name = "website"
+home_output = "Microstep MSI MAG342CQR DB6H261C01393"
+
+[[workspace]]
+name = "lunette"
+home_output = "Microstep MSI MAG342CQR DB6H261C01393"
+
+[[workspace]]
+name = "train"
+home_output = "Microstep MSI MAG342CQR DB6H261C01393"
+
+[[workspace]]
+name = "balatro"
+home_output = "Microstep MSI MAG342CQR DB6H261C01393"
+
+[[workspace]]
+name = "gis"
+home_output = "Microstep MSI MAG342CQR DB6H261C01393"
+
+[[workspace]]
+name = "music"
+home_output = "Microstep MSI MAG342CQR DB6H261C01393"
+
+[[workspace]]
+name = "pkb"
+home_output = "Microstep MSI MAG342CQR DB6H261C01393"

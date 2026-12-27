@@ -1,0 +1,8 @@
+# Settings for this machine, over the shared ones in common.toml.
+[wallpaper.default]
+path = "~/wallpapers/16x10/wallhaven-zp523j.jpg"
+
+[idle.behavior.suspend]
+timeout = 1800
+action = "lock_and_suspend"
+enabled = true

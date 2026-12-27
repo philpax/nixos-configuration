@@ -10,8 +10,8 @@ SteamVR converts touchpad input to wheel events before it reaches the nested des
 
 ## Nested desktops
 
-KDE remains the standard Desktop Mode. `Niri Desktop` is a separate application, also available as `frame-niri`, that Steam can add as a non-Steam application. Both desktops hide the outer gamescope cursor only over their own windows. KDE also requires software cursor rendering in the headset.
+KDE remains the standard Desktop Mode. `Umbriel Desktop` is a separate application, also available as `frame-umbriel`, that Steam can add as a non-Steam application. KDE hides the outer gamescope cursor over its own window, and requires software cursor rendering in the headset. Umbriel should do both by itself, which is unverified on the device.
 
-Niri uses cached upstream packages rather than the workstation forks. It adapts the shared configuration for a nested session: Windows/Super remains the modifier, Fuzzel replaces Anyrun, and machine-specific outputs, workspaces, monitor controls, screen locking, and automatic suspend are omitted. SteamOS retains control of the hardware session. The shared bar and wallpaper remain enabled; no terminal opens automatically.
+Umbriel uses the shared desktop configuration, with Windows/Super as the modifier. Machine-specific outputs, screen locking, the night light, and automatic suspend are omitted, as SteamOS retains control of the hardware session. There are no prebuilt aarch64 packages for Umbriel and Noctalia, so the device compiles both when they are updated.
 
-Niri runs with a private runtime directory and D-Bus session while sharing host audio and the SSH agent. Exiting it stops its applications. Screen sharing and portal integration remain unverified.
+Umbriel runs with a private runtime directory and D-Bus session while sharing host audio and the SSH agent. Exiting it stops its applications. Screen sharing and portal integration remain unverified.
