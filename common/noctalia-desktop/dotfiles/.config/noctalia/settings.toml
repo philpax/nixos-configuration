@@ -82,6 +82,8 @@ end = [
   "cpu",
   "memory",
   "disk",
+  "gpu",
+  "vram",
   "brightness",
   "battery",
   "tray",
@@ -137,6 +139,14 @@ kind = "memory"
 [widget.disk]
 type = "philpax/bar:pill"
 kind = "disk"
+
+[widget.gpu]
+type = "philpax/bar:pill"
+kind = "gpu"
+
+[widget.vram]
+type = "philpax/bar:pill"
+kind = "vram"
 
 [widget.brightness]
 type = "philpax/bar:pill"

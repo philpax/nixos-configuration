@@ -275,6 +275,31 @@ pills.disk = {
   end,
 }
 
+-- nvidia-smi ships with the driver, so it can outlast a GPU that has been taken off the bus. It then
+-- fails, or prints something other than numbers.
+local function nvidia(hue: number, name: string, query: string, percent: (string) -> number?)
+  return {
+    hue = hue,
+    sample = name .. " 100%",
+    interval = 5000,
+    poll = function(show)
+      run({ "nvidia-smi", "--query-gpu=" .. query, "--format=csv,noheader,nounits" }, function(output)
+        local value = percent(output)
+        show(if value then { text = `{name} {value}%` } else nil)
+      end)
+    end,
+  }
+end
+
+pills.gpu = nvidia(10, "gpu", "utilization.gpu", function(output)
+  return tonumber(output:match("^%d+"))
+end)
+
+pills.vram = nvidia(11, "vram", "memory.used,memory.total", function(output)
+  local used, total = output:match("^(%d+), (%d+)")
+  return if used and tonumber(total) > 0 then math.floor(used * 100 / total) else nil
+end)
+
 -- Brightness ---------------------------------------------------------------------------------
 
 local BACKLIGHT = noctalia.expandPath("~/.local/bin/panel-backlight")
