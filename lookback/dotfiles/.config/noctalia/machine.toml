@@ -46,9 +46,12 @@ padding = 8
 background_opacity = 1.0
 margin_ends = 0
 radius = 0
-start = [ "apps", "overview" ]
+start = [ "apps", "overview", "edit" ]
 center = [ "window-left", "window-right" ]
 end = [ "keyboard", "close" ]
+
+[plugins]
+enabled = [ "philpax/bar", "philpax/windows" ]
 
 [plugin_settings."philpax/bar"]
 saver = true
@@ -64,6 +67,13 @@ type = "custom_button"
 glyph = "layout-grid"
 [widget.overview.actions]
 left = "exec umbriel msg overview-toggle"
+
+# The plugin in ~/.local/share/noctalia/plugins/windows
+[widget.edit]
+type = "custom_button"
+glyph = "layout-board-split"
+[widget.edit.actions]
+left = "exec noctalia msg plugin philpax/windows:service all toggle"
 
 [widget.window-left]
 type = "custom_button"

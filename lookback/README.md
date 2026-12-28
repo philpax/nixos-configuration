@@ -49,5 +49,6 @@ lookback/build.sh --flash
 - **Greeter:** it needs a keyboard, so the first session after a boot starts without it.
 - **Terminal:** Ghostty needs a patched Mesa and claims a newer OpenGL version than the driver has. `nixos/session.nix` sets that up. Alacritty works without it.
 - **Pen:** its button is a right-click, which pastes in both terminals. Selecting text copies it.
+- **Windows:** the third button of the bottom bar opens the edit mode. Tap one window to move, resize, or split it, or two to swap or stack them.
 - **Paseo** is off to save the battery.
 - **Syncthing** is off. To enable it, add the phone's device ID and folders to `common/all/services/syncthing/topology.nix`, and set `philpax.syncthing.device`.
