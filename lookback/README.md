@@ -1,0 +1,52 @@
+# Galaxy Note 8
+
+lookback is a Samsung Galaxy Note 8 (SM-N950F) that runs NixOS from a microSD card. [nixos-note8](https://github.com/philpax/nixos-note8) has the hardware support and describes what works. The desktop is the one in `common/dev-desktop`, with a touch bar, an on-screen keyboard, and the S Pen.
+
+## Setup
+
+nixos-note8's template makes the first card and boot image. Then, on the phone:
+
+```bash
+git clone --recurse-submodules git@github.com:philpax/nixos-configuration.git ~/nixos-configuration
+cd ~/nixos-configuration
+sudo nix-channel --add "https://nixos.org/channels/nixos-$(cat nixos-version)" nixos
+sudo nix-channel --update
+echo '{ }' | sudo tee /etc/nixos/hardware-configuration.nix
+./sync.sh lookback
+```
+
+Run `build.sh` as below, and then switch. The first system comes from a flake, so the first command needs the paths that later ones find by themselves:
+
+```bash
+sudo nixos-rebuild switch -I nixpkgs=/nix/var/nix/profiles/per-user/root/channels/nixos -I nixos-config=/etc/nixos/configuration.nix
+```
+
+## Updates
+
+`sync.sh` and `nixos-rebuild` run on the phone, as on the other machines. Another machine has to build some packages:
+
+- **Kernel, firmware, and boot image:** nixos-note8 builds them on x86_64. `nixos-rebuild` on the phone fails with "Required system: x86_64-linux" when it needs one that is not there yet.
+- **Mesa:** nixos-note8 patches it, so it is in no cache.
+- **Makima:** the build needs about 14 GB of memory, and the phone has 6 GB.
+- **Other large packages:** the phone can compile them, but its CPU reaches 87 °C and the battery drains even on a USB port.
+
+`lookback/build.sh` builds the kernel, the firmware, the boot image, and Mesa on patlabor and copies them to the phone. The packages of Umbriel and Noctalia can come from their cache, which has aarch64 builds for the newest commits only. The arguments after `--` build more on patlabor:
+
+```bash
+lookback/build.sh philpax@lookback -- -A config.programs.umbriel.package -A config.programs.noctalia.package
+```
+
+The kernel, the device tree, and the initramfs are in the phone's `BOOT` partition rather than on the card. After a change to one of them, or to the kernel parameters, switch on the phone and then write the new boot image from patlabor over USB:
+
+```bash
+lookback/build.sh --flash
+```
+
+## Notes
+
+- **Rollback:** there is no boot menu. If the desktop does not start, SSH works over WiFi and over USB, where the phone is `172.16.42.1`.
+- **Lock screen:** off, because the on-screen keyboard cannot appear over it.
+- **Greeter:** it needs a keyboard, so the first session after a boot starts without it.
+- **Pen:** its button is a right-click, which pastes in Alacritty. Selecting text copies it.
+- **Paseo** is off to save the battery.
+- **Syncthing** is off. To enable it, add the phone's device ID and folders to `common/all/services/syncthing/topology.nix`, and set `philpax.syncthing.device`.

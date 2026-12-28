@@ -1,0 +1,14 @@
+# The bitmap Cozette stops at 26 pixels, and this is the vector one. It has 13 pixel rows, and this
+# size makes each of them 2 pixels high at the output scale of 2.
+[font]
+normal = { family = "CozetteVector", style = "Medium" }
+size = 9.75
+
+# The pen's button is a right-click, which extends the selection by default. There are no keys for copy
+# and paste, so a selection is copied at once, and the button pastes.
+[selection]
+save_to_clipboard = true
+
+[[mouse.bindings]]
+mouse = "Right"
+action = "Paste"

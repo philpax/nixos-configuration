@@ -104,8 +104,7 @@
     "xe.enable_dpcd_backlight=2"
   ];
 
-  # Builds the NixOS system for the Galaxy Note 8 (~/programming/nixos-note8). Most of it comes from
-  # the aarch64 binary cache; the rest runs under QEMU.
+  # ../lookback/build.sh builds packages for the phone here, under QEMU.
   boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
 
   services.logind.settings.Login = {

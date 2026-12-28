@@ -1,0 +1,18 @@
+# Galaxy Note 8: portrait touchscreen, no keyboard.
+[general]
+autostart = [
+  "noctalia",
+  "umbriel msg workspace-switch --index 1",
+  "wvkbd-mobintl --hidden -L 450",
+]
+
+[output.DSI-1]
+scale = 2
+
+# One full-width window at a time.
+[layout.scrolling]
+default_extent_fraction = 1.0
+
+# Any key wakes the screen. This one also turns it off.
+[keybinds]
+"XF86PowerOff" = { action = "spawn power-key", repeat = false }
