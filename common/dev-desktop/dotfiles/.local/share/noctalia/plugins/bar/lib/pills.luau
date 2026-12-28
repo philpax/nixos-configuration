@@ -417,6 +417,10 @@ pills.brightness = {
       end
     end)
   end,
+  -- A touchscreen cannot scroll on the pill, and this tab has a slider.
+  click = function()
+    noctalia.runAsync({ "noctalia", "msg", "panel-toggle", "control-center", "monitor" })
+  end,
   step = function(steps, show)
     if brightness == nil then
       return
