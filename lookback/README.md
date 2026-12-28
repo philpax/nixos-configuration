@@ -47,6 +47,7 @@ lookback/build.sh --flash
 - **Rollback:** there is no boot menu. If the desktop does not start, SSH works over WiFi and over USB, where the phone is `172.16.42.1`.
 - **Lock screen:** off, because the on-screen keyboard cannot appear over it.
 - **Greeter:** it needs a keyboard, so the first session after a boot starts without it.
-- **Pen:** its button is a right-click, which pastes in Alacritty. Selecting text copies it.
+- **Terminal:** Ghostty needs a patched Mesa and claims a newer OpenGL version than the driver has. `nixos/session.nix` sets that up. Alacritty works without it.
+- **Pen:** its button is a right-click, which pastes in both terminals. Selecting text copies it.
 - **Paseo** is off to save the battery.
 - **Syncthing** is off. To enable it, add the phone's device ID and folders to `common/all/services/syncthing/topology.nix`, and set `philpax.syncthing.device`.
