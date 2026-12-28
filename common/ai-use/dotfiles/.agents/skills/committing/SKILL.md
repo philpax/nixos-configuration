@@ -17,7 +17,7 @@ description: Apply whenever staging or committing git work. Propose and get per-
    - `git status` — staged, unstaged, and untracked files.
    - `git diff` — unstaged changes.
    - `git diff --staged` — already-staged changes.
-   - `git log --oneline -10` — recent commit style and message conventions for this repo.
+   - `git log --oneline -10` — the scopes that this repo uses in its titles.
 
 2. **Group changes into logical commits.** Partition the working-tree changes into one or more independent, atomic commits. A good commit does one thing: a feature, a fix, a refactor, a doc update. Changes that are unrelated belong in separate commits.
 
@@ -96,16 +96,32 @@ Use `git add -p` to stage hunks selectively; `git restore --staged <path>` to un
 
 ## Commit messages
 
-Follow the repo's existing convention (check `git log --oneline`). Default to a concise imperative summary line (`Add …`, `Fix …`, `Refactor …`) under ~72 chars. Every commit must include a blank line followed by a body of 2-3 brief paragraphs explaining what the commit does and why. Describe the main changes and their effect; include relevant rationale or constraints without repeating the diff. This requirement also applies to autocommits. Reference issues with `#NN` only when genuinely related. Issue-closing trailers do not count toward the 2-3 explanatory paragraphs.
+### Titles
+
+A title is `<scope>: <change>`, under about 72 characters: "music-export: commit the library after exporting it".
+
+The scope is the part of the project that changes, such as a crate, a module, a host, or a content directory. Use the name that the repo's history already uses for that part. A commit that touches several parts takes the scope of the part that the change is about. A commit about something more general than any one part has no scope.
+
+Do not use conventional commit types, either around the scope or in place of it: "cli: add the music library export", not "feat(cli): add the music library export" or "feat: add the music library export".
+
+The change is one clause, as a verb phrase: the action and what it acts on. The *Titles* section of the `github-issue-prose-style` skill applies: nothing is appended after a dash, a further colon, or a comma, and the title does not state the end state as a property of the system. Its noun-phrase and symptom forms are for issues. A fix names the correction, as in "agents: release the slots of completed tasks". The symptom, "agents: completed tasks exhaust the child agent limit", reads as the effect of the commit, and belongs in the body.
+
+After a scope, the change starts in lowercase, though names and identifiers keep their own case: "jinroh: use Plasma Login Manager instead of SDDM". A title without a scope starts with a capital: "Move the pinned upstreams into one flake".
+
+This form is the default even where the history of the repo uses another one. A repo that documents a form of its own, or that the user does not maintain, keeps its own form.
+
+### Bodies
+
+Every commit must include a blank line followed by a body of 2-3 brief paragraphs explaining what the commit does and why. Describe the main changes and their effect; include relevant rationale or constraints without repeating the diff. This requirement also applies to autocommits. Reference issues with `#NN` only when genuinely related. Issue-closing trailers do not count toward the 2-3 explanatory paragraphs.
 
 Write the body in the register the `plain-technical-prose` skill defines: short declarative sentences, third person, no bold or emphasis constructions. A commit message states what changed and why it changed, without selling the change.
 
 **Attribution trailer:** Every commit ends with `Model: <model-name>` on its own line, after any `Closes #NN`, as the `ai-attribution` skill defines. It is not a body paragraph, and does not count toward the two to three paragraph body.
 
-**Closing issues:** When a commit resolves an issue, put `Closes #N` in the commit **body** (the description), never in the summary heading. The heading should describe the change itself, not the issue-closure bookkeeping. For example:
+**Closing issues:** When a commit resolves an issue, put `Closes #N` in the commit **body** (the description), never in the title. The title should describe the change itself, not the issue-closure bookkeeping. For example:
 
 ```
-Fix off-by-one in token refresh window
+auth: correct the expiry bound of the token refresh
 
 The expiry check now compares against the correct bound. Tokens remain valid until the intended refresh window.
 
