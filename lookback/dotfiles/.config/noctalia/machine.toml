@@ -48,7 +48,7 @@ margin_ends = 0
 radius = 0
 start = [ "apps", "overview", "edit" ]
 center = [ "window-left", "window-right" ]
-end = [ "keyboard", "close" ]
+end = [ "touchpad", "keyboard", "close" ]
 
 [plugins]
 enabled = [ "philpax/bar", "philpax/windows" ]
@@ -87,11 +87,17 @@ glyph = "chevron-right"
 [widget.window-right.actions]
 left = "exec umbriel msg window-focus-right"
 
+[widget.touchpad]
+type = "custom_button"
+glyph = "pointer"
+[widget.touchpad.actions]
+left = "exec onscreen-input touchpad"
+
 [widget.keyboard]
 type = "custom_button"
 glyph = "keyboard"
 [widget.keyboard.actions]
-left = "exec pkill -RTMIN wvkbd-mobintl"
+left = "exec onscreen-input keyboard"
 
 [widget.close]
 type = "custom_button"

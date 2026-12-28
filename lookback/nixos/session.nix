@@ -21,10 +21,7 @@ in
     command = "${config.programs.umbriel.package}/bin/start-umbriel";
   };
 
-  environment.systemPackages = [
-    powerKey
-    pkgs.wvkbd # the on-screen keyboard
-  ];
+  environment.systemPackages = [ powerKey ];
 
   # Panfrost only counts the GPU time of each program, which the bar shows, when this is on.
   services.udev.extraRules = ''
