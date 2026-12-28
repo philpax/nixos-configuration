@@ -55,9 +55,10 @@ in
   # nixos-note8 leaves suspend off by default.
   systemd.sleep.settings.Sleep.AllowSuspend = true;
 
+  # This does not start by itself. In one of about ten suspends, the WiFi firmware crashed when the phone woke,
+  # and WiFi stayed off until a restart. `systemctl --user start auto-suspend` turns it on.
   systemd.user.services.auto-suspend = {
     description = "Suspend while the screen is off";
-    wantedBy = [ "graphical-session.target" ];
     partOf = [ "graphical-session.target" ];
     after = [ "graphical-session.target" ];
     serviceConfig = {
