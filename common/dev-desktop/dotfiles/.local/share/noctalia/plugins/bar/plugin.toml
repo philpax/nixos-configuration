@@ -6,6 +6,13 @@ author = "philpax"
 description = "The bar's workspaces, window title, and coloured pills, and the popup for the playing track."
 dependencies = ["fish", "jq", "curl", "systemd", "pipewire", "upower"]
 
+# For a phone: poll less often, and not while the screen is off.
+[[setting]]
+key = "saver"
+type = "bool"
+label_key = "settings.saver.label"
+default = false
+
 # Workspace names, with drag to reorder.
 [[widget]]
 id = "workspaces"

@@ -2,7 +2,7 @@
 -- The status pills. Each has:
 --   group          its tone in theme.tones, shared with its neighbours
 --   sample         the widest text to expect
---   interval       milliseconds between polls
+--   interval       milliseconds between polls, five times that when saving power
 --   poll(show)     read the value and call show(state), or show(nil) to hide the pill
 --   start, click, step   optional: set up, handle a click, handle a scroll
 local SCRIPTS = noctalia.expandPath("~/.config/noctalia/scripts")
@@ -474,12 +474,15 @@ pills.battery = {
 
 -- Clock --------------------------------------------------------------------------------------
 
+-- Seconds would redraw the bar at each one, so they are left out when saving power.
+local CLOCK = if noctalia.getConfig("saver") then "%H:%M" else "%H:%M:%S"
+
 pills.clock = {
   group = "neutral",
-  sample = "Wed 2026-12-30 00:00:00",
+  sample = "Wed 2026-12-30 " .. os.date(CLOCK, 0),
   interval = 1000,
   poll = function(show)
-    show({ parts = { dim(os.date("%a %Y-%m-%d")), os.date("%H:%M:%S") } })
+    show({ parts = { dim(os.date("%a %Y-%m-%d")), os.date(CLOCK) } })
   end,
   click = function()
     noctalia.runAsync({ "noctalia", "msg", "panel-toggle", "control-center", "calendar" })

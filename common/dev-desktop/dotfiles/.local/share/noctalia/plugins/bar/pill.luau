@@ -201,10 +201,30 @@ for index, name in order do
   end
 end
 
-noctalia.setUpdateInterval(pill.interval or 5000)
+-- Saving power -------------------------------------------------------------------------------
+
+local saver = noctalia.getConfig("saver")
+
+-- The kernel's file for the state of this output, in a folder such as card1-eDP-1
+local power = nil
+if saver then
+  for _, name in noctalia.listDir("/sys/class/drm") or {} do
+    if name:match("^card%d+%-(.+)$") == output then
+      power = `/sys/class/drm/{name}/dpms`
+    end
+  end
+end
+
+local function screenOff(): boolean
+  return power ~= nil and (noctalia.readFile(power) or ""):match("^Off") ~= nil
+end
+
+noctalia.setUpdateInterval((pill.interval or 5000) * (if saver then 5 else 1))
 
 function update()
-  pill.poll(show)
+  if not screenOff() then
+    pill.poll(show)
+  end
 end
 
 if pill.click ~= nil then
@@ -224,4 +244,4 @@ end
 if pill.start ~= nil then
   pill.start(show)
 end
-update()
+pill.poll(show) -- also while the screen is off, so that there is something to show when it wakes
