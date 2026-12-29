@@ -1,9 +1,9 @@
-# Galaxy Note 8: portrait touchscreen, no keyboard.
+# Galaxy Note 8: touchscreen, no keyboard. The screen starts in portrait, and rotate-screen turns it.
 [general]
 autostart = [
   "noctalia",
   "umbriel msg workspace-switch --index 1",
-  "wvkbd-mobintl --hidden -L 450",
+  "wvkbd-mobintl --hidden -L 250", # the height in landscape, for keys as high as in portrait
 ]
 
 [output.DSI-1]

@@ -57,7 +57,7 @@ play_sound = false
 save_history = false
 
 [plugins]
-enabled = [ "philpax/bar", "philpax/windows" ]
+enabled = [ "philpax/bar", "philpax/windows", "philpax/rotation" ]
 
 [plugin_settings."philpax/bar"]
 saver = true
@@ -133,3 +133,15 @@ enabled = true
 
 [wallpaper.default]
 path = "~/wallpapers/9x16/wallhaven-7j91ee.png"
+
+# The default tiles, with the rotation of the screen in the place of the power profile, which the phone does not
+# have.
+[control_center]
+shortcuts = [
+  { type = "wifi" },
+  { type = "bluetooth" },
+  { type = "caffeine" },
+  { type = "nightlight" },
+  { type = "notification" },
+  { type = "philpax/rotation:toggle" },
+]

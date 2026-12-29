@@ -1,0 +1,11 @@
+id = "philpax/rotation"
+name = "Landscape"
+version = "1.0.0"
+plugin_api = 54
+author = "philpax"
+description = "A tile in the control center that turns the screen between portrait and landscape."
+icon = "device-mobile-rotated"
+
+[[shortcut]]
+id = "toggle"
+entry = "toggle.luau"
