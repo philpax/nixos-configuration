@@ -9,6 +9,10 @@ autostart = [
 [output.DSI-1]
 scale = 2
 
+# Umbriel turns the pen along with the screen only if it belongs to an output. The touchscreen needs no setting.
+[input.tablet]
+map_to_output = "DSI-1"
+
 # One full-width window at a time.
 [layout.scrolling]
 default_extent_fraction = 1.0
