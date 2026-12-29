@@ -143,5 +143,5 @@ shortcuts = [
   { type = "caffeine" },
   { type = "nightlight" },
   { type = "notification" },
-  { type = "philpax/rotation:toggle" },
+  { type = "philpax/rotation:tile" },
 ]

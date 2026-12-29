@@ -1,11 +1,20 @@
 id = "philpax/rotation"
-name = "Landscape"
+name = "Rotation"
 version = "1.0.0"
 plugin_api = 54
 author = "philpax"
-description = "A tile in the control center that turns the screen between portrait and landscape."
+description = "A tile in the control center that opens a row with the four rotations of the screen."
 icon = "device-mobile-rotated"
 
 [[shortcut]]
-id = "toggle"
-entry = "toggle.luau"
+id = "tile"
+entry = "tile.luau"
+
+[[panel]]
+id = "picker"
+entry = "picker.luau"
+width = 440
+height = "content"
+max_height = 160
+placement = "floating"
+position = "center"

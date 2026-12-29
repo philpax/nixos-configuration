@@ -1,21 +1,17 @@
 --!nonstrict
 -- rotate-screen is in lookback/programs/rotate-screen.nix.
-shortcut.setLabel("Landscape")
+shortcut.setLabel("Rotate")
 shortcut.setIcon("device-mobile-rotated", "device-mobile")
 
-local function refresh()
+function update()
   noctalia.runAsync({ "rotate-screen", "status" }, function(result)
-    shortcut.setActive(string.find(result.stdout, "landscape") ~= nil)
+    shortcut.setActive(string.find(result.stdout, "normal") == nil)
   end)
 end
 
-function update()
-  refresh()
-end
-
 function onClick()
-  noctalia.runAsync({ "rotate-screen" }, refresh)
+  noctalia.togglePanel("philpax/rotation:picker")
 end
 
 noctalia.setUpdateInterval(5000)
-refresh()
+update()

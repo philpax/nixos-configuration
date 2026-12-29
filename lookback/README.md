@@ -60,7 +60,7 @@ lookback/build.sh --flash
 - **Pen:** its button is a right-click, which pastes in both terminals. Selecting text copies it.
 - **Windows:** the third button of the bottom bar opens the edit mode. Tap one window to move, resize, or split it, or two to swap or stack them.
 - **Touchpad:** the pointer button of the bottom bar opens it in the place of the keyboard. `packages/touchpad.c` lists the gestures.
-- **Landscape:** a tap on the clock opens the control center, and the Landscape tile there turns the screen, with the top of the phone on the left. The touchscreen follows. The pen does not yet: a vertical movement moves the pointer horizontally. The phone starts in portrait.
+- **Rotation:** a tap on the clock opens the control center. The rotation tile there shows the four positions of the phone, with a mark at its top, and a tap on one turns the screen. The phone starts upright.
 - **Waydroid:** `waydroid show-full-ui` opens Android in a window. After an update of its images, restart `waydroid-container`: Android gets the patched graphics driver only if both have the same version of Mesa, and draws large text as blocks without it. 32-bit apps always have the driver without the patch.
 - **Paseo** is off to save the battery.
 - **Syncthing** is off. To enable it, add the phone's device ID and folders to `common/all/services/syncthing/topology.nix`, and set `philpax.syncthing.device`.
