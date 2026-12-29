@@ -27,15 +27,16 @@ echo "evaluating on $host"
 mapfile -t drvs < <(ssh "$host" nix-instantiate "'<nixpkgs/nixos>'" \
   -I nixpkgs=/nix/var/nix/profiles/per-user/root/channels/nixos -I nixos-config=/etc/nixos/configuration.nix \
   -A config.system.build.bootImage -A config.system.modulesTree -A config.hardware.firmware \
-  -A config.hardware.graphics.package "${@@Q}")
-[[ ${#drvs[@]} -ge 4 ]] || { echo "error: the evaluation failed" >&2; exit 1; }
+  -A config.hardware.graphics.package -A config.system.build.kernel "${@@Q}")
+[[ ${#drvs[@]} -ge 5 ]] || { echo "error: the evaluation failed" >&2; exit 1; }
 
 nix copy --derivation --from "ssh-ng://$host" "${drvs[@]}"
 nix build --no-link --print-build-logs "${drvs[@]/%/^*}"
 image=$(nix-store --query --outputs "${drvs[0]}")
 
 if [[ -z $flash ]]; then
-  mapfile -t outputs < <(nix-store --query --outputs "${drvs[@]:1}")
+  # The headers of the kernel are large, and nothing on the phone uses them.
+  mapfile -t outputs < <(nix-store --query --outputs "${drvs[@]:1}" | grep -v -- '-dev$')
   nix copy --no-check-sigs --to "ssh-ng://$host" "${outputs[@]}"
   exit
 fi
