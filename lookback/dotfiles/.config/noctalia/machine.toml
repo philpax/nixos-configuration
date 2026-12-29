@@ -50,6 +50,12 @@ start = [ "apps", "overview", "edit" ]
 center = [ "window-left", "window-right" ]
 end = [ "touchpad", "keyboard", "close" ]
 
+# The phone connects to WiFi each time that it wakes to sync. The sound would also keep it awake for longer.
+[notification.filter.network]
+match = "NetworkManager Applet"
+play_sound = false
+save_history = false
+
 [plugins]
 enabled = [ "philpax/bar", "philpax/windows" ]
 

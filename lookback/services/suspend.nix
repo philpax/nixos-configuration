@@ -1,13 +1,16 @@
 # Suspends the phone two minutes after the screen turns off, unless it is busy. It is busy while it charges,
 # plays sound, or has an SSH connection. `systemd-inhibit --what=sleep <command>` keeps it awake for a command.
 #
-# WiFi is off during suspend, so nothing arrives. The power key, the Bixby key, and the clock wake the phone.
+# WiFi is off during suspend, so nothing arrives. The phone therefore wakes every 15 minutes and stays awake for
+# 30 to 45 seconds, with the screen off, so that programs can fetch messages. The power key and the Bixby key wake
+# it at any time.
 { lib, pkgs, ... }:
 let
   # The checks only use shell builtins, so they start no processes.
   auto-suspend = pkgs.writeShellScript "auto-suspend" ''
     interval=15
     checks=8 # in a row, for two minutes
+    checksAfterWake=2 # in a row, if the clock woke the phone and the screen stayed off
 
     screenIsOff() {
       local state
@@ -45,7 +48,7 @@ let
         quiet=0
       fi
       if ((quiet >= checks)); then
-        quiet=0
+        quiet=$((checks - checksAfterWake))
         ${lib.getExe' pkgs.systemd "systemctl"} suspend || true
       fi
     done
@@ -55,10 +58,26 @@ in
   # nixos-note8 leaves suspend off by default.
   systemd.sleep.settings.Sleep.AllowSuspend = true;
 
-  # This does not start by itself. In one of about ten suspends, the WiFi firmware crashed when the phone woke,
-  # and WiFi stayed off until a restart. `systemctl --user start auto-suspend` turns it on.
+  # The timer wakes the phone from suspend. Its service has nothing to do.
+  systemd.timers.wake-to-sync = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "*:0/15";
+      WakeSystem = true;
+      AccuracySec = "1s";
+    };
+  };
+  systemd.services.wake-to-sync = {
+    description = "Wake the phone from suspend";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = lib.getExe' pkgs.coreutils "true";
+    };
+  };
+
   systemd.user.services.auto-suspend = {
     description = "Suspend while the screen is off";
+    wantedBy = [ "graphical-session.target" ];
     partOf = [ "graphical-session.target" ];
     after = [ "graphical-session.target" ];
     serviceConfig = {

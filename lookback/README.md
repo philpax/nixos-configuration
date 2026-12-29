@@ -53,7 +53,7 @@ lookback/build.sh --flash
 ## Notes
 
 - **Rollback:** there is no boot menu. If the desktop does not start, SSH works over WiFi and over USB, where the phone is `172.16.42.1`.
-- **Suspend:** off, because WiFi is off while the phone sleeps. `systemctl --user start auto-suspend` turns it on until the next restart: the phone then suspends two minutes after the screen turns off, unless it charges, plays sound, or has an SSH connection. The power key wakes it.
+- **Suspend:** the phone suspends two minutes after the screen turns off, unless it charges, plays sound, or has an SSH connection. WiFi is off then, so SSH does not reach it. It wakes every 15 minutes for 30 to 45 seconds, so messages can arrive that much later. It uses about 111 mA on average, against 178 mA awake with the screen off. The power key wakes it. `systemctl --user stop auto-suspend` turns this off until the next restart.
 - **Lock screen:** off, because the on-screen keyboard cannot appear over it.
 - **Greeter:** it needs a keyboard, so the first session after a boot starts without it.
 - **Terminal:** Ghostty needs a patched Mesa and claims a newer OpenGL version than the driver has. `nixos/session.nix` sets that up. Alacritty works without it.
