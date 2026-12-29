@@ -123,6 +123,9 @@ backlight_device = "12870000.dsi.0"
 [idle.behavior.lock]
 enabled = false
 
+[lockscreen]
+enabled = false
+
 [idle.behavior.screen-off]
 timeout = 300
 action = "screen_off"
