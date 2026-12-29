@@ -21,16 +21,22 @@ Run `build.sh` as below, and then switch. The first system comes from a flake, s
 sudo nixos-rebuild switch -I nixpkgs=/nix/var/nix/profiles/per-user/root/channels/nixos -I nixos-config=/etc/nixos/configuration.nix
 ```
 
+Android apps run in Waydroid. Its images are not part of the system, so download them once:
+
+```bash
+sudo waydroid init
+```
+
 ## Updates
 
 `sync.sh` and `nixos-rebuild` run on the phone, as on the other machines. Another machine has to build some packages:
 
-- **Kernel, firmware, and boot image:** nixos-note8 builds them on x86_64. `nixos-rebuild` on the phone fails with "Required system: x86_64-linux" when it needs one that is not there yet.
+- **Kernel, firmware, boot image, and the graphics driver for Waydroid:** nixos-note8 builds them on x86_64. `nixos-rebuild` on the phone fails with "Required system: x86_64-linux" when it needs one that is not there yet.
 - **Mesa:** nixos-note8 patches it, so it is in no cache.
 - **Makima:** the build needs about 14 GB of memory, and the phone has 6 GB.
 - **Other large packages:** the phone can compile them, but its CPU reaches 87 °C and the battery drains even on a USB port.
 
-`lookback/build.sh` builds the kernel, the firmware, the boot image, and Mesa on patlabor and copies them to the phone. The packages of Umbriel and Noctalia can come from their cache, which has aarch64 builds for the newest commits only. The arguments after `--` build more on patlabor:
+`lookback/build.sh` builds the first two on patlabor and copies them to the phone. The packages of Umbriel and Noctalia can come from their cache, which has aarch64 builds for the newest commits only. The arguments after `--` build more on patlabor:
 
 ```bash
 lookback/build.sh philpax@lookback -- -A config.programs.umbriel.package -A config.programs.noctalia.package
@@ -52,5 +58,6 @@ lookback/build.sh --flash
 - **Pen:** its button is a right-click, which pastes in both terminals. Selecting text copies it.
 - **Windows:** the third button of the bottom bar opens the edit mode. Tap one window to move, resize, or split it, or two to swap or stack them.
 - **Touchpad:** the pointer button of the bottom bar opens it in the place of the keyboard. `packages/touchpad.c` lists the gestures.
+- **Waydroid:** `waydroid show-full-ui` opens Android in a window. After an update of its images, restart `waydroid-container`: Android gets the patched graphics driver only if both have the same version of Mesa, and draws large text as blocks without it. 32-bit apps always have the driver without the patch.
 - **Paseo** is off to save the battery.
 - **Syncthing** is off. To enable it, add the phone's device ID and folders to `common/all/services/syncthing/topology.nix`, and set `philpax.syncthing.device`.

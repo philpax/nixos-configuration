@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Build what the phone cannot, or should not, and copy it there: the kernel, the firmware, and the
-# boot image, which are built on x86_64, and Mesa. Run this on an x86_64 machine that can emulate aarch64,
-# such as patlabor, before `nixos-rebuild` on the phone.
+# Build what the phone cannot, or should not, and copy it there: the kernel, the firmware, the boot
+# image, and the graphics driver for Waydroid, which are built on x86_64, and Mesa. Run this on an
+# x86_64 machine that can emulate aarch64, such as patlabor, before `nixos-rebuild` on the phone.
 #
 # Usage: lookback/build.sh [--flash] [user@host] [-- nix-instantiate arguments]
 #
@@ -27,8 +27,9 @@ echo "evaluating on $host"
 mapfile -t drvs < <(ssh "$host" nix-instantiate "'<nixpkgs/nixos>'" \
   -I nixpkgs=/nix/var/nix/profiles/per-user/root/channels/nixos -I nixos-config=/etc/nixos/configuration.nix \
   -A config.system.build.bootImage -A config.system.modulesTree -A config.hardware.firmware \
-  -A config.hardware.graphics.package -A config.system.build.kernel "${@@Q}")
-[[ ${#drvs[@]} -ge 5 ]] || { echo "error: the evaluation failed" >&2; exit 1; }
+  -A config.hardware.graphics.package -A config.system.build.kernel \
+  -A config.system.build.waydroidMesa "${@@Q}")
+[[ ${#drvs[@]} -ge 6 ]] || { echo "error: the evaluation failed" >&2; exit 1; }
 
 nix copy --derivation --from "ssh-ng://$host" "${drvs[@]}"
 nix build --no-link --print-build-logs "${drvs[@]/%/^*}"
