@@ -34,7 +34,7 @@ sudo waydroid init
 `sync.sh` and `nixos-rebuild` run on the phone, as on the other machines. Another machine has to build some packages:
 
 - **Kernel, firmware, boot image, and the graphics driver for Waydroid:** nixos-note8 builds them on x86_64. `nixos-rebuild` on the phone fails with "Required system: x86_64-linux" when it needs one that is not there yet.
-- **Mesa:** nixos-note8 patches it, so it is in no cache.
+- **Mesa and Ghostty:** both have patches, so they are in no cache.
 - **Makima:** the build needs about 14 GB of memory, and the phone has 6 GB.
 - **Other large packages:** the phone can compile them, but its CPU reaches 87 °C and the battery drains even on a USB port.
 
@@ -57,7 +57,7 @@ lookback/build.sh --flash
 - **Screen off:** the touchscreen and the pen are off along with the screen. The power key, the Bixby key, and the volume keys turn it on.
 - **Lock screen:** off, because the on-screen keyboard cannot appear over it.
 - **Greeter:** it needs a keyboard, so the first session after a boot starts without it.
-- **Terminal:** Ghostty needs a patched Mesa and claims a newer OpenGL version than the driver has. `nixos/session.nix` sets that up. Alacritty works without it.
+- **Terminal:** Ghostty needs a patched Mesa and claims a newer OpenGL version than the driver has. `nixos/session.nix` sets that up. Alacritty works without it. A second patch gives Ghostty touch input: a tap clicks, a drag scrolls, press and hold and then drag selects, and press and hold alone is a right-click.
 - **Pen:** its button is a right-click, which pastes in both terminals. Selecting text copies it.
 - **Windows:** the third button of the bottom bar opens the edit mode. Tap one window to move, resize, or split it, or two to swap or stack them.
 - **Touchpad:** the pointer button of the bottom bar opens it in the place of the keyboard. `packages/touchpad.c` lists the gestures.

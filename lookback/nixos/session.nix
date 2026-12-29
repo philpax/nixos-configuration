@@ -31,25 +31,38 @@ in
   # Ghostty requires OpenGL 4.3 and reads a storage buffer in a vertex shader. The Mali-G71 can run all that
   # it uses, but Mesa reports 3.1, and hides such buffers because writing to them is not safe there. The
   # option vs_ssbo, a patch in nixos-note8, makes one available.
+  #
+  # Ghostty 1.4.0 sends a tap to programs with the last position of the mouse. The patch corrects that and
+  # adds scrolling by touch. lookback/build.sh builds the result, because the build is large for the phone.
   nixpkgs.overlays = [
-    (_: prev: {
-      ghostty = prev.symlinkJoin {
-        inherit (prev.ghostty) name meta;
-        paths = [ prev.ghostty ];
-        nativeBuildInputs = [ prev.makeWrapper ];
-        postBuild = ''
-          wrapProgram $out/bin/ghostty \
-            --set MESA_GL_VERSION_OVERRIDE 4.3 \
-            --set MESA_GLSL_VERSION_OVERRIDE 430 \
-            --set PAN_MESA_DEBUG noafbc,vs_ssbo
-          # The launcher's entries have the path of the original.
-          for file in $(grep -rl ${prev.ghostty}/bin/ghostty ${prev.ghostty}/share/{applications,dbus-1,systemd}); do
-            target=$out/''${file#${prev.ghostty}/}
-            rm "$target"
-            substitute "$file" "$target" --replace-fail ${prev.ghostty}/bin/ghostty $out/bin/ghostty
-          done
-        '';
-      };
-    })
+    (
+      _: prev:
+      let
+        ghostty = prev.ghostty.overrideAttrs (old: {
+          patches = (old.patches or [ ]) ++ [ ../packages/ghostty-touch.patch ];
+          doCheck = false; # the tests are too slow under emulation
+        });
+      in
+      {
+        ghostty = prev.symlinkJoin {
+          inherit (ghostty) name meta;
+          paths = [ ghostty ];
+          nativeBuildInputs = [ prev.makeWrapper ];
+          passthru.unwrapped = ghostty;
+          postBuild = ''
+            wrapProgram $out/bin/ghostty \
+              --set MESA_GL_VERSION_OVERRIDE 4.3 \
+              --set MESA_GLSL_VERSION_OVERRIDE 430 \
+              --set PAN_MESA_DEBUG noafbc,vs_ssbo
+            # The launcher's entries have the path of the original.
+            for file in $(grep -rl ${ghostty}/bin/ghostty ${ghostty}/share/{applications,dbus-1,systemd}); do
+              target=$out/''${file#${ghostty}/}
+              rm "$target"
+              substitute "$file" "$target" --replace-fail ${ghostty}/bin/ghostty $out/bin/ghostty
+            done
+          '';
+        };
+      }
+    )
   ];
 }
