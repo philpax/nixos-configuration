@@ -1,6 +1,6 @@
 # Galaxy Note 8
 
-lookback is a Samsung Galaxy Note 8 (SM-N950F) that runs NixOS from a microSD card. [nixos-note8](https://github.com/philpax/nixos-note8) has the hardware support and describes what works. The desktop is the one in `common/dev-desktop`, with a touch bar, an on-screen keyboard, and the S Pen.
+lookback is a Samsung Galaxy Note 8 (SM-N950F) that runs NixOS from its internal storage. [nixos-note8](https://github.com/philpax/nixos-note8) has the hardware support and describes what works. The desktop is the one in `common/dev-desktop`, with a touch bar, an on-screen keyboard, and the S Pen.
 
 ## Setup
 
@@ -20,6 +20,8 @@ Run `build.sh` as below, and then switch. The first system comes from a flake, s
 ```bash
 sudo nixos-rebuild switch -I nixpkgs=/nix/var/nix/profiles/per-user/root/channels/nixos -I nixos-config=/etc/nixos/configuration.nix
 ```
+
+The README of nixos-note8 describes how to move the system from the card to the internal storage, which is about ten times as fast.
 
 Android apps run in Waydroid. Its images are not part of the system, so download them once:
 
@@ -42,7 +44,7 @@ sudo waydroid init
 lookback/build.sh philpax@lookback -- -A config.programs.umbriel.package -A config.programs.noctalia.package
 ```
 
-The kernel, the device tree, and the initramfs are in the phone's `BOOT` partition rather than on the card. After a change to one of them, or to the kernel parameters, switch on the phone and then write the new boot image from patlabor over USB:
+The kernel, the device tree, and the initramfs are in the phone's `BOOT` partition rather than in the root filesystem. After a change to one of them, or to the kernel parameters, switch on the phone and then write the new boot image from patlabor over USB:
 
 ```bash
 lookback/build.sh --flash
