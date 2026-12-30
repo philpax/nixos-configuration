@@ -343,11 +343,11 @@
         "uniloader-source": "uniloader-source"
       },
       "locked": {
-        "lastModified": 1798645571,
-        "narHash": "sha256-UC28uCQe6RvJNRP7zYeskPF1QYXa2ofx+p87sSPU4NA=",
+        "lastModified": 1798658454,
+        "narHash": "sha256-+flmpwLWJVSooYXmlgSq8G+W9QXriYxeA4NbAE55y+g=",
         "owner": "philpax",
         "repo": "nixos-note8",
-        "rev": "12e58cf5a55762ddc4dc0770965664d5dd512b57",
+        "rev": "a512fc46369c43ae55e2566ea11ae3930c8363d5",
         "type": "github"
       },
       "original": {
