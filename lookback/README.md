@@ -33,7 +33,7 @@ sudo waydroid init
 
 `sync.sh` and `nixos-rebuild` run on the phone, as on the other machines. Another machine has to build some packages:
 
-- **Kernel, firmware, boot image, and the graphics driver for Waydroid:** nixos-note8 builds them on x86_64. `nixos-rebuild` on the phone fails with "Required system: x86_64-linux" when it needs one that is not there yet.
+- **Kernel, firmware, boot image, the graphics driver for Waydroid, and the video decoders:** nixos-note8 builds them on x86_64. `nixos-rebuild` on the phone fails with "Required system: x86_64-linux" when it needs one that is not there yet.
 - **Mesa and Ghostty:** both have patches, so they are in no cache.
 - **Makima:** the build needs about 14 GB of memory, and the phone has 6 GB.
 - **Other large packages:** the phone can compile them, but its CPU reaches 87 °C and the battery drains even on a USB port.
@@ -59,6 +59,7 @@ lookback/build.sh --flash
 - **Greeter:** it needs a keyboard, so the first session after a boot starts without it.
 - **Terminal:** Ghostty needs a patched Mesa and claims a newer OpenGL version than the driver has. `nixos/session.nix` sets that up. Alacritty works without it. A second patch gives Ghostty touch input: a tap clicks, a drag scrolls, press and hold and then drag selects, and press and hold alone is a right-click.
 - **Pen:** its button is a right-click, which pastes in both terminals. Selecting text copies it.
+- **Video:** Firefox and mpv decode in hardware. Firefox does not offer VP9 to streaming sites, so that they send H.264, which the hardware can decode there. `media.mediasource.vp9.enabled` in `about:config` changes that. VLC decodes in software.
 - **Windows:** the third button of the bottom bar opens the edit mode. Tap one window to move, resize, or split it, or two to swap or stack them.
 - **Touchpad:** the pointer button of the bottom bar opens it in the place of the keyboard. `packages/touchpad.c` lists the gestures.
 - **Rotation:** a tap on the clock opens the control center. The rotation tile there shows the four positions of the phone, with a mark at its top, and a tap on one turns the screen. The phone starts upright.
