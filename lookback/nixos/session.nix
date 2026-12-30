@@ -6,10 +6,10 @@
 }:
 let
   # Umbriel turns the screen on for any key before it runs the keybind, so the keybind cannot tell
-  # whether the screen was off. The kernel logs when the display starts.
+  # whether the screen was off. The kernel logs when the display starts. The time is the one of the
+  # journal, because the clock of the kernel log stops during suspend.
   powerKey = pkgs.writeShellScriptBin "power-key" ''
-    on=$(journalctl -k -b -g 'decon: CRTC enabled' -n 1 -o short-monotonic | sed -nE 's/^\[ *([0-9.]+)\].*/\1/p')
-    if awk -v on="$on" '{ exit !($1 - on > 1.5) }' /proc/uptime; then
+    if [[ -z $(journalctl -k -b -q -g 'decon: CRTC enabled' --since=-1.5s -n 1) ]]; then
       exec noctalia msg dpms-off
     fi
   '';
