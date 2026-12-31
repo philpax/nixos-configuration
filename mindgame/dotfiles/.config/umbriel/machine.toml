@@ -3,7 +3,6 @@ mode = "3440x1440@144"
 position = [ 0, 0 ]
 scale = 1
 focus_at_startup = true
-layout.scrolling.default_extent_fraction = 0.33333
 
 # Portrait, so workspaces sit side by side and windows scroll vertically.
 [output."Dell Inc. DELL U2723QE F31Q0P3"]

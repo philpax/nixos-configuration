@@ -43,7 +43,7 @@ top = 2
 bottom = 2
 
 [layout.scrolling]
-default_extent_fraction = 0.5
+default_extent_fraction = 0.33333
 center_focused = "never"
 center_underfull_strip = false # columns start at the left edge
 
