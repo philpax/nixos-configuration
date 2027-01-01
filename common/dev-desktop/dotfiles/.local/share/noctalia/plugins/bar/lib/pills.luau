@@ -2,7 +2,7 @@
 -- The status pills. Each has:
 --   group          its tone in theme.tones, shared with its neighbours
 --   sample         the widest text to expect
---   interval       milliseconds between polls
+--   interval       milliseconds between polls, five times that when saving power
 --   poll(show)     read the value and call show(state), or show(nil) to hide the pill
 --   start, click, step   optional: set up, handle a click, handle a scroll
 local SCRIPTS = noctalia.expandPath("~/.config/noctalia/scripts")
@@ -310,34 +310,89 @@ pills.disk = {
   end,
 }
 
--- nvidia-smi ships with the driver, so it can outlast a GPU that has been taken off the bus. It then
--- fails, or prints something other than numbers.
-local function nvidia(name: string, query: string, percent: (string) -> number?, tone: ((number) -> string?)?)
-  return {
-    group = "system",
-    sample = name .. " 100%",
-    interval = 5000,
-    poll = function(show)
-      run({ "nvidia-smi", "--query-gpu=" .. query, "--format=csv,noheader,nounits" }, function(output)
-        local value = percent(output)
-        if value then
-          showLevel(show, name, value, tone)
-        else
-          show(nil)
-        end
-      end)
-    end,
-  }
+-- Noctalia reads NVIDIA, AMD, and Intel GPUs, and does not wake one that sleeps. It only samples them
+-- on request.
+local function monitorGpu()
+  noctalia.setGpuMonitoring(true)
 end
 
-pills.gpu = nvidia("gpu", "utilization.gpu", function(output)
-  return tonumber(output:match("^%d+"))
-end)
+local function gpuStats()
+  local stats = noctalia.systemStats()
+  return stats and stats.gpu or {}
+end
 
-pills.vram = nvidia("vram", "memory.used,memory.total", function(output)
-  local used, total = output:match("^(%d+), (%d+)")
-  return if used and tonumber(total) > 0 then math.floor(used * 100 / total) else nil
-end, function(level) return above(level, 0.9, 0.97) end)
+-- For the other drivers, the share of the time since the last poll that the busiest engine worked.
+-- gpu-usage.sh prints totals for each program, and a program that has exited takes its own with it.
+local busyBefore: { [string]: number }? = nil
+local polledAt = 0
+
+local function engineUsage(output: string): number?
+  local busy, engines = {}, {}
+  for client, engine, time in output:gmatch("(%S+) (%S+) (%d+)") do
+    local key = `{client} {engine}`
+    busy[key] = tonumber(time)
+    if busyBefore then
+      engines[engine] = (engines[engine] or 0) + math.max(busy[key] - (busyBefore[key] or 0), 0)
+    end
+  end
+
+  local now = noctalia.nowMs()
+  local elapsed = (now - polledAt) * 1e6
+  local first = busyBefore == nil
+  busyBefore, polledAt = busy, now
+  if first or next(busy) == nil or elapsed <= 0 then
+    return nil
+  end
+
+  local highest = 0
+  for _, time in engines do
+    highest = math.max(highest, time)
+  end
+  return math.min(highest * 100 / elapsed, 100)
+end
+
+pills.gpu = {
+  group = "system",
+  sample = "gpu 100%",
+  interval = 5000,
+  start = monitorGpu,
+  poll = function(show)
+    local function showUsage(percent: number?)
+      if percent then
+        showLevel(show, "gpu", percent)
+      else
+        show(nil)
+      end
+    end
+
+    local percent = gpuStats().usagePercent
+    if percent then
+      showUsage(percent)
+    else
+      run({ SCRIPTS .. "/gpu-usage.sh" }, function(output)
+        showUsage(engineUsage(output))
+      end)
+    end
+  end,
+}
+
+-- Hidden for a GPU that uses the system's memory.
+pills.vram = {
+  group = "system",
+  sample = "vram 100%",
+  interval = 5000,
+  start = monitorGpu,
+  poll = function(show)
+    local gpu = gpuStats()
+    if gpu.vramUsedBytes and (gpu.vramTotalBytes or 0) > 0 then
+      showLevel(show, "vram", gpu.vramUsedBytes * 100 / gpu.vramTotalBytes, function(level)
+        return above(level, 0.9, 0.97)
+      end)
+    else
+      show(nil)
+    end
+  end,
+}
 
 -- Brightness ---------------------------------------------------------------------------------
 
@@ -361,6 +416,10 @@ pills.brightness = {
         show(nil)
       end
     end)
+  end,
+  -- A touchscreen cannot scroll on the pill, and this tab has a slider.
+  click = function()
+    noctalia.runAsync({ "noctalia", "msg", "panel-toggle", "control-center", "monitor" })
   end,
   step = function(steps, show)
     if brightness == nil then
@@ -419,12 +478,15 @@ pills.battery = {
 
 -- Clock --------------------------------------------------------------------------------------
 
+-- Seconds would redraw the bar at each one, so they are left out when saving power.
+local CLOCK = if noctalia.getConfig("saver") then "%H:%M" else "%H:%M:%S"
+
 pills.clock = {
   group = "neutral",
-  sample = "Wed 2026-12-30 00:00:00",
+  sample = "Wed 2026-12-30 " .. os.date(CLOCK, 0),
   interval = 1000,
   poll = function(show)
-    show({ parts = { dim(os.date("%a %Y-%m-%d")), os.date("%H:%M:%S") } })
+    show({ parts = { dim(os.date("%a %Y-%m-%d")), os.date(CLOCK) } })
   end,
   click = function()
     noctalia.runAsync({ "noctalia", "msg", "panel-toggle", "control-center", "calendar" })

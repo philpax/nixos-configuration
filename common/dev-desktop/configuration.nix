@@ -36,6 +36,7 @@ in
       zed-editor
       foliate
       shotcut
+      krita
       chromium
 
       # Keyboard configurator (Kaleidoscope)

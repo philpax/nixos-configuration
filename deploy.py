@@ -50,6 +50,7 @@ class Host:
 
 HOSTS = (
     Host("jinroh"),
+    Host("lookback"),
     Host("mindgame"),
     Host("paprika"),
     Host("patlabor"),

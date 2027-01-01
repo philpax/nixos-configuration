@@ -104,6 +104,9 @@
     "xe.enable_dpcd_backlight=2"
   ];
 
+  # ../lookback/build.sh builds packages for the phone here, under QEMU.
+  boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
+
   services.logind.settings.Login = {
     HandleLidSwitch = "suspend-then-hibernate";
     HandleLidSwitchExternalPower = "suspend";

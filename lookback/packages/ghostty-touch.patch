@@ -1,0 +1,792 @@
+Touch input for the GTK version of Ghostty 1.4.0, by Daniel Flanagan (lytedev). The five commits up to
+c236a0d3716c1737d6e06fdf7d61267cfbe78930 of the branch experiment/gtk-touch-gestures in
+https://github.com/lytedev/ghostty, as one diff against 46e9dc9a927b2e7e7cba79e6902c176127dbdf2c.
+
+A tap clicks at the finger instead of the last position of the mouse. A drag scrolls. Press and hold, then
+drag, selects. Press and hold without a drag is a right-click.
+
+diff --git a/src/Surface.zig b/src/Surface.zig
+index 369bb23..2b1b620 100644
+--- a/src/Surface.zig
++++ b/src/Surface.zig
+@@ -174,6 +174,8 @@ selection_scroll_active: bool = false,
+ /// always enabled in this state.
+ readonly: bool = false,
+ 
++mouse_selection_override: bool = false,
++
+ /// Used to send notifications that long running commands have finished.
+ /// Requires that shell integration be active. Should represent a nanosecond
+ /// precision timestamp. It does not necessarily need to correspond to the
+@@ -3800,7 +3802,8 @@ pub fn contentScaleCallback(self: *Surface, content_scale: apprt.ContentScale) !
+ /// Returns true if mouse reporting is enabled both in the config and
+ /// the terminal state.
+ fn isMouseReporting(self: *const Surface) bool {
+-    return self.config.mouse_reporting and
++    return !self.mouse_selection_override and
++        self.config.mouse_reporting and
+         self.io.terminal.flags.mouse_event != .none;
+ }
+ 
+@@ -4033,7 +4036,9 @@ pub fn mouseButtonCallback(
+         // Handle link clicking. We want to do this before we do mouse
+         // reporting or any other mouse handling because a successfully
+         // clicked link will swallow the event.
+-        if (self.mouse.over_link and !self.mouse.selection_gesture.left_click_dragged) {
++        if (!self.mouse_selection_override and self.mouse.over_link and
++            !self.mouse.selection_gesture.left_click_dragged)
++        {
+             // We are holding the renderer lock, but this should just be
+             // a cached value.
+             const pos = release_pos orelse try self.rt_surface.getCursorPos();
+@@ -4047,10 +4052,12 @@ pub fn mouseButtonCallback(
+         // Handle prompt clicking. If we released our mouse on a prompt
+         // and we support some kind of click events, then we need to
+         // move to it.
+-        if (self.maybePromptClick()) |handled| {
+-            if (handled) return true;
+-        } else |err| {
+-            log.warn("error processing prompt click err={}", .{err});
++        if (!self.mouse_selection_override) {
++            if (self.maybePromptClick()) |handled| {
++                if (handled) return true;
++            } else |err| {
++                log.warn("error processing prompt click err={}", .{err});
++            }
+         }
+     }
+ 
+diff --git a/src/apprt/gtk/TouchGesture.zig b/src/apprt/gtk/TouchGesture.zig
+new file mode 100644
+index 0000000..88a43f4
+--- /dev/null
++++ b/src/apprt/gtk/TouchGesture.zig
+@@ -0,0 +1,240 @@
++const TouchGesture = @This();
++const std = @import("std");
++
++/// Defaults matching the compiled-in GTK defaults for `gtk-long-press-time`
++/// and `gtk-dnd-drag-threshold`, which is what a touch on a terminal should
++/// feel like when the user has not overridden the settings. Cited here because
++/// these are external constraints on the timing rather than decisions this
++/// gesture makes:
++/// https://gitlab.gnome.org/GNOME/gtk/-/blob/4.22.4/gtk/gtksettings.c#L940
++/// https://gitlab.gnome.org/GNOME/gtk/-/blob/4.22.4/gtk/gtksettings.c#L427
++pub const default_hold_milliseconds: c_uint = 500;
++pub const default_movement_threshold_pixels: c_uint = 8;
++
++/// Limits read from GtkSettings at touch begin so that accessibility
++/// adjustments to the platform long-press delay and drag threshold apply.
++pub const Limits = struct {
++    hold_milliseconds: c_uint = default_hold_milliseconds,
++    movement_threshold_pixels: c_uint = default_movement_threshold_pixels,
++};
++
++pub const Point = struct {
++    x: f64,
++    y: f64,
++};
++
++pub const Phase = enum { idle, pending, scrolling, holding, selecting };
++pub const Action = union(enum) {
++    none,
++    scroll: Point,
++
++    /// The hold elapsed and the finger has now moved far enough to mean
++    /// selection. The caller presses the primary button at the origin and then
++    /// reports this position, so the selection anchors where the finger was
++    /// held rather than jumping to where it arrived.
++    begin_select: Point,
++    select: Point,
++};
++pub const Finish = union(enum) {
++    none,
++    tap: Point,
++    release_selection: Point,
++
++    /// The finger was held and then lifted without dragging, which is how a
++    /// touch asks for a secondary click.
++    secondary_click: Point,
++};
++
++phase: Phase = .idle,
++limits: Limits = .{},
++origin: Point = .{ .x = 0, .y = 0 },
++position: Point = .{ .x = 0, .y = 0 },
++
++pub fn begin(self: *TouchGesture, position: Point, limits: Limits) void {
++    self.* = .{ .phase = .pending, .limits = limits, .origin = position, .position = position };
++}
++
++/// True once either axis has moved further than the threshold, using the same
++/// per-axis rule as GTK's `gtk_drag_check_threshold_double`
++/// (https://gitlab.gnome.org/GNOME/gtk/-/blob/4.22.4/gtk/gtkdragsource.c#L832)
++/// so a touch commits to scrolling exactly where a GTK text view would start a
++/// drag. Diagonal motion must not be excused by a combined distance.
++fn movedPastMovementThreshold(self: *TouchGesture) bool {
++    const horizontal_pixels = @abs(self.position.x - self.origin.x);
++    const vertical_pixels = @abs(self.position.y - self.origin.y);
++    const threshold: f64 = @floatFromInt(self.limits.movement_threshold_pixels);
++    return horizontal_pixels > threshold or vertical_pixels > threshold;
++}
++
++pub fn update(self: *TouchGesture, position: Point) Action {
++    const previous = self.position;
++    self.position = position;
++    switch (self.phase) {
++        .idle => return .none,
++        .pending => {
++            if (!self.movedPastMovementThreshold()) return .none;
++            self.phase = .scrolling;
++            return .{ .scroll = .{
++                .x = position.x - self.origin.x,
++                .y = position.y - self.origin.y,
++            } };
++        },
++        .scrolling => return .{ .scroll = .{
++            .x = position.x - previous.x,
++            .y = position.y - previous.y,
++        } },
++        .holding => {
++            if (!self.movedPastMovementThreshold()) return .none;
++            self.phase = .selecting;
++            return .{ .begin_select = position };
++        },
++        .selecting => return .{ .select = position },
++    }
++}
++
++/// Starts the hold phase and returns the anchor the caller should keep its
++/// cursor at. No button is pressed here: a hold that is lifted without moving
++/// is a secondary click, so pressing the primary button now would put a stray
++/// click in front of the context menu. The primary button is pressed when the
++/// hold turns into a drag instead, which is also the first moment a selection
++/// is visible.
++pub fn hold(self: *TouchGesture) ?Point {
++    if (self.phase != .pending) return null;
++    self.phase = .holding;
++    return self.origin;
++}
++
++pub fn finish(self: *TouchGesture) Finish {
++    defer self.phase = .idle;
++    return switch (self.phase) {
++        .idle, .scrolling => .none,
++        .pending => .{ .tap = self.position },
++        .holding => .{ .secondary_click = self.position },
++        .selecting => .{ .release_selection = self.position },
++    };
++}
++
++pub fn cancel(self: *TouchGesture) Finish {
++    defer self.phase = .idle;
++    return switch (self.phase) {
++        .selecting => .{ .release_selection = self.position },
++        .idle, .pending, .scrolling, .holding => .none,
++    };
++}
++
++fn expectContract(expected: anytype, actual: @TypeOf(expected), contract: []const u8) !void {
++    std.testing.expectEqualDeep(expected, actual) catch |err| {
++        std.log.err("{s} Expected {any}, but received {any}.", .{ contract, expected, actual });
++        return err;
++    };
++}
++
++test "a short stationary touch produces exactly one tap at the touched position" {
++    var gesture: TouchGesture = .{};
++    gesture.begin(.{ .x = 40, .y = 80 }, .{});
++    try expectContract(Finish{ .tap = .{ .x = 40, .y = 80 } }, gesture.finish(), "A short touch must click its own coordinates rather than the physical mouse position.");
++    try expectContract(Finish.none, gesture.finish(), "Finishing the same touch twice must not emit a second click.");
++}
++
++test "small finger jitter preserves the tap and uses the release position" {
++    var gesture: TouchGesture = .{};
++    gesture.begin(.{ .x = 40, .y = 80 }, .{});
++    try expectContract(Action.none, gesture.update(.{ .x = 42, .y = 83 }), "Movement below the threshold must not scroll or select.");
++    try expectContract(Finish{ .tap = .{ .x = 42, .y = 83 } }, gesture.finish(), "A tap with minor jitter must click at the final touch position.");
++}
++
++test "movement past the threshold scrolls without sending a button press or release" {
++    var gesture: TouchGesture = .{};
++    gesture.begin(.{ .x = 40, .y = 80 }, .{});
++    try expectContract(Action{ .scroll = .{ .x = 0, .y = -9 } }, gesture.update(.{ .x = 40, .y = 71 }), "Movement one pixel past the threshold must include all accumulated movement as scrolling.");
++    try expectContract(Action{ .scroll = .{ .x = 0, .y = -11 } }, gesture.update(.{ .x = 40, .y = 60 }), "Later scroll updates must contain only the movement since the previous update.");
++    try expectContract(Finish.none, gesture.finish(), "Releasing after scrolling must not click or release an unpressed selection button.");
++}
++
++test "movement of exactly the threshold stays pending because GTK requires exceeding it" {
++    var gesture: TouchGesture = .{};
++    gesture.begin(.{ .x = 40, .y = 80 }, .{});
++    try expectContract(Action.none, gesture.update(.{ .x = 40, .y = 72 }), "GTK's long-press gesture cancels its hold at more than the threshold, so exactly 8 px of jitter must remain a tap.");
++    try expectContract(Finish{ .tap = .{ .x = 40, .y = 72 } }, gesture.finish(), "Jitter that merely reaches the threshold must still tap.");
++}
++
++test "diagonal movement is judged per axis rather than by combined distance" {
++    var gesture: TouchGesture = .{};
++    gesture.begin(.{ .x = 40, .y = 80 }, .{});
++    try expectContract(Action.none, gesture.update(.{ .x = 48, .y = 72 }), "8 px on each axis totals 11.3 px diagonally, but GTK compares axes separately, so this must remain a tap rather than scroll.");
++    try expectContract(Action{ .scroll = .{ .x = 9, .y = -12 } }, gesture.update(.{ .x = 49, .y = 68 }), "Once an axis exceeds the threshold the accumulated movement on both axes must scroll.");
++}
++
++test "accessibility overrides of the GTK timing apply to this touch" {
++    var gesture: TouchGesture = .{};
++    gesture.begin(.{ .x = 40, .y = 80 }, .{ .hold_milliseconds = 1_200, .movement_threshold_pixels = 20 });
++    try expectContract(@as(c_uint, 1_200), gesture.limits.hold_milliseconds, "The hold timer must be armed with the user's gtk-long-press-time rather than the GTK default.");
++    try expectContract(Action.none, gesture.update(.{ .x = 49, .y = 71 }), "Movement that would scroll at the default threshold must stay pending at the user's larger 20 px threshold.");
++    try expectContract(Action{ .scroll = .{ .x = 21, .y = 0 } }, gesture.update(.{ .x = 61, .y = 80 }), "Movement past the user's 20 px threshold must scroll.");
++}
++
++test "a scrolling touch cannot turn into selection when the hold timer fires" {
++    var gesture: TouchGesture = .{};
++    gesture.begin(.{ .x = 40, .y = 80 }, .{});
++    _ = gesture.update(.{ .x = 40, .y = 60 });
++    try expectContract(@as(?Point, null), gesture.hold(), "Once movement commits to scrolling, a late hold timer must not begin selection.");
++}
++
++test "holding before dragging selects from the original position and never scrolls" {
++    var gesture: TouchGesture = .{};
++    gesture.begin(.{ .x = 40, .y = 80 }, .{});
++    _ = gesture.update(.{ .x = 42, .y = 83 });
++    try expectContract(@as(?Point, .{ .x = 40, .y = 80 }), gesture.hold(), "A hold must anchor selection at the original touch position despite minor finger jitter.");
++    try expectContract(Action{ .begin_select = .{ .x = 100, .y = 140 } }, gesture.update(.{ .x = 100, .y = 140 }), "The first movement past the threshold after a hold must start the selection, so the button is pressed at the held point.");
++    try expectContract(Action{ .select = .{ .x = 120, .y = 160 } }, gesture.update(.{ .x = 120, .y = 160 }), "Later movement after a hold must extend the selection rather than scroll.");
++    try expectContract(Finish{ .release_selection = .{ .x = 120, .y = 160 } }, gesture.finish(), "Lifting after selection must release the button at the final selection position.");
++}
++
++test "a hold pressed and lifted without moving asks for a secondary click" {
++    var gesture: TouchGesture = .{};
++    gesture.begin(.{ .x = 40, .y = 80 }, .{});
++    _ = gesture.hold();
++    try expectContract(Finish{ .secondary_click = .{ .x = 40, .y = 80 } }, gesture.finish(), "Holding and lifting in place is how a touch asks for a context menu, so it must not be reported as a selection release or a plain tap.");
++}
++
++test "a hold with jitter below the threshold is still a secondary click at the release point" {
++    var gesture: TouchGesture = .{};
++    gesture.begin(.{ .x = 40, .y = 80 }, .{});
++    _ = gesture.hold();
++    try expectContract(Action.none, gesture.update(.{ .x = 43, .y = 85 }), "Finger jitter after the hold must not turn a secondary click into a selection.");
++    try expectContract(Finish{ .secondary_click = .{ .x = 43, .y = 85 } }, gesture.finish(), "A held touch lifted within the threshold must open the context menu where the finger left, not at the stale origin.");
++}
++
++test "cancelling a hold releases nothing because no button was pressed yet" {
++    var gesture: TouchGesture = .{};
++    gesture.begin(.{ .x = 40, .y = 80 }, .{});
++    _ = gesture.hold();
++    try expectContract(Finish.none, gesture.cancel(), "A hold presses no button, so cancelling one must not release a button the terminal never saw pressed.");
++}
++
++test "cancelling a pending touch does not click" {
++    var gesture: TouchGesture = .{};
++    gesture.begin(.{ .x = 40, .y = 80 }, .{});
++    try expectContract(Finish.none, gesture.cancel(), "A cancelled touch must never be interpreted as a tap.");
++    try expectContract(@as(?Point, null), gesture.hold(), "A late timer after cancellation must not start selection.");
++}
++
++test "cancelling a selection releases exactly once and resets the next touch" {
++    var gesture: TouchGesture = .{};
++    gesture.begin(.{ .x = 40, .y = 80 }, .{});
++    _ = gesture.hold();
++    _ = gesture.update(.{ .x = 60, .y = 90 });
++    try expectContract(Finish{ .release_selection = .{ .x = 60, .y = 90 } }, gesture.cancel(), "Cancelling selection must release its synthetic left button.");
++    try expectContract(Finish.none, gesture.cancel(), "Repeated cancellation must not release the selection twice.");
++    gesture.begin(.{ .x = 10, .y = 20 }, .{});
++    try expectContract(Finish{ .tap = .{ .x = 10, .y = 20 } }, gesture.finish(), "After cancellation the next short touch must behave as a fresh tap.");
++}
++
++test "a completed hold cannot start another selection from a late timeout" {
++    var gesture: TouchGesture = .{};
++    gesture.begin(.{ .x = 40, .y = 80 }, .{});
++    _ = gesture.hold();
++    try expectContract(@as(?Point, null), gesture.hold(), "The hold callback must start selection only once per touch.");
++    _ = gesture.finish();
++    try expectContract(@as(?Point, null), gesture.hold(), "A timer firing after release must not restart selection.");
++}
+diff --git a/src/apprt/gtk/class/surface.zig b/src/apprt/gtk/class/surface.zig
+index 92cd597..a6e2547 100644
+--- a/src/apprt/gtk/class/surface.zig
++++ b/src/apprt/gtk/class/surface.zig
+@@ -43,6 +43,7 @@ const global = @import("../../../global.zig");
+ const gtk_version = @import("../gtk_version.zig");
+ const Overrides = @import("Overrides.zig");
+ const scale_util = @import("../scale.zig");
++const TouchGesture = @import("../TouchGesture.zig");
+ const DesktopNotifications = @import("../desktop_notifications.zig");
+ 
+ const log = std.log.scoped(.gtk_ghostty_surface);
+@@ -744,6 +745,9 @@ pub const Surface = extern struct {
+         /// and the matching left mouse release should also be suppressed.
+         suppress_left_mouse_release: bool = false,
+ 
++        touch_gesture: TouchGesture = .{},
++        touch_hold_timer: ?c_uint = null,
++
+         /// How much pending horizontal scroll do we have?
+         pending_horizontal_scroll: f64 = 0.0,
+ 
+@@ -1892,6 +1896,7 @@ pub const Surface = extern struct {
+ 
+     fn dispose(self: *Self) callconv(.c) void {
+         const priv = self.private();
++        self.cancelTouch();
+ 
+         self.clearDesktopNotifications();
+ 
+@@ -2920,6 +2925,244 @@ pub const Surface = extern struct {
+         };
+     }
+ 
++    fn isTouchEvent(event: *gdk.Event) bool {
++        const device = event.getDevice() orelse return false;
++        return device.getSource() == .touchscreen;
++    }
++
++    fn setTouchPosition(self: *Self, point: TouchGesture.Point) void {
++        const scaled = self.scaledCoordinates(point.x, point.y);
++        self.private().cursor_pos = .{
++            .x = @floatCast(scaled.x),
++            .y = @floatCast(scaled.y),
++        };
++    }
++
++    fn cancelTouchTimer(self: *Self) void {
++        const priv = self.private();
++        if (priv.touch_hold_timer) |timer| {
++            _ = glib.Source.remove(timer);
++            priv.touch_hold_timer = null;
++        }
++    }
++
++    fn releaseTouchSelection(self: *Self, point: TouchGesture.Point) void {
++        const surface = self.private().core_surface orelse return;
++        defer surface.mouse_selection_override = false;
++        self.setTouchPosition(point);
++        _ = surface.mouseButtonCallback(.release, .left, .{}) catch |err| {
++            log.warn("error releasing touch selection err={}", .{err});
++            return;
++        };
++    }
++
++    fn cancelTouch(self: *Self) void {
++        self.cancelTouchTimer();
++        switch (self.private().touch_gesture.cancel()) {
++            .release_selection => |point| self.releaseTouchSelection(point),
++            .none => {},
++            .tap, .secondary_click => unreachable,
++        }
++    }
++
++    fn gcTouchBegin(
++        gesture: *gtk.GestureDrag,
++        x: f64,
++        y: f64,
++        self: *Self,
++    ) callconv(.c) void {
++        const event = gesture.as(gtk.EventController).getCurrentEvent() orelse return;
++        switch (event.getEventType()) {
++            .touch_begin, .button_press => {},
++            else => {
++                _ = gesture.as(gtk.Gesture).setState(.denied);
++                return;
++            },
++        }
++        self.cancelTouch();
++        const priv = self.private();
++        if (priv.core_surface == null) return;
++        self.setBellRinging(false);
++        _ = priv.render_surface.as(gtk.Widget).grabFocus();
++        priv.touch_gesture.begin(.{ .x = x, .y = y }, touchGestureLimits());
++        _ = gesture.as(gtk.Gesture).setState(.claimed);
++        priv.touch_hold_timer = glib.timeoutAdd(
++            priv.touch_gesture.limits.hold_milliseconds,
++            touchHold,
++            self,
++        );
++    }
++
++    /// The touch gesture timing comes from GtkSettings so that a user who
++    /// enlarged `gtk-long-press-time` for accessibility gets a longer hold
++    /// before selection, and GTK's own long-press gesture and drag threshold
++    /// keep agreeing with this one. Reading both at press time matches how
++    /// GtkGestureLongPress reads its delay, and means a live settings change
++    /// applies to the next touch.
++    fn touchGestureLimits() TouchGesture.Limits {
++        var limits: TouchGesture.Limits = .{};
++        if (gsettings.get(.@"gtk-long-press-time")) |hold_milliseconds| {
++            if (hold_milliseconds >= 0) limits.hold_milliseconds = @intCast(hold_milliseconds);
++        }
++        if (gsettings.get(.@"gtk-dnd-drag-threshold")) |drag_threshold| {
++            if (drag_threshold >= 0) limits.movement_threshold_pixels = @intCast(drag_threshold);
++        }
++        return limits;
++    }
++
++    fn touchHold(data: ?*anyopaque) callconv(.c) c_int {
++        const remove_source = @intFromBool(glib.SOURCE_REMOVE);
++        const self: *Self = @ptrCast(@alignCast(data orelse return remove_source));
++        const priv = self.private();
++        priv.touch_hold_timer = null;
++        const surface = priv.core_surface orelse return remove_source;
++        const point = priv.touch_gesture.hold() orelse return remove_source;
++        self.setTouchPosition(point);
++        surface.cursorPosCallback(priv.cursor_pos, .{}) catch |err| {
++            log.warn("error positioning held touch err={}", .{err});
++            self.cancelTouch();
++        };
++        return remove_source;
++    }
++
++    /// A hold that has now moved becomes a selection. The primary button is
++    /// pressed at the held point and the pointer is then moved to where the
++    /// finger is, so the selection anchors where the finger was held instead of
++    /// jumping to wherever it arrived. Pressing here rather than when the hold
++    /// fired is what keeps a held-and-lifted touch free of a stray click before
++    /// its context menu.
++    fn beginTouchSelection(self: *Self, position: TouchGesture.Point) void {
++        const priv = self.private();
++        const surface = priv.core_surface orelse return;
++        self.setTouchPosition(priv.touch_gesture.origin);
++        surface.mouse_selection_override = true;
++        surface.cursorPosCallback(priv.cursor_pos, .{}) catch |err| {
++            log.warn("error positioning touch selection err={}", .{err});
++            self.cancelTouch();
++            return;
++        };
++        _ = surface.mouseButtonCallback(.press, .left, .{}) catch |err| {
++            log.warn("error starting touch selection err={}", .{err});
++            self.cancelTouch();
++            return;
++        };
++        self.setTouchPosition(position);
++        surface.cursorPosCallback(priv.cursor_pos, .{}) catch |err| {
++            log.warn("error extending touch selection err={}", .{err});
++            self.cancelTouch();
++        };
++    }
++
++    /// A held touch that was lifted without dragging asks for the secondary
++    /// click action, which for the default configuration is a context menu at
++    /// the release point. The core applies `right-click-action` on the press and
++    /// reports whether it consumed the event, exactly as it does for the
++    /// physical right button, so the menu is only shown when that setting wants
++    /// a menu.
++    fn touchSecondaryClick(self: *Self, point: TouchGesture.Point, mods: input.Mods) void {
++        const surface = self.private().core_surface orelse return;
++        self.setTouchPosition(point);
++        const consumed = surface.mouseButtonCallback(.press, .right, mods) catch |err| {
++            log.warn("error pressing touch secondary click err={}", .{err});
++            return;
++        };
++        _ = surface.mouseButtonCallback(.release, .right, mods) catch |err| {
++            log.warn("error releasing touch secondary click err={}", .{err});
++            return;
++        };
++        if (!consumed) self.showContextMenu(point.x, point.y);
++    }
++
++    fn updateTouch(self: *Self, offset_x: f64, offset_y: f64) void {
++        const priv = self.private();
++        const surface = priv.core_surface orelse return;
++        const point: TouchGesture.Point = .{
++            .x = priv.touch_gesture.origin.x + offset_x,
++            .y = priv.touch_gesture.origin.y + offset_y,
++        };
++        switch (priv.touch_gesture.update(point)) {
++            .none => {},
++            .scroll => |delta| {
++                self.cancelTouchTimer();
++                self.setTouchPosition(point);
++                const scaled = self.scaledCoordinates(delta.x, delta.y);
++                surface.scrollCallback(scaled.x, scaled.y, .{ .precision = true }) catch |err| {
++                    log.warn("error scrolling touch gesture err={}", .{err});
++                    self.cancelTouch();
++                };
++            },
++            .begin_select => |position| self.beginTouchSelection(position),
++            .select => |position| {
++                self.setTouchPosition(position);
++                surface.cursorPosCallback(priv.cursor_pos, .{}) catch |err| {
++                    log.warn("error extending touch selection err={}", .{err});
++                    self.cancelTouch();
++                };
++            },
++        }
++    }
++
++    fn gcTouchUpdate(
++        _: *gtk.GestureDrag,
++        offset_x: f64,
++        offset_y: f64,
++        self: *Self,
++    ) callconv(.c) void {
++        self.updateTouch(offset_x, offset_y);
++    }
++
++    fn gcTouchEnd(
++        gesture: *gtk.GestureDrag,
++        offset_x: f64,
++        offset_y: f64,
++        self: *Self,
++    ) callconv(.c) void {
++        const event = gesture.as(gtk.EventController).getCurrentEvent() orelse {
++            self.cancelTouch();
++            return;
++        };
++        switch (event.getEventType()) {
++            .touch_end, .button_release => {},
++            else => {
++                self.cancelTouch();
++                return;
++            },
++        }
++        self.cancelTouchTimer();
++        self.updateTouch(offset_x, offset_y);
++        const priv = self.private();
++        const surface = priv.core_surface orelse return;
++        switch (priv.touch_gesture.finish()) {
++            .none => {},
++            .release_selection => |point| self.releaseTouchSelection(point),
++            .secondary_click => |point| self.touchSecondaryClick(
++                point,
++                gtk_key.translateMods(event.getModifierState()),
++            ),
++            .tap => |point| {
++                self.setTouchPosition(point);
++                const mods = gtk_key.translateMods(event.getModifierState());
++                _ = surface.mouseButtonCallback(.press, .left, mods) catch |err| press_failed: {
++                    log.warn("error pressing touch tap err={}", .{err});
++                    break :press_failed false;
++                };
++                const consumed = surface.mouseButtonCallback(.release, .left, mods) catch |err| {
++                    log.warn("error releasing touch tap err={}", .{err});
++                    return;
++                };
++                if (!consumed and !surface.hasSelection()) _ = self.showOnScreenKeyboard(event);
++            },
++        }
++    }
++
++    fn gcTouchCancel(
++        _: *gtk.Gesture,
++        _: ?*gdk.EventSequence,
++        self: *Self,
++    ) callconv(.c) void {
++        self.cancelTouch();
++    }
++
+     fn gcMouseDown(
+         gesture: *gtk.GestureClick,
+         _: c_int,
+@@ -2928,6 +3171,8 @@ pub const Surface = extern struct {
+         self: *Self,
+     ) callconv(.c) void {
+         const event = gesture.as(gtk.EventController).getCurrentEvent() orelse return;
++        if (isTouchEvent(event)) return;
++        self.cancelTouch();
+ 
+         // Bell stops ringing if any mouse button is pressed.
+         self.setBellRinging(false);
+@@ -2960,6 +3205,12 @@ pub const Surface = extern struct {
+             return;
+         }
+ 
++        const scaled = self.scaledCoordinates(x, y);
++        priv.cursor_pos = .{
++            .x = @floatCast(scaled.x),
++            .y = @floatCast(scaled.y),
++        };
++
+         const consumed = consumed: {
+             const gtk_mods = event.getModifierState();
+             const mods = gtk_key.translateMods(gtk_mods);
+@@ -2976,35 +3227,43 @@ pub const Surface = extern struct {
+         // If a right click isn't consumed, mouseButtonCallback selects the hovered
+         // word and returns false. We can use this to handle the context menu
+         // opening under normal scenarios.
+-        if (!consumed and button == .right) {
+-            signals.menu.impl.emit(
+-                self,
+-                null,
+-                .{},
+-                null,
+-            );
++        if (!consumed and button == .right) self.showContextMenu(x, y);
++    }
+ 
+-            const rect: gdk.Rectangle = .{
+-                .f_x = @intFromFloat(x),
+-                .f_y = @intFromFloat(y),
+-                .f_width = 1,
+-                .f_height = 1,
+-            };
++    /// Opens the context menu pointing at the given widget coordinates. Shared
++    /// by the physical right button and the touch hold gesture so that a touch
++    /// gets the same menu in the same place as a mouse, and so that the
++    /// configured right-click action (which the core applies before this runs)
++    /// decides whether the menu appears at all.
++    fn showContextMenu(self: *Self, x: f64, y: f64) void {
++        signals.menu.impl.emit(
++            self,
++            null,
++            .{},
++            null,
++        );
+ 
+-            const popover = priv.context_menu.as(gtk.Popover);
+-            popover.setPointingTo(&rect);
+-            popover.popup();
+-        }
++        const rect: gdk.Rectangle = .{
++            .f_x = @intFromFloat(x),
++            .f_y = @intFromFloat(y),
++            .f_width = 1,
++            .f_height = 1,
++        };
++
++        const popover = self.private().context_menu.as(gtk.Popover);
++        popover.setPointingTo(&rect);
++        popover.popup();
+     }
+ 
+     fn gcMouseUp(
+         gesture: *gtk.GestureClick,
+         _: c_int,
+-        _: f64,
+-        _: f64,
++        x: f64,
++        y: f64,
+         self: *Self,
+     ) callconv(.c) void {
+         const event = gesture.as(gtk.EventController).getCurrentEvent() orelse return;
++        if (isTouchEvent(event)) return;
+ 
+         const priv = self.private();
+         const surface = priv.core_surface orelse return;
+@@ -3023,6 +3282,12 @@ pub const Surface = extern struct {
+             return;
+         }
+ 
++        const scaled = self.scaledCoordinates(x, y);
++        priv.cursor_pos = .{
++            .x = @floatCast(scaled.x),
++            .y = @floatCast(scaled.y),
++        };
++
+         const mods = gtk_key.translateMods(gtk_mods);
+         const consumed = surface.mouseButtonCallback(
+             .release,
+@@ -3052,7 +3317,9 @@ pub const Surface = extern struct {
+         self: *Self,
+     ) callconv(.c) void {
+         const event = ec.as(gtk.EventController).getCurrentEvent() orelse return;
++        if (isTouchEvent(event)) return;
+         const priv = self.private();
++        if (priv.touch_gesture.phase != .idle) return;
+ 
+         const scaled = self.scaledCoordinates(x, y);
+         const pos: apprt.CursorPos = .{
+@@ -3467,6 +3734,7 @@ pub const Surface = extern struct {
+         _: *RenderSurface,
+         self: *Self,
+     ) callconv(.c) void {
++        self.cancelTouch();
+         self.updateMapped(false);
+         self.updateOcclusion();
+     }
+@@ -3959,6 +4227,10 @@ pub const Surface = extern struct {
+             class.bindTemplateCallback("focus_leave", &ecFocusLeave);
+             class.bindTemplateCallback("key_pressed", &ecKeyPressed);
+             class.bindTemplateCallback("key_released", &ecKeyReleased);
++            class.bindTemplateCallback("touch_begin", &gcTouchBegin);
++            class.bindTemplateCallback("touch_update", &gcTouchUpdate);
++            class.bindTemplateCallback("touch_end", &gcTouchEnd);
++            class.bindTemplateCallback("touch_cancel", &gcTouchCancel);
+             class.bindTemplateCallback("mouse_down", &gcMouseDown);
+             class.bindTemplateCallback("mouse_up", &gcMouseUp);
+             class.bindTemplateCallback("mouse_motion", &ecMouseMotion);
+diff --git a/src/apprt/gtk/gsettings.zig b/src/apprt/gtk/gsettings.zig
+index 8cf7f12..bec0115 100644
+--- a/src/apprt/gtk/gsettings.zig
++++ b/src/apprt/gtk/gsettings.zig
+@@ -5,12 +5,16 @@ const gobject = @import("gobject");
+ /// GTK Settings keys with well-defined types.
+ pub const Key = enum {
+     @"gtk-enable-primary-paste",
++    @"gtk-long-press-time",
++    @"gtk-dnd-drag-threshold",
+     @"gtk-xft-dpi",
+     @"gtk-font-name",
+ 
+     fn Type(comptime self: Key) type {
+         return switch (self) {
+             .@"gtk-enable-primary-paste" => bool,
++            .@"gtk-long-press-time" => c_int,
++            .@"gtk-dnd-drag-threshold" => c_int,
+             .@"gtk-xft-dpi" => c_int,
+             .@"gtk-font-name" => []const u8,
+         };
+@@ -78,24 +82,32 @@ fn getImpl(settings: *gtk.Settings, allocator: ?std.mem.Allocator, comptime key:
+ 
+ test "Key.Type returns correct types" {
+     try std.testing.expectEqual(bool, Key.@"gtk-enable-primary-paste".Type());
++    try std.testing.expectEqual(c_int, Key.@"gtk-long-press-time".Type());
++    try std.testing.expectEqual(c_int, Key.@"gtk-dnd-drag-threshold".Type());
+     try std.testing.expectEqual(c_int, Key.@"gtk-xft-dpi".Type());
+     try std.testing.expectEqual([]const u8, Key.@"gtk-font-name".Type());
+ }
+ 
+ test "Key.requiresAllocation identifies allocating types" {
+     try std.testing.expectEqual(false, Key.@"gtk-enable-primary-paste".requiresAllocation());
++    try std.testing.expectEqual(false, Key.@"gtk-long-press-time".requiresAllocation());
++    try std.testing.expectEqual(false, Key.@"gtk-dnd-drag-threshold".requiresAllocation());
+     try std.testing.expectEqual(false, Key.@"gtk-xft-dpi".requiresAllocation());
+     try std.testing.expectEqual(true, Key.@"gtk-font-name".requiresAllocation());
+ }
+ 
+ test "Key.GValueType returns correct GObject types" {
+     try std.testing.expectEqual(c_int, Key.@"gtk-enable-primary-paste".GValueType());
++    try std.testing.expectEqual(c_int, Key.@"gtk-long-press-time".GValueType());
++    try std.testing.expectEqual(c_int, Key.@"gtk-dnd-drag-threshold".GValueType());
+     try std.testing.expectEqual(c_int, Key.@"gtk-xft-dpi".GValueType());
+     try std.testing.expectEqual(?[*:0]const u8, Key.@"gtk-font-name".GValueType());
+ }
+ 
+ test "@tagName returns correct GTK property names" {
+     try std.testing.expectEqualStrings("gtk-enable-primary-paste", @tagName(Key.@"gtk-enable-primary-paste"));
++    try std.testing.expectEqualStrings("gtk-long-press-time", @tagName(Key.@"gtk-long-press-time"));
++    try std.testing.expectEqualStrings("gtk-dnd-drag-threshold", @tagName(Key.@"gtk-dnd-drag-threshold"));
+     try std.testing.expectEqualStrings("gtk-xft-dpi", @tagName(Key.@"gtk-xft-dpi"));
+     try std.testing.expectEqualStrings("gtk-font-name", @tagName(Key.@"gtk-font-name"));
+ }
+diff --git a/src/apprt/gtk/ui/1.0/surface-scrolled-window.blp b/src/apprt/gtk/ui/1.0/surface-scrolled-window.blp
+index 8ba27cb..3178ff8 100644
+--- a/src/apprt/gtk/ui/1.0/surface-scrolled-window.blp
++++ b/src/apprt/gtk/ui/1.0/surface-scrolled-window.blp
+@@ -9,6 +9,7 @@ template $GhostttySurfaceScrolledWindow: Adw.Bin {
+   // GTK critical errors (and sometimes crashes).
+   Adw.Bin {
+     Gtk.ScrolledWindow scrolled_window {
++      kinetic-scrolling: false;
+       hscrollbar-policy: never;
+       vscrollbar-policy: bind $scrollbar_policy(template.config) as <Gtk.PolicyType>;
+     }
+diff --git a/src/apprt/gtk/ui/1.0/surface.blp b/src/apprt/gtk/ui/1.0/surface.blp
+index b62ff02..56e39fd 100644
+--- a/src/apprt/gtk/ui/1.0/surface.blp
++++ b/src/apprt/gtk/ui/1.0/surface.blp
+@@ -67,6 +67,15 @@ Overlay terminal_page {
+       leave => $mouse_leave();
+     }
+ 
++    GestureDrag {
++      touch-only: true;
++      propagation-phase: capture;
++      drag-begin => $touch_begin();
++      drag-update => $touch_update();
++      drag-end => $touch_end();
++      cancel => $touch_cancel();
++    }
++
+     GestureClick {
+       pressed => $mouse_down();
+       released => $mouse_up();

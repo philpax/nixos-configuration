@@ -89,7 +89,7 @@ def test_placing_stops_before_the_empty_workspace_at_the_end(tool):
     ]
 
 
-@pytest.mark.parametrize("machine", ["mindgame", "paprika", "patlabor"])
+@pytest.mark.parametrize("machine", ["lookback", "mindgame", "paprika", "patlabor"])
 def test_machines_declare_names_the_tool_can_edit(tool, machine):
     file = SCRIPT.parents[5] / machine / "dotfiles/.config/umbriel/workspaces.toml"
     text = file.read_text()

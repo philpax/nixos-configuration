@@ -1,5 +1,9 @@
 # What the session needs besides the compositor and shell in noctalia.nix.
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
+let
+  # Steam, Wine, and what goes with them. lookback is aarch64.
+  x86 = pkgs.stdenv.hostPlatform.isx86_64;
+in
 {
   programs.dconf.enable = true;
   environment.pathsToLink = [ "/share/gsettings-schemas" ];
@@ -11,12 +15,12 @@
   services.udev.packages = [ pkgs.libgphoto2 ];
 
   # Enable 32-bit graphics support for Wine etc.
-  hardware.graphics.enable32Bit = true;
+  hardware.graphics.enable32Bit = x86;
 
-  programs.steam.enable = true;
+  programs.steam.enable = x86;
 
   # gpu-screen-recorder (sets cap_sys_admin on gsr-kms-server to avoid root prompts)
-  programs.gpu-screen-recorder.enable = true;
+  programs.gpu-screen-recorder.enable = x86;
 
   security.polkit.enable = true;
 
@@ -33,20 +37,26 @@
       gvfs
       samba
       wsdd
-      gpu-screen-recorder
+    ])
+    ++ lib.optional x86 pkgs.gpu-screen-recorder
+    ++ (with pkgs; [
       slurp
       art
+    ])
+    ++ lib.optionals x86 (
+      with pkgs;
+      [
+        # Wine (Full variant includes wine-mono)
+        wineWow64Packages.stableFull
+        winetricks
+        umu-launcher # run arbitrary Windows apps/installers under Proton (umu-run)
 
-      # Wine (Full variant includes wine-mono)
-      wineWow64Packages.stableFull
-      winetricks
-      umu-launcher # run arbitrary Windows apps/installers under Proton (umu-run)
+        quickemu
+        quickgui
 
-      quickemu
-      quickgui
-
-      appimage-run
-    ]);
+        appimage-run
+      ]
+    );
 
   systemd.user.services.polkit-gnome-authentication-agent-1 = {
     description = "polkit-gnome-authentication-agent-1";

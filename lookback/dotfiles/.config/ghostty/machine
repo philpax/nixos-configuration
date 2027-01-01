@@ -1,0 +1,14 @@
+# The bitmap Cozette stops at 26 pixels, and this is the vector one, at the size that Alacritty uses.
+font-family =
+font-family = CozetteVector
+font-style = Medium
+font-size = 9.75
+
+# Ghostty runs with a newer OpenGL version than the driver has (nixos/session.nix). The programs in it must
+# not see that. The shell is no longer the command itself, so its integration has to be named.
+command = env -u MESA_GL_VERSION_OVERRIDE -u MESA_GLSL_VERSION_OVERRIDE PAN_MESA_DEBUG=noafbc fish
+shell-integration = fish
+
+# The pen's button is a right-click.
+right-click-action = paste
+copy-on-select = clipboard

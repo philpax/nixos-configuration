@@ -1,0 +1,147 @@
+# Galaxy Note 8. The shared bar is wider than this screen, so it keeps only some of the pills, and the
+# workspaces have a row of their own below them. A bar at the bottom has what the keyboard shortcuts do
+# elsewhere.
+[accessibility]
+ui_scale = 1.0
+font_scale = 1.0
+
+[bar]
+order = [ "default", "workspaces", "touch" ]
+
+[bar.default]
+font_scale = 1.0
+start = [ ]
+center = [ ]
+end = [ "volume", "brightness", "cpu", "memory", "gpu", "battery", "clock" ]
+
+# The same look as the default bar.
+[bar.workspaces]
+position = "top"
+layer = "top"
+thickness = 24
+margin_opposite_edge = 0
+background_opacity = 0.0
+compositor_blur = false
+shadow = false
+border_width = 0.0
+radius = 0
+concave_edge_corners = false
+margin_ends = 0
+padding = 0
+widget_spacing = 0
+capsule = false
+hover_highlight = false
+start = [ "workspaces" ]
+center = [ ]
+end = [ ]
+
+# Sized for fingers at the output scale of 2.
+[bar.touch]
+position = "bottom"
+layer = "top"
+thickness = 72
+scale = 1.6
+widget_spacing = 24
+padding = 8
+background_opacity = 1.0
+margin_ends = 0
+radius = 0
+start = [ "apps", "overview", "edit" ]
+center = [ "window-left", "window-right" ]
+end = [ "touchpad", "keyboard", "close" ]
+
+# The phone connects to WiFi each time that it wakes to sync. The sound would also keep it awake for longer.
+[notification.filter.network]
+match = "NetworkManager Applet"
+play_sound = false
+save_history = false
+
+[plugins]
+enabled = [ "philpax/bar", "philpax/windows", "philpax/rotation" ]
+
+[plugin_settings."philpax/bar"]
+saver = true
+
+[widget.apps]
+type = "custom_button"
+glyph = "apps"
+[widget.apps.actions]
+left = "exec noctalia msg panel-toggle launcher"
+
+[widget.overview]
+type = "custom_button"
+glyph = "layout-grid"
+[widget.overview.actions]
+left = "exec umbriel msg overview-toggle"
+
+# The plugin in ~/.local/share/noctalia/plugins/windows
+[widget.edit]
+type = "custom_button"
+glyph = "layout-board-split"
+[widget.edit.actions]
+left = "exec noctalia msg plugin philpax/windows:service all toggle"
+
+[widget.window-left]
+type = "custom_button"
+glyph = "chevron-left"
+[widget.window-left.actions]
+left = "exec umbriel msg window-focus-left"
+
+[widget.window-right]
+type = "custom_button"
+glyph = "chevron-right"
+[widget.window-right.actions]
+left = "exec umbriel msg window-focus-right"
+
+[widget.touchpad]
+type = "custom_button"
+glyph = "pointer"
+[widget.touchpad.actions]
+left = "exec onscreen-input touchpad"
+
+[widget.keyboard]
+type = "custom_button"
+glyph = "keyboard"
+[widget.keyboard.actions]
+left = "exec onscreen-input keyboard"
+
+[widget.close]
+type = "custom_button"
+glyph = "x"
+[widget.close.actions]
+left = "exec umbriel msg window-close"
+
+[brightness]
+minimum_brightness = 0.01 # the panel is black at 0, and so is the slider
+
+# The kernel does not connect the backlight to the display, so Noctalia needs its name.
+[brightness.monitor.DSI-1]
+backend = "backlight"
+backlight_device = "12870000.dsi.0"
+
+# The lock screen needs a keyboard, and nothing can draw over it.
+[idle.behavior.lock]
+enabled = false
+
+[lockscreen]
+enabled = false
+
+[idle.behavior.screen-off]
+timeout = 300
+action = "screen_off"
+enabled = true
+
+[wallpaper.default]
+path = "~/wallpapers/9x16/wallhaven-7j91ee.png"
+
+# The default tiles, with the rotation of the screen in the place of the power profile, which the phone does not
+# have.
+[control_center]
+shortcuts = [
+  { type = "wifi" },
+  { type = "bluetooth" },
+  { type = "caffeine" },
+  { type = "nightlight" },
+  { type = "notification" },
+  { type = "philpax/rotation:tile" },
+]

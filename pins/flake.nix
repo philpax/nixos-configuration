@@ -19,6 +19,7 @@
     makima.url = "github:lun-4/makima";
     moonshine.url = "github:hgaiser/moonshine";
     nix-vrft.url = "github:Naraenda/nix-vrft";
+    nixos-note8.url = "github:philpax/nixos-note8";
     paseo.url = "github:getpaseo/paseo";
     ttt.url = "github:eugenioenko/ttt";
 

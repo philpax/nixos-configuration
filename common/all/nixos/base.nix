@@ -17,10 +17,12 @@
         "flakes"
       ];
 
-      boot.loader.systemd-boot.enable = true;
-      boot.loader.efi.canTouchEfiVariables = true;
-      boot.kernelPackages =
-        if config.boot.zfs.enabled then pkgs.linuxPackages else pkgs.linuxPackages_latest;
+      # Defaults, because lookback has its own kernel and no EFI firmware.
+      boot.loader.systemd-boot.enable = lib.mkDefault true;
+      boot.loader.efi.canTouchEfiVariables = lib.mkDefault true;
+      boot.kernelPackages = lib.mkDefault (
+        if config.boot.zfs.enabled then pkgs.linuxPackages else pkgs.linuxPackages_latest
+      );
 
       time.timeZone = lib.mkDefault "Europe/Stockholm";
       i18n.defaultLocale = locale;

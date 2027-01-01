@@ -1,0 +1,25 @@
+id = "philpax/windows"
+name = "Windows"
+version = "1.0.0"
+plugin_api = 54
+author = "philpax"
+description = "Arranges tiled windows by touch: tap one to move, resize, or split it, or two to swap them."
+
+# Shows the two layers, and carries out the changes that take several steps.
+[[service]]
+id = "service"
+entry = "service.luau"
+
+# An outline to tap on each window that is on the screen. It covers what the bars and the keyboard leave.
+[[layer]]
+id = "outlines"
+entry = "outlines.luau"
+layer = "top"
+anchors = ["top", "bottom", "left", "right"]
+
+[[layer]]
+id = "toolbar"
+entry = "toolbar.luau"
+layer = "overlay"
+anchors = ["bottom", "left", "right"]
+height = 330

@@ -1,0 +1,22 @@
+# Galaxy Note 8: touchscreen, no keyboard. The screen starts in portrait, and rotate-screen turns it.
+[general]
+autostart = [
+  "noctalia",
+  "umbriel msg workspace-switch --index 1",
+  "wvkbd-mobintl --hidden -L 250", # the height in landscape, for keys as high as in portrait
+]
+
+[output.DSI-1]
+scale = 2
+
+# Umbriel turns the pen along with the screen only if it belongs to an output. The touchscreen needs no setting.
+[input.tablet]
+map_to_output = "DSI-1"
+
+# One full-width window at a time.
+[layout.scrolling]
+default_extent_fraction = 1.0
+
+# Any key wakes the screen. This one also turns it off.
+[keybinds]
+"XF86PowerOff" = { action = "spawn power-key", repeat = false }

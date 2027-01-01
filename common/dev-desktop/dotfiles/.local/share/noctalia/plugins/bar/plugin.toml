@@ -6,6 +6,13 @@ author = "philpax"
 description = "The bar's workspaces, window title, and coloured pills, and the popup for the playing track."
 dependencies = ["fish", "jq", "curl", "systemd", "pipewire", "upower"]
 
+# For a phone: poll less often, and not while the screen is off.
+[[setting]]
+key = "saver"
+type = "bool"
+label_key = "settings.saver.label"
+default = false
+
 # Workspace names, with drag to reorder.
 [[widget]]
 id = "workspaces"
@@ -35,7 +42,7 @@ id = "background"
 entry = "background.luau"
 layer = "bottom"
 anchors = ["top", "left", "right"]
-height = 40 # more than the 24 it draws, whatever the interface scale
+height = 80 # more than the two rows of 24 that it can draw, whatever the interface scale
 exclusive_zone = -1
 click_through = true
 visible = true
