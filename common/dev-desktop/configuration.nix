@@ -14,7 +14,9 @@ in
 {
   imports = import ../../lib/modules.nix _class ./.;
 
-  fonts.packages = [ (pkgs.callPackage ./packages/cozette-ui.nix { }) ];
+  fonts.packages = [
+    (pkgs.callPackage ./packages/cozette-ui.nix { cozette = pins.inputs.cozette; })
+  ];
 
   # vesktop's nixpkgs recipe still pins pnpm 10.29.2 (build-time only).
   nixpkgs.config.permittedInsecurePackages = [ "pnpm-10.29.2" ];

@@ -10,6 +10,7 @@
     # that its binary cache has.
     ananke.url = "github:philpax/ananke";
     blackbird.url = "github:philpax/blackbird";
+    cozette.url = "github:the-moonwitch/Cozette/main";
     ik-llama-cpp.url = "github:ikawrakow/ik_llama.cpp";
     llama-cpp.url = "github:ggml-org/llama.cpp";
     luciole.url = "github:noctalia-dev/luciole/cachix";

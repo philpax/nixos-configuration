@@ -6,14 +6,24 @@
   cozette,
   python3,
   runCommand,
+  stdenvNoCC,
 }:
-runCommand "cozette-ui-${cozette.version}"
+let
+  cli = cozette.packages.${stdenvNoCC.hostPlatform.system}.cozette-cli;
+in
+runCommand "cozette-ui-${cli.version}"
   {
-    nativeBuildInputs = [ (python3.withPackages (python: [ python.fonttools ])) ];
+    nativeBuildInputs = [
+      cli
+      (python3.withPackages (python: [ python.fonttools ]))
+    ];
   }
   ''
+    cd ${cozette.outPath}
     mkdir -p $out/share/fonts/misc
-    for font in cozettecrossedseven cozettecrossedseven_hidpi; do
-      python3 ${./cozette-ui.py} ${cozette}/share/fonts/misc/$font.otb $out/share/fonts/misc/$font-ui.otb
+    cozette build --format otb --alternate crossed-seven --out "$TMPDIR/cozette.otb"
+    cozette build --format otb --alternate crossed-seven --scale 2 --out "$TMPDIR/cozette_hidpi.otb"
+    for font in cozette cozette_hidpi; do
+      python3 ${./cozette-ui.py} "$TMPDIR/$font.otb" "$out/share/fonts/misc/$font-ui.otb"
     done
   ''

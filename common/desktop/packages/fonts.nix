@@ -12,5 +12,5 @@ with pkgs;
   iosevka
   font-awesome
   nerd-fonts.meslo-lg
-  cozette
+  (import ../../../lib/pins.nix).inputs.cozette.packages.${stdenv.hostPlatform.system}.default
 ]
